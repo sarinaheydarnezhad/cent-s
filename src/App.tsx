@@ -1,3 +1,4 @@
+import { AdminResourcesPage } from './pages/admin/AdminResourcesPage'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { PublicLayout } from './components/PublicLayout'
 import { DashboardLayout } from './components/DashboardLayout'
@@ -17,7 +18,9 @@ import { MockAttemptPage, MockExamsPage, MockResultPage } from './pages/MockExam
 import { CentDashboard, CentExamPage, CentResultPage, CentResultsPage, CentSimulatorsPage } from './pages/PracticePages'
 import { AdminLayout } from './pages/admin/AdminLayout'
 import { ContentPreview } from './pages/admin/ContentPreview'
-import { AdminOverviewPage, AdminUsersPage, AdminResourcesPage, AdminContentPage, AdminAssessmentsPage, AdminQuestionsPage, AdminOrdersPage, AdminSubscriptionsPage, AdminProductsPage, AdminReportsPage, AdminRolesPage, AdminSettingsPage } from './pages/admin/AdminPages'
+import { AdminOverviewPage, AdminUsersPage, AdminContentPage, AdminOrdersPage, AdminSubscriptionsPage, AdminProductsPage, AdminReportsPage, AdminRolesPage, AdminSettingsPage } from './pages/admin/AdminPages'
+import { AdminAssessmentsPage } from './pages/admin/AdminAssessmentsPage'
+import { AdminQuestionsPage } from './pages/admin/AdminQuestionsPage'
 
 export default function App() {
   return <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}><Routes>
@@ -43,10 +46,10 @@ export default function App() {
       <Route path="/student/study/:id" element={<StudyReader/>}/>
     </Route>
     <Route element={<ProtectedRoute role="ADMIN"/>}>
-      <Route path="/admin/content-preview/:id" element={<ContentPreview/>}/>
       <Route path="/admin" element={<AdminLayout/>}>
         <Route index element={<AdminOverviewPage/>}/><Route path="users" element={<AdminUsersPage/>}/>
         <Route path="resources" element={<AdminResourcesPage/>}/><Route path="content" element={<AdminContentPage/>}/>
+        <Route path="content-preview/:id" element={<ContentPreview/>}/>
         <Route path="assessments" element={<AdminAssessmentsPage/>}/><Route path="questions" element={<AdminQuestionsPage/>}/>
         <Route path="orders" element={<AdminOrdersPage/>}/><Route path="subscriptions" element={<AdminSubscriptionsPage/>}/>
         <Route path="packages" element={<AdminProductsPage/>}/><Route path="reports" element={<AdminReportsPage/>}/>

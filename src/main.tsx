@@ -16,6 +16,7 @@ import './student.css'
 import './assessment.css'
 import './reading.css'
 import './commerce.css'
+import './course-catalog.css'
 import './admin.css'
 
 

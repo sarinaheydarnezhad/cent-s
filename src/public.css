@@ -83,13 +83,6 @@
 .public-content-page .page-header { margin-block-end:var(--space-12); }
 .public-content-page .page-header p { margin-block-start:var(--space-4); }
 .public-content-page .page-header h1 { line-height:1.7; }
-.public-exam-intro { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-12); margin-block-end:var(--space-16); align-items:center; }
-.public-exam-intro > div:not(.card) { padding:var(--space-6) 0; }
-.public-exam-intro h2 { font-size:var(--type-section); }
-.public-exam-intro p { color:var(--color-text-secondary); }
-.public-exam-intro .ui-card-learning p { color:var(--color-learning-text); }
-.public-exam-intro svg { width:28px; height:28px; stroke-width:1.5; }
-.public-factual-note { color:var(--color-text-secondary); font-size:var(--type-label); padding-block-start:var(--space-8); margin-block-start:var(--space-12); border-block-start:1px solid var(--color-divider); }
 .public-assessment-intro .journey-wrap { padding:0; margin-block-end:var(--space-12); }
 .public-intro-grid { display:grid; grid-template-columns:1.1fr .9fr; gap:var(--space-16); align-items:center; }
 .public-intro-copy h1 { font-size:var(--type-hero); line-height:1.6; margin-block:var(--space-4); }
@@ -203,7 +196,7 @@
   .public-exam-card h3 { text-align:end; }
   .public-path-grid { grid-template-columns:1fr; gap:var(--space-8); }
   .public-home .cent-product-grid,.public-content-page .cent-product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .public-intro-grid,.public-exam-intro { grid-template-columns:1fr; gap:var(--space-8); }
+  .public-intro-grid { grid-template-columns:1fr; gap:var(--space-8); }
   .public-final { align-items:flex-start; flex-direction:column; }
   .site-shell .footer-grid { grid-template-columns:1fr 1fr; gap:var(--space-8); }
   .public-footer-brand { grid-column:1/-1; }

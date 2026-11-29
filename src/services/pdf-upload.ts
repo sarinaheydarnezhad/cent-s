@@ -2,12 +2,14 @@ import { ApiError, centRequest, type StudyDocument } from './cent'
 
 // Only the administrator loads PDF.js. Students receive authorized image pages, never the source PDF.
 export async function uploadTrainingPdf(file: File, trainingId: string, title: string, sortOrder: number,
-  onProgress: (value: string) => void) {
+  onProgress: (value: string) => void, replaceDocumentId?: string) {
   if (file.size > 40 * 1024 * 1024) throw new Error('حداکثر حجم PDF برابر ۴۰ مگابایت است.')
   const bytes = new Uint8Array(await file.arrayBuffer())
   if (!new TextDecoder().decode(bytes.slice(0, 1024)).includes('%PDF-')) throw new Error('فایل PDF معتبر انتخاب کنید.')
   const fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))).map(b => b.toString(16).padStart(2, '0')).join('')
-  const resumeKey = `cent:upload:${trainingId}:${fingerprint}`
+  const resumeKey = replaceDocumentId
+    ? `cent:replace:${replaceDocumentId}:${fingerprint}`
+    : `cent:upload:${trainingId}:${fingerprint}`
   const pdfjs = await import('pdfjs-dist')
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
   const assetBase = `${import.meta.env.BASE_URL}pdfjs/`
@@ -29,7 +31,7 @@ export async function uploadTrainingPdf(file: File, trainingId: string, title: s
       }
     }
     if (!documentId) {
-      const created = await centRequest<StudyDocument>('/admin/documents', { method: 'POST', body: JSON.stringify({ trainingId, title, sortOrder, pageCount: pdf.numPages }) })
+      const created = await centRequest<StudyDocument>('/admin/documents', { method: 'POST', body: JSON.stringify({ trainingId, title, sortOrder, pageCount: pdf.numPages, replaceDocumentId }) })
       documentId = created.id; sessionStorage.setItem(resumeKey, documentId)
     }
     for (let number = 1; number <= pdf.numPages; number++) {
@@ -50,7 +52,7 @@ export async function uploadTrainingPdf(file: File, trainingId: string, title: s
       })
       canvas.width = 1; canvas.height = 1; page.cleanup()
     }
-    onProgress('همه صفحات بارگذاری شدند؛ در حال انتشار درس…')
+    onProgress(replaceDocumentId ? 'همه صفحات بارگذاری شدند؛ در حال جایگزینی PDF…' : 'همه صفحات بارگذاری شدند؛ در حال انتشار درس…')
     const outline = await pdf.getOutline()
     const sections: { title: string; startPage: number }[] = []
     if (outline) for (const entry of outline.slice(0, 100)) {
@@ -61,9 +63,12 @@ export async function uploadTrainingPdf(file: File, trainingId: string, title: s
         if (Number.isInteger(index) && index >= 0 && index < pdf.numPages) sections.push({ title: entry.title.slice(0, 200), startPage: index + 1 })
       } catch { /* An invalid bookmark must not stop an otherwise valid document upload. */ }
     }
-    await centRequest(`/admin/documents/${documentId}/publish`, { method: 'POST', body: JSON.stringify({ sections }) })
+    const saved = await centRequest<StudyDocument>(
+      replaceDocumentId ? `/admin/documents/${replaceDocumentId}/replace` : `/admin/documents/${documentId}/publish`,
+      { method: 'POST', body: JSON.stringify({ sections, title, sortOrder, ...(replaceDocumentId ? { draftId: documentId } : {}) }) },
+    )
     sessionStorage.removeItem(resumeKey)
-    return documentId
+    return saved
   } finally { await task.destroy() }
 }
 function encode(canvas: HTMLCanvasElement, quality: number) {

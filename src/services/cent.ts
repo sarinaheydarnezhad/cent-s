@@ -52,12 +52,13 @@ export const session = {
 export class ApiError extends Error {
   constructor(message: string, public status: number, public code?: string, public retryAfterMs?: number) { super(message) }
 }
-export async function centRequest<T>(path: string, init: RequestInit = {}, retry = 0): Promise<T> {
+export async function centRequest<T>(path: string, init: RequestInit & { asBlob?: boolean } = {}, retry = 0): Promise<T> {
+  const { asBlob, ...request } = init
   const token = session.get()
   const headers = new Headers(init.headers)
   if (!(init.body instanceof Blob)) headers.set('Content-Type', 'application/json')
   if (token) headers.set('Authorization', `Bearer ${token}`)
-  const response = await fetch(centApiBase + path, { ...init, headers, cache: 'no-store', credentials: 'omit' })
+  const response = await fetch(centApiBase + path, { ...request, headers, cache: 'no-store', credentials: 'omit' })
   if (!response.ok) {
     const sectionDelivery = /^\/documents\/[^/]+\/(source-sections\/[^/]+(\/assets\/[a-f0-9]+)?|pages\/\d+)$/i.test(path) || /^\/admin\/documents\/[^/]+\/preview\/[^/]+(\/assets\/[a-f0-9]+)?$/i.test(path)
     const delaySeconds = Number(response.headers.get('Retry-After')) || 1
@@ -74,7 +75,7 @@ export async function centRequest<T>(path: string, init: RequestInit = {}, retry
     throw new ApiError(payload.message || (response.status === 429 ? 'درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید.' : 'ارتباط با سرویس برقرار نشد.'), response.status, payload.code, Number.isFinite(retryAfterMs) ? retryAfterMs : undefined)
   }
   if (response.status === 204) return undefined as T
-  if (response.headers.get('Content-Type')?.startsWith('image/')) return await response.blob() as T
+  if (asBlob || response.headers.get('Content-Type')?.startsWith('image/')) return await response.blob() as T
   return response.json() as Promise<T>
 }
 const post = <T>(path: string, body: unknown) => centRequest<T>(path, { method: 'POST', body: JSON.stringify(body) })

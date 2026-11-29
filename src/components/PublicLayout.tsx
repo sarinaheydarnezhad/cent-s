@@ -1,5 +1,5 @@
 import { isAdminRole } from '../services/admin'
-import { Menu, X } from 'lucide-react'
+import { Menu, UserRound, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Brand } from './Brand'
 import { AppearanceControl } from './AppearanceControl'
@@ -10,17 +10,19 @@ export function PublicLayout() {
   const { open, setOpen, trigger, panel } = useNavigationDisclosure({ focusOnOpen: true })
   const location = useLocation()
   const { user } = useAppState()
-  return <div className="site-shell">
+  const courseDetail = location.pathname.startsWith('/courses/')
+  const coursePage = location.pathname === '/exam' || courseDetail || location.pathname === '/package'
+  return <div className={coursePage ? 'site-shell site-shell-courses' : 'site-shell'}>
     <a className="public-skip-link" href="#public-main">رفتن به محتوای صفحه</a>
     <header className="public-header">
       <div className="container header-inner">
         <Brand />
         <nav ref={panel} id="public-navigation" aria-label="ناوبری اصلی" className={open ? 'public-nav open' : 'public-nav'} onClick={() => setOpen(false)}>
           <NavLink to="/" end>خانه</NavLink>
-          <NavLink to="/exam">آشنایی با آزمون</NavLink>
+          <NavLink to="/exam" className={courseDetail ? 'active' : undefined}>آشنایی با آزمون</NavLink>
           <NavLink to="/diagnostic/intro">تعیین سطح</NavLink>
           <NavLink to="/package">آموزش‌ها و اشتراک</NavLink>
-          <Link className="button button-secondary button-small public-account-link" to={user ? (isAdminRole(user.role) ? '/admin' : '/student') : '/login'}>{user ? 'ورود به پنل' : 'ورود / ثبت‌نام'}</Link>
+          <Link className="button button-secondary button-small public-account-link" to={user ? (isAdminRole(user.role) ? '/admin' : '/student') : '/login'}>{coursePage && <UserRound size={19} aria-hidden="true"/>}{user ? 'ورود به پنل' : 'ورود / ثبت‌نام'}</Link>
         </nav>
         <AppearanceControl />
         <button ref={trigger} type="button" className="icon-button mobile-only" onClick={() => setOpen(!open)} aria-label={open ? 'بستن منو' : 'نمایش منو'} aria-expanded={open} aria-controls="public-navigation">{open ? <X aria-hidden="true"/> : <Menu aria-hidden="true"/>}</button>

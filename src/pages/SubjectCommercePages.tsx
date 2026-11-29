@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ChevronDown, ChevronLeft } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { cent, dateFa, session } from '../services/cent'
 import { subjectsApi, subjectState, toman, type ContentCounts, type SubjectQuote } from '../services/subjects'
 import { useRemote } from '../components/CentUI'
 import { Badge, Button, Card, Notice, PageHeader, Skeleton } from '../components/UI'
+import { CourseIcon } from '../components/CourseIcon'
+import { numberFa } from '../services/commerce'
 import { CommerceHero, CommerceLoading, OnlineAccessNotice } from '../components/CommerceUI'
 import { usePaymentCooldown } from '../services/usePaymentCooldown'
 import { CentCheckoutPage } from './CommercePages'
@@ -21,7 +24,7 @@ export function CheckoutPage() {
 }
 
 function Counts({ value }: { value: ContentCounts }) {
-  return <span>{value.chapters} فصل · {value.topics} مبحث · {value.lessons} درس · {value.exercises} تمرین · {value.questions} سؤال</span>
+  return <span>{numberFa(value.chapters)} فصل · {numberFa(value.topics)} مبحث · {numberFa(value.lessons)} درس · {numberFa(value.exercises)} تمرین · {numberFa(value.questions)} سؤال</span>
 }
 export function SubjectCatalogPage() {
   const now = useNow()
@@ -34,30 +37,73 @@ export function SubjectCatalogPage() {
   const [selection, setSelection] = useState<string[]>(() => (params.get('subjects') || '').split(',').filter(Boolean))
   const [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const navigate = useNavigate()
+  const selectedSubjects = remote.data?.subjects.filter(subject => subject.available && selection.includes(subject.subjectId)) ?? []
+  const selectedIds = selectedSubjects.map(subject => subject.subjectId)
   const quote = async () => {
+    if (!selectedIds.length || busy) return
     setBusy(true); setError(''); const token = session.get()
-    try { const q = await subjectsApi.quote(selection); if (session.get() === token) navigate('/checkout?quote=' + q.id) }
+    try { const q = await subjectsApi.quote(selectedIds); if (session.get() === token) navigate('/checkout?quote=' + q.id) }
     catch (e) { setError(e instanceof Error ? e.message : 'دریافت قیمت ممکن نشد؛ دوباره تلاش کن.') }
     finally { setBusy(false) }
   }
-  return <div className="container commerce-page"><CommerceHero title="درس‌های CEnT رو انتخاب کن" description="خرید یک‌بارهٔ هر درس با ۱۲ ماه دسترسی؛ برای انتخاب دو تا شش درس، تخفیف پلکانی روی همین خرید اعمال می‌شه."/>
+  return <div className="container commerce-page subject-catalog-page"><CommerceHero title="درس‌های CEnT-S رو انتخاب کن" description="هر درس با خرید یک‌باره، ۱۲ ماه در دسترسته. با انتخاب دو تا شش درس، ۵٪ تا ۲۵٪ تخفیف پلکانی می‌گیری."/>
     <CommerceLoading {...remote} retry={remote.reload}/>
     {status.data?.payments === 'DEVELOPMENT_MOCK' && <Notice tone="warning">این محیط برای خرید آزمایشی است؛ هیچ پولی جابه‌جا نمی‌شه و آماده بودن خرید در اینجا به معنی تأیید نهایی علمی یا فروش واقعی نیست.</Notice>}
-    <Notice>قیمت هر درس ۴۹۰٬۰۰۰ تومان است. تخفیف خرید هم‌زمان ۱ تا ۶ درس به‌ترتیب ۰، ۵، ۱۰، ۱۵، ۲۰ و ۲۵ درصد است. خریدها تمدید خودکار ندارند.</Notice>
-    <div className="commerce-product-grid">{remote.data?.subjects.map(s => {
-      const owned = access.data?.filter(a => a.subjectId === s.subjectId && !a.revokedAt && Date.parse(a.expiresAt) > now) || []
-      return <Card key={s.subjectId} className="commerce-product" data-subject={s.subjectId}><div className="commerce-product-body"><h2>{s.title}</h2><p lang="en" dir="ltr">{s.englishTitle}</p><p>{s.description}</p>
-        <Badge tone={s.available ? 'success' : 'warning'}>{s.available ? 'آمادهٔ خرید' : 'در انتظار بازبینی نهایی'}</Badge>
-        <p>منتشرشده: <Counts value={s.published}/></p><p>بازبینی محتوایی اولیه: <Counts value={s.reviewed}/></p><p>بازبینی اولیه به معنی تأیید مستقل علمی یا پوشش کامل آزمون نیست.</p>
-        <details><summary>منابع منتشرنشده</summary><Counts value={s.draft}/></details>
-        {owned.length > 0 && <p>دسترسی ثبت‌شده تا {dateFa(owned.map(a => a.expiresAt).sort().at(-1)!)}</p>}
-        <strong>{toman(s.priceRial)} · ۱۲ ماه</strong>
-        <label><input type="checkbox" aria-label={'انتخاب ' + s.title} checked={selection.includes(s.subjectId)} disabled={!s.available || busy} onChange={e => setSelection(old => e.target.checked ? [...old, s.subjectId] : old.filter(id => id !== s.subjectId))}/> {owned.length ? 'افزودن برای تمدید ۱۲ماهه' : 'افزودن به انتخاب‌ها'}</label>
-        <Link className="text-link" to={'/courses/' + s.subjectId}>فصل‌ها و درس‌نامه‌ها</Link></div></Card>
-    })}</div>
-    {!!remote.data?.bundles.length && <section className="card commerce-summary"><h2>بسته‌های پیشنهادی قابل تغییر</h2>{remote.data.bundles.map(b => <div key={b.id}><h3>{b.title}</h3><p>{b.rationale}</p><Button variant="secondary" onClick={() => setSelection(b.subjectIds.filter(id => remote.data!.subjects.some(s => s.subjectId === id && s.available)))}>انتخاب درس‌های آمادهٔ این بسته</Button></div>)}</section>}
-    <section className="card commerce-summary"><h2>انتخاب‌های تو: {selection.length} درس</h2><p>قیمت نهایی و تخفیف از سرور دریافت می‌شه. برای تغییر درس‌ها، پیش‌فاکتور تازه دریافت کن.</p>{error && <Notice tone="error">{error}</Notice>}
-      {user ? <Button disabled={!selection.length || busy} onClick={quote}>{busy ? 'دریافت قیمت…' : 'دریافت پیش‌فاکتور و ادامهٔ خرید'}</Button> : <Link className="button button-primary" to="/login" state={{ from: '/package?subjects=' + selection.join(',') }}>ورود برای ادامهٔ خرید</Link>}<OnlineAccessNotice/></section>
+    {remote.data && <section aria-labelledby="subject-catalog-title">
+      <div className="subject-catalog-heading">
+        <div><h2 id="subject-catalog-title">درس‌ها و منابع آموزشی</h2><p>تمدید فقط با انتخاب دوبارهٔ خودته.</p></div>
+        <a href="#subject-selection" className="text-link">انتخاب‌های تو ({numberFa(selectedIds.length)})<ChevronDown size={18} aria-hidden="true"/></a>
+      </div>
+      <div className="subject-course-grid">{remote.data.subjects.map(subject => {
+        const selected = selectedIds.includes(subject.subjectId)
+        const accessEnd = access.data?.filter(item => item.subjectId === subject.subjectId && !item.revokedAt && Date.parse(item.expiresAt) > now)
+          .map(item => item.expiresAt).sort().at(-1)
+        return <article className="subject-course-card" data-subject={subject.subjectId} data-selected={selected} key={subject.subjectId}>
+          <header className="subject-course-heading">
+            <CourseIcon code={subject.subjectId}/>
+            <div><h3>{subject.title}</h3><p lang="en"><bdi>{subject.englishTitle}</bdi></p></div>
+          </header>
+          <div className="subject-course-content">
+            <Badge tone={subject.available ? 'success' : 'warning'}>{subject.available ? 'آمادهٔ خرید' : 'در انتظار بازبینی نهایی'}</Badge>
+            <dl className="subject-course-stats" aria-label="محتوای منتشرشده">
+              <div><dt>فصل</dt><dd>{numberFa(subject.published.chapters)}</dd></div>
+              <div><dt>مبحث</dt><dd>{numberFa(subject.published.topics)}</dd></div>
+              <div><dt>درس</dt><dd>{numberFa(subject.published.lessons)}</dd></div>
+            </dl>
+            <details className="subject-course-details">
+              <summary>جزئیات محتوا<ChevronDown size={16} aria-hidden="true"/></summary>
+              {subject.description && <p>{subject.description}</p>}
+              <p>منتشرشده: <Counts value={subject.published}/></p>
+              <p>بازبینی اولیه: <Counts value={subject.reviewed}/></p>
+              <p>منتشرنشده: <Counts value={subject.draft}/></p>
+              <p>بازبینی اولیه به معنی تأیید مستقل علمی یا پوشش کامل آزمون نیست.</p>
+            </details>
+            {accessEnd && <p className="subject-course-access">دسترسی ثبت‌شده تا {dateFa(accessEnd)}</p>}
+          </div>
+          <footer className="subject-course-footer">
+            <div className="subject-course-price"><strong>{toman(subject.priceRial)}</strong><span>۱۲ ماه دسترسی</span></div>
+            <label className="subject-course-choice" data-available={subject.available}>
+              <input type="checkbox" aria-label={'انتخاب ' + subject.title} checked={selected} disabled={!subject.available || busy}
+                onChange={event => {
+                  const checked = event.target.checked
+                  setSelection(old => checked ? [...new Set([...old, subject.subjectId])] : old.filter(id => id !== subject.subjectId))
+                }}/>
+              {selected ? 'انتخاب شده' : !subject.available ? 'فعلاً قابل انتخاب نیست' : accessEnd ? 'انتخاب برای تمدید ۱۲ماهه' : 'انتخاب درس'}
+            </label>
+            <Link className="text-link" to={'/courses/' + subject.subjectId}>فصل‌ها و درس‌نامه‌ها<ChevronLeft size={17} aria-hidden="true"/></Link>
+          </footer>
+        </article>
+      })}</div>
+    </section>}
+    {!!remote.data?.bundles.length && <section className="card commerce-summary"><h2>بسته‌های پیشنهادی قابل تغییر</h2>{remote.data.bundles.map(bundle => <div key={bundle.id}><h3>{bundle.title}</h3><p>{bundle.rationale}</p><Button variant="secondary" onClick={() => setSelection(bundle.subjectIds.filter(id => remote.data!.subjects.some(subject => subject.subjectId === id && subject.available)))}>انتخاب درس‌های آمادهٔ این بسته</Button></div>)}</section>}
+    <section id="subject-selection" className="card commerce-summary subject-selection" tabIndex={-1}>
+      <h2>انتخاب‌های تو · {numberFa(selectedIds.length)} درس</h2>
+      {selectedSubjects.length > 0 && <ul>{selectedSubjects.map(subject => <li key={subject.subjectId}>{subject.title}</li>)}</ul>}
+      <p>قیمت نهایی و تخفیف را در پیش‌فاکتور می‌بینی.</p>{error && <Notice tone="error">{error}</Notice>}
+      {user ? <Button disabled={!selectedIds.length} loading={busy} onClick={quote}>دریافت پیش‌فاکتور و ادامهٔ خرید<ArrowLeft size={18} aria-hidden="true"/></Button> :
+        <Link className="button button-primary" to="/login" state={{ from: '/package?subjects=' + selectedIds.join(',') }}>ورود برای ادامهٔ خرید<ArrowLeft size={18} aria-hidden="true"/></Link>}
+      <OnlineAccessNotice/>
+    </section>
   </div>
 }
 export function QuoteSummary({ quote }: { quote: SubjectQuote }) {

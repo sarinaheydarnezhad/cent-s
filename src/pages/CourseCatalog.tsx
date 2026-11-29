@@ -1,31 +1,40 @@
 import { assessmentPath } from '../services/learning-presentation'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, BookOpen } from 'lucide-react'
+import { ArrowLeft, ChevronLeft } from 'lucide-react'
 import { cent } from '../services/cent'
 import { useRemote, LoadState } from '../components/CentUI'
 import { EmptyState } from '../components/UI'
 import { useCommerceAccess } from '../services/useCommerceAccess'
 import { ownsTraining, numberFa } from '../services/commerce'
 import { AccessLabel, CommerceLoading, OnlineAccessNotice } from '../components/CommerceUI'
-import { ResourceCover } from '../components/ReadingUI'
+import { CourseIcon } from '../components/CourseIcon'
 import { Badge, Notice } from '../components/UI'
 import { subjectsApi, toman } from '../services/subjects'
 
-export function CourseCatalog({ actionVariant = 'primary', compact = false, excludeTrainingIds = [] }: { actionVariant?: 'primary' | 'secondary'; compact?: boolean; excludeTrainingIds?: string[] }) {
+const courseOrder = new Map(['math', 'logic', 'biology', 'physics', 'chemistry', 'reading'].map((code, index) => [code, index]))
+
+export function CourseCatalog({ excludeTrainingIds = [] }: { excludeTrainingIds?: string[] }) {
   const remote = useRemote(cent.curriculum)
+  const curriculum = remote.data
+  const courses = curriculum?.courses.filter(course => !excludeTrainingIds.includes(course.trainingId))
+    .sort((a, b) => (courseOrder.get(a.code) ?? courseOrder.size) - (courseOrder.get(b.code) ?? courseOrder.size))
+
   return <><LoadState {...remote} retry={remote.reload}/>
-    {remote.data?.courses.length === 0 && <EmptyState title="هنوز درسی منتشر نشده" description="پس از ورود منابع آموزشی، درس‌ها و فصل‌ها اینجا نمایش داده می‌شوند."/>}
-    <div className="cent-product-grid">{remote.data?.courses.filter(course => !excludeTrainingIds.includes(course.trainingId)).map(course => {
-      const chapters = remote.data!.chapters.filter(ch => ch.courseCode === course.code)
-      const topics = remote.data!.topics.filter(t => t.courseCode === course.code)
-      const documents = remote.data!.documents.filter(d => d.trainingId === course.trainingId)
-      return <article className="card cent-product" data-course={course.code} key={course.code}>
-        <div className="cent-product-body"><BookOpen/><h3>{course.title}</h3><p>{documents.length} درس‌نامه · {chapters.length} فصل · {topics.length} مبحث</p><p>{topics.reduce((sum, t) => sum + t.questionCount, 0)} سؤال با پاسخ تشریحی</p>
-          {!compact && <p>{chapters.slice(0, 3).map(ch => ch.title).join(' · ')}</p>}
-          <Link className={`button button-${actionVariant}`} to={`/courses/${course.code}`}>مشاهده فصل‌ها و درس‌ها</Link>
-        </div>
+    {curriculum?.courses.length === 0 && <EmptyState title="هنوز درسی منتشر نشده" description="پس از ورود منابع آموزشی، درس‌ها و فصل‌ها اینجا نمایش داده می‌شوند."/>}
+    {curriculum && !!courses?.length && <div className="course-link-grid">{courses.map(course => {
+      const chapters = curriculum.chapters.filter(ch => ch.courseCode === course.code)
+      const topics = curriculum.topics.filter(t => t.courseCode === course.code)
+      const documents = curriculum.documents.filter(d => d.trainingId === course.trainingId)
+      return <article data-course={course.code} key={course.code}>
+        <Link className="course-link-card" to={`/courses/${course.code}`}>
+          <CourseIcon code={course.code}/>
+          <h3>{course.title}</h3>
+          <p>{numberFa(documents.length)} درس‌نامه · {numberFa(chapters.length)} فصل · {numberFa(topics.length)} مبحث</p>
+          <ChevronLeft className="course-link-arrow" size={20} aria-hidden="true"/>
+        </Link>
       </article>
-    })}</div></>
+    })}</div>}
+  </>
 }
 
 export function CourseDetails() {
@@ -42,10 +51,19 @@ export function CourseDetails() {
   const subjectOffer = subjects.data?.subjects.find(s => s.subjectId === code)
   const documents = remote.data?.documents.filter(d => d.trainingId === course?.trainingId) || []
   const chapters = remote.data?.chapters.filter(c => c.courseCode === course?.code) || []
-  return <div className="container commerce-page commerce-detail"><Link className="back-link" to="/package">بازگشت به منابع</Link>
+  return <div className="container commerce-page commerce-detail course-detail-page"><Link className="back-link" to="/exam">بازگشت به درس‌ها<ArrowLeft size={18} aria-hidden="true"/></Link>
     <CommerceLoading {...remote} retry={remote.reload}/>
-    {!remote.busy && !remote.error && !course && <EmptyState title="این درس پیدا نشد" description="از فهرست درس‌های منتشرشده انتخاب کن." action={<Link className="button button-secondary" to="/package">دیدن منابع</Link>}/>}
-    {course && !remote.busy && !remote.error && <><section className="commerce-detail-hero"><ResourceCover title={training?.title || course.title} subject={course.title}/><div><span className="eyebrow">منبع آموزشی</span><h1>{training?.title || course.title}</h1><div className="commerce-tags"><Badge>{course.title}</Badge><AccessLabel library={library} trainingId={course.trainingId}/>{training?.includedInSubscription && <Badge tone="learning">داخل اشتراک</Badge>}</div>{training?.description && <p>{training.description}</p>}<div className="commerce-actions"><Link className="button button-secondary" to={assessmentPath(remote.data, course.code)}>تعیین سطح این درس</Link><Link className="button button-secondary" to={'/student/practice?course=' + course.code}>تمرین این درس</Link></div></div></section>
+    {!remote.busy && !remote.error && !course && <EmptyState title="این درس پیدا نشد" description="از فهرست درس‌های منتشرشده انتخاب کن." action={<Link className="button button-secondary" to="/exam">دیدن درس‌ها</Link>}/>}
+    {course && !remote.busy && !remote.error && <><section className="course-detail-hero">
+      <CourseIcon code={course.code}/>
+      <div>
+        <h1>{training?.title || course.title}</h1>
+        <p className="course-detail-counts">{numberFa(documents.length)} درس‌نامه · {numberFa(chapters.length)} فصل</p>
+        <div className="commerce-tags"><AccessLabel library={library} trainingId={course.trainingId}/>{training?.includedInSubscription && <Badge tone="learning">داخل اشتراک</Badge>}</div>
+        {training?.description && <p>{training.description}</p>}
+        <div className="commerce-actions"><Link className="button button-primary course-action" to={assessmentPath(remote.data, course.code)}>تعیین سطح این درس</Link><Link className="button button-secondary" to={'/student/practice?course=' + course.code}>تمرین این درس</Link></div>
+      </div>
+    </section>
     <div className="commerce-detail-grid"><div><section className="card commerce-content"><h2>درس‌نامه‌های منبع</h2>{documents.length === 0 && <p>هنوز درس‌نامه‌ای برای این درس منتشر نشده.</p>}{documents.map(d => <div className="commerce-lesson" key={d.id}><div><h3>{d.title}</h3><p>{numberFa(d.pageCount)} صفحه یا بخش مطالعه</p></div>{readable && <Link className="button button-secondary" to={'/student/study/' + d.id}>شروع مطالعه</Link>}</div>)}</section>
     <section className="card commerce-content"><h2>فصل‌ها و مهارت‌ها</h2>{chapters.map(ch => <details className="commerce-chapter" key={ch.id}><summary>{ch.title}</summary>{remote.data!.topics.filter(t => t.chapterId === ch.id).map(t => <div className="commerce-lesson" key={t.id}><div><h3>{t.title}</h3><p>{numberFa(t.questionCount)} سؤال</p></div><Link className="text-link" to={assessmentPath(remote.data, course.code, t.id)}>سنجش این مبحث</Link></div>)}</details>)}</section></div>
     <aside className="card commerce-summary"><h2>دسترسی به مطالعه</h2><CommerceLoading {...catalog} retry={catalog.reload}/>{access.user && <CommerceLoading {...access} retry={access.reload}/>}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { AdminPagination, AdminReportView, AdminSubjectAccessView } from './AdminPages'
+import { AdminReportView, AdminSubjectAccessView } from './AdminPages'
+import { AdminPagination } from './AdminList'
 import type { AdminReport } from '../../services/admin'
 
 const empty: AdminReport = { start: '2026-11-01T00:00:00Z', end: '2026-11-22T00:00:00Z', days: 30, registrations: [], orders: [], attempts: [] }

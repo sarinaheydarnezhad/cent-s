@@ -1,13 +1,48 @@
-import { BookOpen, ClipboardCheck } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, BookOpen, Layers, Target } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Badge, Card, PageHeader } from '../../components/UI'
 import { CourseCatalog } from '../CourseCatalog'
 
 export function ExamPage() {
-  return <div className="container public-content-page">
-    <PageHeader eyebrow="مسیر آمادگی ایتاتست" title="برای CEnT-S، قدم‌به‌قدم آماده شو." description="از میان درس‌های منتشرشده انتخاب کن، فصل‌ها و مباحث رو ببین و آمادگی‌ات رو در همون موضوع ارزیابی کن."/>
-    <div className="public-exam-intro"><Card variant="learning"><BookOpen aria-hidden="true"/><h2>مطالعه و تمرین، با یک مسیر مشخص</h2><p>درس‌نامه‌های هر درس، سؤال‌های موضوعی و پاسخ‌های تشریحی در کنار هم هستن تا مباحث نیازمند مرور رو راحت‌تر پیدا کنی.</p><Badge tone="learning">مسیر فعلی: <bdi lang="en">CEnT-S</bdi></Badge></Card><div><ClipboardCheck aria-hidden="true"/><h2>از کجا شروع کنم؟</h2><p>اگر نمی‌دونی کدوم مبحث به مرور نیاز داره، اول ارزیابی سطح رو امتحان کن. برای ذخیره نتیجه، باید وارد حسابت بشی.</p><Link className="button button-primary" to="/diagnostic/intro">شروع ارزیابی سطح</Link></div></div>
-    <section className="public-resources" aria-labelledby="exam-courses"><div className="public-section-heading"><h2 id="exam-courses">درس‌ها و مباحث منتشرشده</h2><p>اطلاعات زیر از منابع آموزشی موجود در ایتاتست میاد. جزئیات مطالعه و دسترسی رو در صفحه هر درس ببین.</p></div><CourseCatalog actionVariant="secondary"/></section>
-    <p className="public-factual-note">ایتاتست همراه آمادگی توئه، نه برگزارکننده آزمون. شرایط ثبت‌نام، زمان‌بندی و ضوابط رسمی رو از منبع برگزارکننده بررسی کن. مسیرهای <bdi lang="en">IMAT</bdi> و <bdi lang="en">SAT</bdi> هنوز در دسترس نیستن.</p>
+  return <div className="exam-guide">
+    <div className="container exam-guide-content">
+      <section className="exam-guide-hero" aria-labelledby="exam-title">
+        <div className="exam-guide-copy">
+          <span className="exam-guide-pill"><BookOpen size={20} aria-hidden="true"/> مسیر آمادگی <bdi lang="en">Itatest</bdi></span>
+          <h1 id="exam-title">برای <bdi lang="en">CEnT-S</bdi>، قدم‌به‌قدم آماده شو.</h1>
+          <p>از میان درس‌های منتشرشده انتخاب کن، فصل‌ها و مباحث رو ببین و آمادگی‌ات رو در هر موضوع ارزیابی کن.</p>
+        </div>
+        <img className="exam-guide-art" src={`${import.meta.env.BASE_URL}images/exam-colosseum.webp`}
+          width={1774} height={887} fetchPriority="high" alt=""/>
+      </section>
+      <div className="exam-guide-panels">
+        <section className="exam-guide-panel exam-guide-study">
+          <BookOpen className="exam-guide-study-icon" aria-hidden="true"/>
+          <div>
+            <h2>مطالعه و تمرین، با یک مسیر مشخص</h2>
+            <p>درس‌نامه‌های هر درس، سؤال‌های موضوعی و پاسخ‌های تشریحی، در کنار هم.</p>
+            <span className="exam-guide-current">مسیر فعلی <bdi lang="en">CEnT-S</bdi></span>
+          </div>
+        </section>
+        <section className="exam-guide-panel exam-guide-diagnostic">
+          <div>
+            <h2>از کجا شروع کنم؟</h2>
+            <p>اگه نمی‌دونی الان باید روی چه مباحثی تمرکز کنی، اول سطح خودت رو بسنج.</p>
+            <Link className="button button-primary course-action" to="/diagnostic/intro">شروع تعیین سطح<ArrowLeft size={20} aria-hidden="true"/></Link>
+          </div>
+          <div className="exam-guide-target" aria-hidden="true"><Target/><ArrowUpRight className="exam-guide-target-arrow"/></div>
+        </section>
+      </div>
+      <section className="exam-guide-subjects" aria-labelledby="exam-courses">
+        <div className="course-section-heading">
+          <span className="course-icon"><Layers aria-hidden="true"/></span>
+          <div>
+            <h2 id="exam-courses">درس‌ها و مباحث منتشرشده</h2>
+            <p>جزئیات فصل‌ها، مطالعه و دسترسی به منابع رو در صفحه هر درس ببین.</p>
+          </div>
+        </div>
+        <CourseCatalog/>
+      </section>
+    </div>
+    <div className="exam-guide-waves" aria-hidden="true"/>
   </div>
 }

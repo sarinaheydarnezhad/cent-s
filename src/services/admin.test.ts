@@ -1,8 +1,13 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { admin, adminPermission, isAdminRole, permissionLabel, roleLabel, statusLabel } from './admin'
+import { admin, adminContact, adminPermission, isAdminRole, permissionLabel, roleLabel, statusLabel } from './admin'
 
 afterEach(() => vi.unstubAllGlobals())
 describe('administrative boundaries and contracts', () => {
+  it('shows a verified mobile first and suppresses synthetic email addresses', () => {
+    expect(adminContact('mobile-sample@accounts.itatest.invalid', '+989123456789')).toBe('+989123456789')
+    expect(adminContact('person@example.test', null)).toBe('person@example.test')
+    expect(adminContact('mobile-sample@ACCOUNTS.ITATEST.INVALID')).toBe('—')
+  })
   it('recognizes only existing administrative roles', () => {
     for (const role of ['ADMIN','SuperAdmin','UserManager','ContentManager','ExamManager','FinanceManager']) expect(isAdminRole(role)).toBe(true)
     for (const role of ['STUDENT','admin','root','',undefined]) expect(isAdminRole(role)).toBe(false)

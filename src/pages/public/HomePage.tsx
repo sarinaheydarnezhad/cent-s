@@ -39,7 +39,7 @@ export function HomePage() {
         </ol>
       </Card>
     </section>
-    <section className="public-section container public-resources" aria-labelledby="resources-title"><div className="public-section-heading"><span className="eyebrow">از همین‌جا شروع کن</span><h2 id="resources-title">درس‌ها و منابع آمادگی</h2><p>فصل‌ها و مباحث هر درس رو ببین. جزئیات دسترسی به درس‌نامه‌ها در صفحه هر درس مشخصه.</p></div><CourseCatalog actionVariant="secondary" compact/></section>
+    <section className="public-section container public-resources" aria-labelledby="resources-title"><div className="public-section-heading"><span className="eyebrow">از همین‌جا شروع کن</span><h2 id="resources-title">درس‌ها و منابع آمادگی</h2><p>فصل‌ها و مباحث هر درس رو ببین. جزئیات دسترسی به درس‌نامه‌ها در صفحه هر درس مشخصه.</p></div><CourseCatalog/></section>
     <section className="container public-final-section" aria-labelledby="next-title"><div className="public-final"><div><span className="eyebrow">قدم بعدی تو</span><h2 id="next-title">اول ببین کجا ایستادی.</h2><p>با یک ارزیابی موضوعی شروع کن؛ بعد، مباحث نیازمند مرور رو دقیق‌تر انتخاب کن.</p></div><Link className="button button-primary button-large" to="/diagnostic/intro">شروع ارزیابی سطح</Link></div></section>
   </div>
 }

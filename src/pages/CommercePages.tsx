@@ -33,7 +33,7 @@ export function CatalogPage() {
       const course = curriculum.data?.courses.find(c => c.trainingId === product.trainingId)
       return <ProductCard key={product.id} product={product} description={training?.description} subject={course?.title} library={access.error || access.busy ? null : access.library} detail={course ? `/courses/${course.code}` : undefined}/>
     })}</div>}
-    {kind === 'TRAINING' && <section className="commerce-discovery"><h2>درس‌ها و سرفصل‌های منتشرشده</h2><CourseCatalog actionVariant="secondary" compact excludeTrainingIds={products.flatMap(p => p.trainingId ? [p.trainingId] : [])}/></section>}<OnlineAccessNotice/>
+    {kind === 'TRAINING' && <section className="commerce-discovery"><h2>درس‌ها و سرفصل‌های منتشرشده</h2><CourseCatalog excludeTrainingIds={products.flatMap(p => p.trainingId ? [p.trainingId] : [])}/></section>}<OnlineAccessNotice/>
   </div>
 }
 
