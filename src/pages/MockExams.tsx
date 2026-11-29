@@ -4,43 +4,77 @@ import { useAppState } from '../state/AppState'
 import { LoadState, useRemote } from '../components/CentUI'
 import { AssessmentHero } from '../components/AssessmentUI'
 import { Badge, Button, Card, Notice } from '../components/UI'
-import { mockExams, mockStartIdentity, mockStorage, mockSubjects, MockSession, terminalMock, type MockConfiguration, type MockContent, type MockCounts, type MockReview, type MockState } from '../services/mock-exams'
+import { examKinds, mockExams, mockStartIdentity, mockStorage, mockSubjects, MockSession, terminalMock, type MockConfiguration, type MockContent, type MockCounts, type MockReview, type MockState } from '../services/mock-exams'
 import { dateFa } from '../services/cent'
+import { toman } from '../services/subjects'
 
 export function MockExamsPage() {
   const versions = useRemote(mockExams.versions)
   const [configuration, setConfiguration] = useState<MockConfiguration | null>(null)
+  const [access, setAccess] = useState<Awaited<ReturnType<typeof mockExams.access>> | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [consent, setConsent] = useState(false)
   const { user } = useAppState()
   const navigate = useNavigate()
+  const visible = versions.data?.versions.filter(v => v.availableForNewStarts) ?? []
+  const paid = (configuration?.priceRial ?? 0) > 0
   async function configure(id: string) {
-    setBusy(true); setError(''); setConfiguration(null); setConsent(false)
-    try { setConfiguration(await mockExams.configuration(id)) } catch { setError('دریافت شرایط آزمون ممکن نشد؛ دوباره تلاش کنید.') } finally { setBusy(false) }
-  }
-  async function start() {
-    if (!configuration || !consent || !user) return
-    setBusy(true); setError('')
+    setBusy(true); setError(''); setConfiguration(null); setConsent(false); setAccess(null)
     try {
-      const identity = mockStartIdentity(user.id, configuration, mockStorage)
-      const state = await mockExams.start(identity.input)
-      mockStorage.removeItem(identity.key)
-      navigate(`/student/mock-exams/${state.attemptId}`)
-    } catch { setError('شروع آزمون تأیید نشد. برای ادامه همان درخواست دوباره تلاش کنید؛ دسترسی و آمادگی محتوا در سرور بررسی می‌شود.') }
+      const selected = await mockExams.configuration(id)
+      if ((selected.priceRial ?? 0) > 0) setAccess(await mockExams.access(id))
+      setConfiguration(selected)
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'دریافت شرایط آزمون ممکن نشد.') }
     finally { setBusy(false) }
   }
-  return <div className="assessment-page"><AssessmentHero title="آزمون جامع با قالب رسمی" description="آزمون تمرینی Itatest با شش بخش، ۶۵ سؤال و مجموع ۱۴۰ دقیقه؛ نمره، خام و آموزشی است."/>
+  async function start() {
+    if (!configuration || !consent || !user || busy || (paid && !access?.orderId)) return
+    setBusy(true); setError('')
+    try {
+      const identity = paid ? null : mockStartIdentity(user.id, configuration, mockStorage)
+      const state = await mockExams.start(identity?.input ?? {
+        requestId: access!.orderId!, examVersionId: configuration.examVersionId, configurationRevision: configuration.configurationRevision,
+      })
+      if (identity) mockStorage.removeItem(identity.key)
+      navigate(`/student/mock-exams/${state.attemptId}`)
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'شروع آزمون تأیید نشد. دوباره تلاش کنید.') }
+    finally { setBusy(false) }
+  }
+  async function checkout() {
+    if (!configuration || busy) return
+    setBusy(true); setError('')
+    try {
+      const order = await mockExams.checkout(configuration.examVersionId)
+      window.location.assign(order.redirectUrl)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'ورود به درگاه پرداخت ممکن نشد.')
+      setBusy(false)
+    }
+  }
+  return <div className="assessment-page"><AssessmentHero title="آزمون‌های من" description="بخش‌ها، زمان‌بندی و شرایط شرکت در هر آزمون را پیش از شروع ببینید."/>
     <LoadState {...versions} retry={versions.reload}/>
     {error && <Notice tone="error" live="assertive">{error}</Notice>}
     <Card className="assessment-panel"><h2>انتخاب آزمون</h2>
-      {versions.data?.versions.filter(v => v.totalQuestions === 65 && v.totalDurationSeconds === 8400).map(v => <p key={v.examVersionId}><Button variant="secondary" disabled={busy} onClick={() => void configure(v.examVersionId)}>{v.label} · مشاهده شرایط</Button> {!v.availableForNewStarts && <Badge tone="neutral">شروع هنوز فعال نشده است</Badge>}</p>)}
-      {versions.data && !versions.data.versions.some(v => v.totalQuestions === 65 && v.totalDurationSeconds === 8400) && <p>آزمون جدید هنوز برای شروع منتشر نشده است. تلاش‌های قبلی از تاریخچه در دسترس‌اند.</p>}
-      {configuration && <><h3>شرایط آزمون</h3><ol>{configuration.sections.map(s => <li key={s.sectionKey}>{mockSubjects[s.subjectId] || s.subjectId}: {s.questionCount} سؤال · {s.durationSeconds / 60} دقیقه</li>)}</ol>
-        <ul><li>هر سؤال پنج گزینه و یک پاسخ صحیح دارد.</li><li>هر بخش زمان مستقل دارد؛ بازگشت به بخش بسته‌شده و انتقال زمان باقی‌مانده ممکن نیست.</li><li>با پایان زمان، سرور بخش بعدی را آغاز می‌کند؛ بستن مرورگر یا قطع ارتباط زمان را متوقف نمی‌کند.</li><li>برای هر پاسخ منتظر تأیید ذخیره بمانید. پاسخ تأییدنشده را دوباره ثبت کنید.</li><li>صحیح: ۱+؛ نادرست: ۰٫۲۵−؛ بدون پاسخ: صفر. کلید و توضیح پس از پایان کل آزمون نمایش داده می‌شوند.</li></ul>
+      <Link className="button button-secondary" to="/package?kind=SUBSCRIPTION">طرح‌های اشتراک آزمون</Link>
+      {visible.map(v => <p key={v.examVersionId}>
+        <Button variant="secondary" disabled={busy} onClick={() => void configure(v.examVersionId)}>{v.label}</Button>{' '}
+        <Badge tone="neutral">{examKinds[v.kind ?? 'simulator']}</Badge>{' '}
+        {v.subscriptionOnly ? <Badge>مشمول اشتراک</Badge> : (v.priceRial ?? 0) > 0 ? <Badge>خرید تک‌آزمون</Badge> : v.kind && <Badge>رایگان</Badge>}
+      </p>)}
+      {versions.data && visible.length === 0 && <p>آزمونی برای شروع در دسترس نیست. تلاش‌های قبلی را در تاریخچه ببینید.</p>}
+      {configuration && <><h3>{configuration.label}</h3><ol>{configuration.sections.map(s => <li key={s.sectionKey}>{mockSubjects[s.subjectId] || s.subjectId}: {s.questionCount} سؤال · {s.durationSeconds / 60} دقیقه</li>)}</ol>
+        <ul><li>هر سؤال یک پاسخ صحیح دارد.</li><li>هر بخش زمان مستقل دارد؛ بازگشت به بخش بسته‌شده و انتقال زمان باقی‌مانده ممکن نیست.</li><li>با پایان زمان، سرور بخش بعدی را آغاز می‌کند؛ بستن مرورگر یا قطع ارتباط زمان را متوقف نمی‌کند.</li><li>برای هر پاسخ منتظر تأیید ذخیره بمانید. پاسخ تأییدنشده را دوباره ثبت کنید.</li><li>صحیح: ۱+؛ نادرست: ۰٫۲۵−؛ بدون پاسخ: صفر. کلید و توضیح پس از پایان کل آزمون نمایش داده می‌شوند.</li></ul>
         {!configuration.availableForNewStarts && <Notice tone="warning">شروع این نسخه تا تأیید محتوا، دسترسی و آماده‌سازی سرویس فعال نیست.</Notice>}
-        <label><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)}/> شرایط زمان‌بندی و بسته‌شدن قطعی بخش‌ها را خوانده‌ام.</label>
-        <p><Button disabled={busy || !consent || !configuration.availableForNewStarts} loading={busy} onClick={() => void start()}>شروع آزمون جامع</Button></p>
+        {paid && <p>هزینه هر تلاش{' '}{configuration.discountPriceRial && <><del>{toman(configuration.priceRial!)}</del>{' '}</>}
+          <strong>{toman(configuration.discountPriceRial ?? configuration.priceRial!)}</strong></p>}
+        {access?.activeAttemptId ? <Link className="button button-primary" to={`/student/mock-exams/${access.activeAttemptId}`}>ادامه آزمون</Link>
+          : paid && !access?.orderId ? <Button loading={busy} onClick={() => void checkout()}>خرید یک بار شرکت</Button>
+          : <>
+            {paid && <Notice>پرداخت تأیید شده و یک بار شرکت در آزمون در دسترس است.</Notice>}
+            <label><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)}/> شرایط زمان‌بندی را خوانده‌ام.</label>
+            <p><Button disabled={busy || !consent || !configuration.availableForNewStarts} loading={busy} onClick={() => void start()}>شروع آزمون</Button></p>
+          </>}
       </>}
     </Card><MockHistory/>
   </div>
@@ -60,10 +94,10 @@ export function MockHistory() {
     try { const page = await mockExams.history(next); setExtra(previous => [...previous, ...page.items]); setCursor(page.nextCursor) }
     catch { setError('دریافت ادامه تاریخچه ممکن نشد؛ دوباره تلاش کنید.') } finally { setBusy(false) }
   }
-  return <section className="card assessment-panel"><h2>تاریخچه آزمون‌های جامع</h2><p>این تلاش‌ها از تعیین سطح و تمرین‌های قبلی جدا هستند و نمره تراز رسمی CISIA ندارند.</p>
+  return <section className="card assessment-panel"><h2>تاریخچه آزمون‌ها</h2>
     <LoadState {...remote} retry={remote.reload}/>{error && <Notice tone="error">{error}</Notice>}
-    {remote.data && rows.length === 0 && <p>هنوز آزمون جامعی شروع نکرده‌اید.</p>}
-    {rows.map(row => <article className="assessment-breakdown" key={row.attemptId}><p>{row.examVersionId} · {terminalMock(row) ? (row.status === 'EXPIRED' ? 'پایان زمان' : 'پایان‌یافته') : 'در حال انجام'} {row.effectiveEndedAt && dateFa(row.effectiveEndedAt)}</p><Link className="button button-secondary" to={`/student/mock-exams/${row.attemptId}${terminalMock(row) ? '/result' : ''}`}>{terminalMock(row) ? 'مشاهده نتیجه' : 'ادامه آزمون'}</Link></article>)}
+    {remote.data && rows.length === 0 && <p>هنوز آزمونی شروع نکرده‌اید.</p>}
+    {rows.map(row => <article className="assessment-breakdown" key={row.attemptId}><p>{row.label || row.examVersionId} · {terminalMock(row) ? (row.status === 'EXPIRED' ? 'پایان زمان' : 'پایان‌یافته') : 'در حال انجام'} {row.effectiveEndedAt && dateFa(row.effectiveEndedAt)}</p><Link className="button button-secondary" to={`/student/mock-exams/${row.attemptId}${terminalMock(row) ? '/result' : ''}`}>{terminalMock(row) ? 'مشاهده نتیجه' : 'ادامه آزمون'}</Link></article>)}
     {next && <Button variant="secondary" disabled={busy} onClick={() => void more()}>تاریخچه بیشتر</Button>}
   </section>
 }
@@ -132,10 +166,14 @@ export function MockQuestionView({ content, index, blocked, answer, heading }: {
   const q = content.questions[index]
   if (!q) return <Notice tone="error">سؤال دریافت نشد؛ همگام‌سازی را دوباره انجام دهید.</Notice>
   const passage = q.passageSnapshotId ? content.passages.find(p => p.passageSnapshotId === q.passageSnapshotId) : null
-  if ((q.passageSnapshotId && !passage) || q.media || passage?.media || q.options.length !== 5 || new Set(q.options.map(o => o.id)).size !== 5) return <Notice tone="error">متن یا رسانه لازم برای این سؤال دریافت نشده است. دوباره همگام‌سازی کنید.</Notice>
+  if ((q.passageSnapshotId && !passage) || q.media || passage?.media || (content.bankExam ? q.options.length < 2 : q.options.length !== 5) || new Set(q.options.map(o => o.id)).size !== q.options.length) return <Notice tone="error">متن یا رسانه لازم برای این سؤال دریافت نشده است. دوباره همگام‌سازی کنید.</Notice>
   return <Card className="assessment-question"><p>سؤال {index + 1} از {content.questions.length}</p>{passage && <section lang="en" dir="ltr" aria-label="متن مرتبط با سؤال">{passage.text.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</section>}
-    <h2 ref={heading} tabIndex={-1} lang="en" dir="ltr">{q.stem}</h2><div className="options-list" role="group" aria-label="گزینه‌های پاسخ" lang="en" dir="ltr">{q.options.map((o, i) => <button type="button" key={o.id} className={`option ${q.selectedOptionId === o.id ? 'selected' : ''}`} aria-pressed={q.selectedOptionId === o.id} disabled={blocked} onClick={() => answer(o.id)}><span>{String.fromCharCode(65 + i)}</span>{o.text}</button>)}</div><Button variant="secondary" disabled={blocked || q.selectedOptionId === null} onClick={() => answer(null)}>پاک‌کردن پاسخ</Button>
+    <h2 ref={heading} tabIndex={-1} dir="auto">{q.stem}</h2>{q.figureSvg && <QuestionFigure svg={q.figureSvg}/>}<div className="options-list" role="group" aria-label="گزینه‌های پاسخ" lang="en" dir="ltr">{q.options.map((o, i) => <button type="button" key={o.id} className={`option ${q.selectedOptionId === o.id ? 'selected' : ''}`} aria-pressed={q.selectedOptionId === o.id} disabled={blocked} onClick={() => answer(o.id)}><span>{String.fromCharCode(65 + i)}</span>{o.text}</button>)}</div><Button variant="secondary" disabled={blocked || q.selectedOptionId === null} onClick={() => answer(null)}>پاک‌کردن پاسخ</Button>
   </Card>
+}
+
+function QuestionFigure({ svg }: { svg: string }) {
+  return <img className="cent-question-figure" alt="شکل سؤال" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}/>
 }
 
 export function MockResultPage() {
@@ -162,7 +200,7 @@ export function MockReviewView({ review }: { review: MockReview }) {
   return <>{review.questions.map(q => {
     const passage = q.passageRevisionId ? review.passages.find(p => p.passageRevisionId === q.passageRevisionId) : null
     return <details className="cent-answer-review assessment-review" key={q.questionId}><summary>سؤال {q.position} · {mockSubjects[q.sectionSubjectId]} · {q.selectedOptionId === null ? 'بدون پاسخ' : q.selectedOptionId === q.correctOptionId ? 'صحیح' : 'نادرست'}</summary>
-      {q.passageRevisionId && !passage ? <Notice tone="error">متن مرتبط دریافت نشده است.</Notice> : <><div lang="en" dir="ltr">{passage && <blockquote>{passage.text}</blockquote>}<h3>{q.stem}</h3><ol type="A">{q.options.map(o => <li key={o.id}>{o.text} {o.id === q.correctOptionId ? '✓' : ''}{o.id === q.selectedOptionId ? ' ←' : ''}</li>)}</ol><p>{q.explanation}</p></div><p>گزینه صحیح: {q.options.find(o => o.id === q.correctOptionId)?.text} · پاسخ شما: {q.options.find(o => o.id === q.selectedOptionId)?.text ?? 'بدون پاسخ'}</p></>}
+      {q.passageRevisionId && !passage ? <Notice tone="error">متن مرتبط دریافت نشده است.</Notice> : <><div lang="en" dir="ltr">{passage && <blockquote>{passage.text}</blockquote>}<h3 dir="auto">{q.stem}</h3>{q.figureSvg && <QuestionFigure svg={q.figureSvg}/>}<ol type="A">{q.options.map(o => <li key={o.id}>{o.text} {o.id === q.correctOptionId ? '✓' : ''}{o.id === q.selectedOptionId ? ' ←' : ''}</li>)}</ol><p>{q.explanation}</p></div><p>گزینه صحیح: {q.options.find(o => o.id === q.correctOptionId)?.text} · پاسخ شما: {q.options.find(o => o.id === q.selectedOptionId)?.text ?? 'بدون پاسخ'}</p></>}
     </details>
   })}</>
 }

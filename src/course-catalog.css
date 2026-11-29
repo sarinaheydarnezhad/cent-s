@@ -265,29 +265,26 @@
 .subject-course-details > p { padding-block-start: 5px; }
 .subject-course-access { font-weight: var(--weight-semibold); }
 .subject-course-footer { margin-block-start: auto; border-block-start: 1px solid var(--color-border); }
-.subject-course-price { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
-.subject-course-price strong { color: var(--course-ink); font-size: 1.1rem; }
-.subject-course-price span { color: var(--color-text-secondary); font-size: var(--type-small); }
-.subject-course-choice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.commerce-plan-options { display: grid; gap: 12px; }
+.commerce-plan-options label { display: grid; gap: 6px; }
+.commerce-plan-options select {
+  width: 100%;
   min-height: 46px;
   padding: 8px 12px;
   border: 1px solid var(--color-border-interactive);
   border-radius: 11px;
-  color: var(--course-accent);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
+  background: var(--color-surface);
+  color: var(--course-ink);
+  font: inherit;
 }
-.subject-course-choice input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--course-accent); }
-.subject-course-choice:hover, .subject-course-card[data-selected='true'] .subject-course-choice { background: var(--course-sage); }
-.subject-course-choice:has(input:disabled) { cursor: default; }
-.subject-course-choice[data-available='false'] { color: var(--color-text-secondary); border-color: var(--color-border); background: var(--color-surface-subtle); }
+.commerce-plan-price { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.commerce-plan-price del { color: var(--color-text-secondary); font-size: var(--type-small); }
+.commerce-plan-price strong { font-size: 1.1rem; }
 .subject-course-footer .text-link { justify-self: start; min-height: 34px; color: var(--course-accent); }
-.subject-selection { scroll-margin-block-start: 126px; border: 1px solid var(--color-border); }
-.subject-selection ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
-.subject-selection li { padding: 4px 12px; border-radius: var(--radius-pill); background: var(--course-sage); color: var(--course-accent); font-size: var(--type-label); }
+.subject-selection, .subject-course-card { scroll-margin-block-start: 126px; }
+.subject-selection { border: 1px solid var(--color-border); }
+.subject-selection li { padding-block: 10px; border-block-end: 1px solid var(--color-border); }
+.subject-selection li > .button { margin-inline-start: auto; }
 .subject-selection > .button { justify-self: start; }
 
 @media (min-width: 1101px) {

@@ -26,7 +26,7 @@ export function CatalogPage() {
     <div className="commerce-section-title"><div><h2>منابع و دسترسی آموزشی</h2><p>خرید تکی برای دسترسی دائمی؛ اشتراک برای مطالعه در مدت اعتبار.</p></div><FilterGroup label="نوع دسترسی آموزشی" value={kind} options={[{ value: 'TRAINING', label: 'آموزش‌های تکی' }, { value: 'SUBSCRIPTION', label: 'اشتراک مطالعه' }]} onChange={value => setParams(value === 'TRAINING' ? {} : { kind: value })}/></div>
     <CommerceLoading {...remote} retry={remote.reload}/>
     {access.user && <CommerceLoading {...access} retry={access.reload}/>}
-    {kind === 'SUBSCRIPTION' && <Notice>اشتراک، مالکیت دائمی ایجاد نمی‌کنه. فقط آموزش‌های داخل اشتراک و آزمون‌های شبیه‌ساز در مدت اعتبار در دسترس‌اند. تمدید، یک خرید جداست و خودکار انجام نمی‌شه.</Notice>}
+    {kind === 'SUBSCRIPTION' && <Notice>اشتراک، مالکیت دائمی ایجاد نمی‌کنه. فقط آموزش‌های داخل اشتراک و آزمون‌های مشمول اشتراک در مدت اعتبار در دسترس‌اند. تمدید، یک خرید جداست و خودکار انجام نمی‌شه.</Notice>}
     {!remote.busy && !remote.error && products.length === 0 && <EmptyState title={kind === 'TRAINING' ? 'هنوز منبعی برای خرید منتشر نشده' : 'فعلاً طرح اشتراکی برای خرید موجود نیست'} description="منابع و طرح‌های قابل خرید پس از انتشار اینجا نمایش داده می‌شن."/>}
     {!remote.error && <div className="commerce-product-grid">{products.map(product => {
       const training = remote.data?.trainings.find(t => t.id === product.trainingId)
@@ -103,7 +103,7 @@ function CheckoutExperience() {
       {(existing ? existing.provider === 'MOCK' : status.data?.payments === 'DEVELOPMENT_MOCK') && <Notice>این محیط آزمایشی است؛ پرداخت واقعی انجام نمی‌شه.</Notice>}
       {!owned && existing?.status !== 'PAID' && <Button fullWidth loading={busy} loadingLabel="در حال آماده‌سازی پرداخت…" disabled={cooldown || blocked || !status.data || !!status.error || status.busy || status.data.payments === 'NOT_CONFIGURED'} onClick={pay}>{cooldown ? 'کمی بعد دوباره تلاش کن' : pending ? 'ادامه همین پرداخت' : 'ادامه و پرداخت'}<ArrowLeft size={18}/></Button>}
       <OnlineAccessNotice/>
-    </section><aside className="card commerce-summary"><span className="eyebrow">خلاصه سفارش</span><h2>{existing?.title || product?.title}</h2>{amount !== undefined && <Price amount={amount} label="مبلغ قابل پرداخت"/>}<p>{existing ? 'مبلغ ثبت‌شده همین سفارش؛ قیمت امروز روی این سفارش اعمال نمی‌شه.' : 'قیمت فعلی از سرور دریافت شده؛ مبلغ سفارش پس از ثبت، توسط سرور مشخص می‌شه.'}</p>{(existing?.kind || product?.kind) === 'SUBSCRIPTION' && <p>دسترسی به آموزش‌های داخل اشتراک و آزمون‌های شبیه‌ساز در مدت اعتبار؛ مالکیت دائمی ایجاد نمی‌شه.</p>}<Link className="text-link" to="/student/profile">سوابق خرید و وضعیت اشتراک</Link></aside></div>}
+    </section><aside className="card commerce-summary"><span className="eyebrow">خلاصه سفارش</span><h2>{existing?.title || product?.title}</h2>{amount !== undefined && <Price amount={amount} label="مبلغ قابل پرداخت"/>}<p>{existing ? 'مبلغ ثبت‌شده همین سفارش؛ قیمت امروز روی این سفارش اعمال نمی‌شه.' : 'قیمت فعلی از سرور دریافت شده؛ مبلغ سفارش پس از ثبت، توسط سرور مشخص می‌شه.'}</p>{(existing?.kind || product?.kind) === 'SUBSCRIPTION' && <p>دسترسی به آموزش‌های داخل اشتراک و آزمون‌های مشمول اشتراک در مدت اعتبار؛ مالکیت دائمی ایجاد نمی‌شه.</p>}<Link className="text-link" to="/student/profile">سوابق خرید و وضعیت اشتراک</Link></aside></div>}
   </div>
 }
 
@@ -135,13 +135,15 @@ export function CentCheckoutResult() {
   return <div className="container commerce-page commerce-result"><PageHeader eyebrow="پیگیری خرید" title="وضعیت سفارش"/>
     {!id ? <EmptyState kind="unavailable" title="سفارشی برای بررسی مشخص نشده" description="از سوابق خرید، سفارش موردنظرت رو انتخاب کن." action={<Link className="button button-primary" to="/student/profile">سوابق خرید</Link>}/> : <>
       <CommerceLoading busy={remote.busy} error={remote.error ? 'بررسی سفارش ممکن نشد' : ''} retry={retry} retryDisabled={cooldown}/>
-      {!remote.busy && !remote.error && order && <section className="card commerce-result-card"><div className={`commerce-result-symbol ${paid ? 'is-paid' : ''}`} aria-hidden="true">{paid ? <CheckCircle2/> : <Clock3/>}</div><Badge tone={paid ? 'success' : 'warning'}>{paid ? 'پرداخت تأییدشده' : 'پرداخت تأیید نشده'}</Badge><h2>{paid ? 'پرداختت تأیید شد' : 'هنوز تأیید پرداخت نرسیده'}</h2><p>{paid ? 'وضعیت پرداخت از سرور دریافت شده. دسترسی مطالعه جداگانه بر اساس مجوز فعلی حساب بررسی می‌شه.' : 'این وضعیت به معنی ناموفق بودن قطعی پرداخت نیست. اگر پرداخت رو انجام داده‌ای، ابتدا همین سفارش رو دوباره بررسی کن.'}</p><h3>{order.title}</h3><Price amount={order.amountRial} label="مبلغ ثبت‌شده سفارش"/><details><summary>جزئیات سفارش</summary><OrderSummary order={order}/></details>
+      {!remote.busy && !remote.error && order && <section className="card commerce-result-card"><div className={`commerce-result-symbol ${paid ? 'is-paid' : ''}`} aria-hidden="true">{paid ? <CheckCircle2/> : <Clock3/>}</div><Badge tone={paid ? 'success' : 'warning'}>{paid ? 'پرداخت تأییدشده' : 'پرداخت تأیید نشده'}</Badge><h2>{paid ? 'پرداختت تأیید شد' : 'هنوز تأیید پرداخت نرسیده'}</h2><p>{paid ? (order.kind === 'EXAM_ATTEMPT' ? 'یک بار شرکت در آزمون به حساب شما اضافه شد.' : 'وضعیت پرداخت از سرور دریافت شده. دسترسی مطالعه جداگانه بر اساس مجوز فعلی حساب بررسی می‌شه.') : 'این وضعیت به معنی ناموفق بودن قطعی پرداخت نیست. اگر پرداخت رو انجام داده‌ای، ابتدا همین سفارش رو دوباره بررسی کن.'}</p><h3>{order.title}</h3><Price amount={order.amountRial} label="مبلغ ثبت‌شده سفارش"/><details><summary>جزئیات سفارش</summary><OrderSummary order={order}/></details>
         {order.kind === 'SUBJECT_ORDER' && <><SubjectOrderDetails id={order.id}/>{order.status === 'PENDING' && <Link className="button button-secondary" to={'/checkout?order=' + order.id}>ادامهٔ همین سفارش</Link>}{['FAILED', 'CANCELLED'].includes(order.status) && <Notice tone="warning">{order.status === 'FAILED' ? 'پرداخت ناموفق بود.' : 'از پرداخت انصراف داده شده.'} برای خرید تازه به فهرست درس‌ها برگرد. اگر مبلغی کسر شده، همین سفارش را دوباره بررسی کن.</Notice>}</>}
         {!!failure && <Notice tone="warning" title="بررسی کامل نشد">{paymentFeedback(failure)}</Notice>}
         {paid && !result?.accessError && order.kind === 'TRAINING' && !readable && <Notice>پرداخت تأیید شده، اما این آموزش الان برای مطالعه در دسترس نیست. وضعیت فعلی رو از کتابخانه بررسی کن.</Notice>}
+        {(order.kind === 'EXAM_ATTEMPT' || (paid && order.kind === 'SUBSCRIPTION')) &&
+          <Link className="button button-primary" to="/student/mock-exams">{order.kind === 'SUBSCRIPTION' ? 'مشاهده آزمون‌های اشتراک' : 'بازگشت به آزمون‌ها'}</Link>}
         {paid && result?.library && order.kind === 'SUBSCRIPTION' && <SubscriptionSummary library={result.library}/>}
         <div className="commerce-actions">{readable && <Link className="button button-primary" to="/student/content">مطالعه از کتابخانه<ArrowLeft size={18}/></Link>}<Button variant={readable ? 'secondary' : 'primary'} disabled={cooldown} onClick={retry}>بررسی دوباره</Button><Link className="button button-secondary" to="/student/profile">سوابق خرید</Link></div>
-        {!paid && order.kind !== 'SUBJECT_ORDER' && order.productId && order.requestId && <details className="commerce-recovery"><summary>پرداخت نیمه‌کاره رو چطور ادامه بدم؟</summary><p>اگر هنوز پرداخت نکرده‌ای، ادامه از همین سفارش، شناسه درخواست قبلی رو نگه می‌داره. اگر مبلغی کسر شده، اول بررسی دوباره رو انجام بده.</p><Link className="button button-secondary" to={`/checkout?product=${order.productId}&order=${order.id}`}>ادامه همین سفارش</Link></details>}
+        {!paid && order.kind !== 'SUBJECT_ORDER' && order.kind !== 'EXAM_ATTEMPT' && order.productId && order.requestId && <details className="commerce-recovery"><summary>پرداخت نیمه‌کاره رو چطور ادامه بدم؟</summary><p>اگر هنوز پرداخت نکرده‌ای، ادامه از همین سفارش، شناسه درخواست قبلی رو نگه می‌داره. اگر مبلغی کسر شده، اول بررسی دوباره رو انجام بده.</p><Link className="button button-secondary" to={`/checkout?product=${order.productId}&order=${order.id}`}>ادامه همین سفارش</Link></details>}
       </section>}
     </>}
   </div>
@@ -153,6 +155,7 @@ export function AccountPage() {
   return <div className="commerce-account">
     <PageHeader title="حساب کاربری من" action={<Link className="button button-secondary" to="/student/content">کتابخانهٔ من</Link>}/>
     <IdentitySettings/>
+    <Link className="button button-secondary" to="/student/mock-exams">آزمون‌های من</Link>
     <SubjectAccessList/>
     <CommerceLoading {...access} retry={access.reload}/>
     {access.library?.entitlements.some(e => e.kind === 'SUBSCRIPTION') && <SubscriptionSummary library={access.library}/>}

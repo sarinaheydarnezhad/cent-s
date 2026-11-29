@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react'
 import { Dialog } from '../../components/Dialog'
 import { Button, Notice } from '../../components/UI'
 import { centRequest } from '../../services/cent'
+import { examKinds as kinds, mockSubjects } from '../../services/mock-exams'
 import type { AdminQuestion } from '../../services/admin'
 import { AdminList } from './AdminList'
 import { AdminRecordActions } from './AdminRecordActions'
@@ -10,10 +11,8 @@ import { AdminIconButton } from './AdminUI'
 
 const minimumOptions = 3
 const number = (value: number) => value.toLocaleString('fa-IR')
-const courses = [['math', 'ریاضی'], ['reading', 'درک مطلب'], ['logic', 'منطق'], ['biology', 'زیست‌شناسی'], ['chemistry', 'شیمی'], ['physics', 'فیزیک']]
-const kinds = { diagnostic: 'تعیین سطح', simulator: 'آزمون شبیه ساز', both: 'تعیین سطح و آزمون شبیه ساز' }
-const kindLabels: Record<AdminQuestion['kind'], string> = { ...kinds, practice: 'تمرین', 'package-only': 'نسخه محتوا' }
-type Editor = Omit<AdminQuestion, 'optionsJson' | 'correctAnswer'> & { options: string[]; correctAnswer: number | null; isCopy?: boolean }
+const kindLabels: Record<AdminQuestion['kind'], string> = { ...kinds, both: 'تعیین سطح و آزمون شبیه‌ساز', practice: 'تمرین', 'package-only': 'نسخه محتوا' }
+type Editor = Omit<AdminQuestion, 'optionsJson' | 'correctAnswer' | 'kind'> & { kind: AdminQuestion['kind'] | ''; options: string[]; correctAnswer: number | null; isCopy?: boolean }
 
 export function AdminQuestionsPage() {
   const [question, setQuestion] = useState<Editor | null>(null)
@@ -29,7 +28,7 @@ export function AdminQuestionsPage() {
     if (!row) {
       setQuestion({
         id: crypto.randomUUID(), subject: 'math', topic: '', topicId: null, difficulty: 'medium',
-        text: '', options: ['', '', ''], correctAnswer: null, explanation: '', kind: 'both',
+        text: '', options: ['', '', ''], correctAnswer: null, explanation: '', kind: '',
         active: false, managedByRelease: false,
       })
       return
@@ -41,9 +40,9 @@ export function AdminQuestionsPage() {
     }
     setQuestion({
       ...fields, options,
+      kind: copy || !row.managedByRelease ? (Object.hasOwn(kinds, row.kind) ? row.kind : '') : row.kind,
       ...(copy ? {
         id: crypto.randomUUID(), active: false, managedByRelease: false, isCopy: true,
-        kind: Object.hasOwn(kinds, row.kind) ? row.kind : 'both',
       } : {}),
     })
   }
@@ -61,7 +60,7 @@ export function AdminQuestionsPage() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!question || readonly || busy) return
+    if (!question || readonly || busy || !Object.hasOwn(kinds, question.kind)) return
     const options = question.options.map(option => option.trim())
     if (options.length < minimumOptions || options.some(option => !option) || question.correctAnswer === null) {
       setProblem('حداقل سه گزینه غیرخالی وارد کنید و گزینه صحیح را مشخص کنید.')
@@ -117,14 +116,15 @@ export function AdminQuestionsPage() {
         <label>متن سؤال<textarea required maxLength={8000} readOnly={readonly} value={question.text} onChange={e => setQuestion({ ...question, text: e.target.value })}/></label>
         <label>موضوع<input required maxLength={500} readOnly={readonly} value={question.topic} onChange={e => setQuestion({ ...question, topic: e.target.value })}/></label>
         <label>درس<select disabled={readonly} value={question.subject} onChange={e => setQuestion({ ...question, subject: e.target.value, topicId: null })}>
-          {courses.map(([code, label]) => <option value={code} key={code}>{label}</option>)}
+          {Object.entries(mockSubjects).map(([code, label]) => <option value={code} key={code}>{label}</option>)}
         </select></label>
         <label>سختی<select disabled={readonly} value={question.difficulty} onChange={e => setQuestion({ ...question, difficulty: e.target.value as AdminQuestion['difficulty'] })}>
           <option value="easy">آسان</option><option value="medium">متوسط</option><option value="hard">سخت</option>
         </select></label>
-        <label>کاربرد سؤال<select disabled={readonly} value={question.kind} onChange={e => setQuestion({ ...question, kind: e.target.value as keyof typeof kinds })}>
+        <label>کاربرد سؤال<select required disabled={readonly} value={question.kind} onChange={e => setQuestion({ ...question, kind: e.target.value as keyof typeof kinds })}>
           {Object.entries(kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          {!Object.hasOwn(kinds, question.kind) && <option value={question.kind}>{kindLabels[question.kind]}</option>}
+          {!readonly && <option value="" disabled>انتخاب کاربرد سؤال</option>}
+          {readonly && question.kind && !Object.hasOwn(kinds, question.kind) && <option value={question.kind}>{kindLabels[question.kind]}</option>}
         </select></label>
         {question.options.map((option, index) => <div className="admin-question-option" key={index}>
           <label>گزینه {number(index + 1)}<input required maxLength={1000} readOnly={readonly} value={option} onChange={e => {

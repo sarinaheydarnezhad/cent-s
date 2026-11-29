@@ -9,7 +9,7 @@ import { ownsTraining, numberFa } from '../services/commerce'
 import { AccessLabel, CommerceLoading, OnlineAccessNotice } from '../components/CommerceUI'
 import { CourseIcon } from '../components/CourseIcon'
 import { Badge, Notice } from '../components/UI'
-import { subjectsApi, toman } from '../services/subjects'
+import { durationLabel, payablePrice, subjectsApi, toman } from '../services/subjects'
 
 const courseOrder = new Map(['math', 'logic', 'biology', 'physics', 'chemistry', 'reading'].map((code, index) => [code, index]))
 
@@ -70,7 +70,15 @@ export function CourseDetails() {
     {readable && <Notice tone="info" title={owned ? 'این منبع رو قبلاً خریده‌ای' : 'با دسترسی فعلی می‌تونی مطالعه کنی'}>{!owned && library?.hasSubscription && training?.includedInSubscription ? 'دسترسی اشتراکی در مدت اعتبار اشتراک برقرار است؛ مالکیت دائمی نیست.' : 'مجوز مطالعه فعلی از کتابخانه دریافت شده.'}<Link className="button button-primary" to="/student/content">رفتن به کتابخانه<ArrowLeft size={18}/></Link></Notice>}
     {owned && !readable && <Notice>خرید تکی این آموزش ثبت شده، اما مطالعه آن الان در دسترس نیست.<Link to="/student/content">بررسی کتابخانه</Link></Notice>}
     <CommerceLoading {...subjects} retry={subjects.reload}/>
-    {subjectOffer && <div className="commerce-purchase-choice"><h3>دسترسی ۱۲ماههٔ {subjectOffer.title}</h3><strong>{toman(subjectOffer.priceRial)}</strong><p>خرید یک‌باره؛ تمدید فقط با انتخاب خودت. تخفیف خرید چند درس در پیش‌فاکتور محاسبه می‌شه.</p><Link className="button button-primary" to={'/package?subjects=' + code}>{subjectOffer.available ? 'انتخاب درس و دریافت قیمت' : 'بررسی آمادگی منابع'}</Link></div>}
+    {subjectOffer && <div className="commerce-purchase-choice"><h3>قیمت و مدت دسترسی</h3>
+      {subjectOffer.available && subjectOffer.plans.length > 0 ?
+        <ul className="commerce-intervals">{subjectOffer.plans.map(plan => <li key={plan.months}>
+          <span>{durationLabel(plan.months)}</span>
+          {plan.salePriceRial !== null && <del>{toman(plan.priceRial)}</del>}
+          <strong>{toman(payablePrice(plan))}</strong>
+        </li>)}</ul> : <p>فروش تکی این درس فعلاً در دسترس نیست.</p>}
+      <Link className="button button-primary" to={'/package?subjects=' + code + '#shop-' + code}>دیدن دوره‌ها و بسته‌ها</Link>
+    </div>}
     <OnlineAccessNotice/></aside></div></>}
   </div>
 }

@@ -224,7 +224,7 @@ function LessonForm({ course, lesson, close, save }: { course: Course; lesson?: 
     submitLabel={lesson ? 'ذخیره تغییرات' : 'بارگذاری و انتشار درس'}>
     <label>عنوان درس<input value={title} onChange={event => setTitle(event.target.value)} required maxLength={200} disabled={busy} data-dialog-initial/></label>
     <label>ترتیب نمایش<input name="sortOrder" type="number" min={0} max={10000} defaultValue={lesson?.sortOrder ?? Math.min(10000, (course.lastOrder ?? -1) + 1)} required disabled={busy}/></label>
-    {lesson?.sourceId ? <p className="muted-text">فایل این منبع از بخش انتشار محتوای نسخه‌دار به‌روزرسانی می‌شود.</p> : <label className="cent-file-drop">
+    <label className="cent-file-drop">
       {lesson ? 'PDF جدید (اختیاری)' : 'فایل PDF'}
       <input type="file" accept="application/pdf,.pdf" required={!lesson} disabled={busy} onChange={event => {
         const selected = event.target.files?.[0] ?? null
@@ -232,7 +232,7 @@ function LessonForm({ course, lesson, close, save }: { course: Course; lesson?: 
         if (selected && !title.trim()) setTitle(selected.name.replace(/\.pdf$/i, ''))
       }}/>
       <small>حداکثر ۴۰ مگابایت و ۲۰۰ صفحه</small>
-    </label>}
+    </label>
     {progress && <p role="status">{progress}</p>}
     {error && <Notice tone="error" live="assertive">{error}</Notice>}
   </EditorDialog>
@@ -250,7 +250,7 @@ function LessonDetails({ lesson, close }: { lesson: AdminResource; close: () => 
     <LoadState {...detail} retry={detail.reload}/>
     {detail.data && <>
       <div className="admin-actions">
-        {lesson.sourceId && <AdminIconLink to={`/admin/content-preview/${lesson.id}`} label="پیش‌نمایش منبع"/>}
+        {lesson.sourceId && <AdminIconLink to={`/admin/content-preview/${lesson.id}`} label="پیش‌نمایش منبع HTML"/>}
         <AdminResourceDownload resource={detail.data.document}/>
       </div>
       <p>{detail.data.document.published ? 'منتشرشده' : 'پیش‌نویس'} · {number(detail.data.document.pageCount)} صفحه · ترتیب {number(detail.data.document.sortOrder)}</p>

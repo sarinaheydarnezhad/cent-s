@@ -251,6 +251,9 @@
 }
 .admin-panel, .admin-app .cent-admin-panel { padding: clamp(16px, 1.7vw, 26px); margin-block: 0 18px; }
 .admin-panel .admin-table-section { box-shadow: none; }
+.admin-pricing-plans { display: grid; gap: 12px; }
+.admin-pricing-plan { align-items: end; border-block-end: 1px solid var(--color-border); padding-block-end: 12px; }
+.admin-pricing-plans > .button { justify-self: start; }
 .admin-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-block: 20px; }
 .admin-shortcuts a { display: flex; align-items: center; gap: 10px; padding: 16px; border: 1px solid var(--admin-border); border-radius: 13px; background: var(--admin-surface); color: var(--admin-forest); font-size: .85rem; }
 .admin-shortcuts a:hover { background: var(--color-hover); }

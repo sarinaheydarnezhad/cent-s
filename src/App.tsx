@@ -1,5 +1,5 @@
 import { AdminResourcesPage } from './pages/admin/AdminResourcesPage'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
 import { PublicLayout } from './components/PublicLayout'
 import { DashboardLayout } from './components/DashboardLayout'
 import { ProtectedRoute } from './components/ProtectedRoute'
@@ -8,7 +8,7 @@ import { ExamPage } from './pages/public/ExamPage'
 import { DiagnosticIntroPage } from './pages/public/DiagnosticIntroPage'
 import { LoginPage } from './pages/public/LoginPage'
 import { NotFoundPage } from './pages/public/NotFoundPage'
-import { AccountPage, CentCheckoutResult, LibraryPage, NotesPage } from './pages/CommercePages'
+import { AccountPage, CatalogPage, CentCheckoutResult, LibraryPage, NotesPage } from './pages/CommercePages'
 import { CheckoutPage, DevelopmentPaymentPage, SubjectCatalogPage } from './pages/SubjectCommercePages'
 import { StudyReader } from './pages/StudyReader'
 import { LearningProgress } from './pages/LearningProgress'
@@ -22,13 +22,18 @@ import { AdminOverviewPage, AdminUsersPage, AdminContentPage, AdminOrdersPage, A
 import { AdminAssessmentsPage } from './pages/admin/AdminAssessmentsPage'
 import { AdminQuestionsPage } from './pages/admin/AdminQuestionsPage'
 
+function PackagePage() {
+  const [params] = useSearchParams()
+  return params.get('kind') === 'SUBSCRIPTION' ? <CatalogPage/> : <SubjectCatalogPage/>
+}
+
 export default function App() {
   return <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}><Routes>
     <Route element={<PublicLayout/>}>
       <Route path="/" element={<HomePage/>}/><Route path="/exam" element={<ExamPage/>}/>
       <Route path="/courses/:code" element={<CourseDetails/>}/>
       <Route path="/diagnostic/intro" element={<DiagnosticIntroPage/>}/><Route path="/diagnostic/results" element={<Navigate to="/student/results" replace/>}/>
-      <Route path="/package" element={<SubjectCatalogPage/>}/><Route path="/checkout" element={<CheckoutPage/>}/>
+      <Route path="/package" element={<PackagePage/>}/><Route path="/checkout" element={<CheckoutPage/>}/>
       <Route path="/checkout/development" element={<DevelopmentPaymentPage/>}/>
       <Route path="/checkout/success" element={<CentCheckoutResult/>}/><Route path="/login" element={<LoginPage/>}/>
     </Route>
