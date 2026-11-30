@@ -35,7 +35,6 @@ export const mockExams = {
   review: (id: string) => request<MockReview>(`${root}/${id}/review`),
   history: (cursor?: string) => request<{ items: MockState[]; nextCursor: string | null }>(`${root}/?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`),
 }
-export const mockSubjects: Record<string, string> = { reading: 'درک مطلب', math: 'ریاضی', logic: 'استدلال بر متن و داده', biology: 'زیست‌شناسی', chemistry: 'شیمی', physics: 'فیزیک' }
 export const terminalMock = (state: MockState) => ['COMPLETED', 'EXPIRED'].includes(state.status)
 export function mockRemaining(state: MockState, elapsedMilliseconds: number): number {
   if (!state.activeSection?.deadline) return 0

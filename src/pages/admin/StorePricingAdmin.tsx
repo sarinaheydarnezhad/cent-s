@@ -8,12 +8,12 @@ const terms = [...Array.from({ length: 12 }, (_, index) => index + 1), 0]
 const emptyPlan = (months: number): SalePlan => ({ months, priceRial: 0, salePriceRial: null })
 const rial = (value: string) => Math.round(Number(value) * 10)
 
-export function PricingPlansEditor({ plans, onChange }: { plans: SalePlan[]; onChange: (plans: SalePlan[]) => void }) {
+export function PricingPlansEditor({ plans, onChange, disabled }: { plans: SalePlan[]; onChange: (plans: SalePlan[]) => void; disabled?: boolean }) {
   const remaining = terms.filter(term => plans.every(plan => plan.months !== term))
   function update(index: number, plan: SalePlan) {
     onChange(plans.map((current, i) => i === index ? plan : current))
   }
-  return <fieldset className="admin-pricing-plans">
+  return <fieldset className="admin-pricing-plans" disabled={disabled}>
     <legend>مدت و قیمت دسترسی</legend>
     {plans.map((plan, index) => <div className="form-grid admin-pricing-plan" key={index}>
       <label>مدت<select aria-label="مدت" value={plan.months} onChange={event => update(index, { ...plan, months: Number(event.target.value) })}>

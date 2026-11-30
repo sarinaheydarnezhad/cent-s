@@ -3,8 +3,8 @@ import { ApiError, cent, type Library, type PurchaseOrder } from './cent'
 export const rial = (value: number) => `${new Intl.NumberFormat('fa-IR').format(value)} ریال`
 export const numberFa = (value: number) => new Intl.NumberFormat('fa-IR').format(value)
 export function paymentMethod(provider?: string, mode?: string) {
-  const actual = provider || ({ DEVELOPMENT_MOCK: 'MOCK', SANDBOX: 'SANDBOX', LIVE: 'ZARINPAL' } as Record<string, string>)[mode || '']
-  return actual === 'MOCK' ? 'پرداخت آزمایشی' : actual === 'SANDBOX' ? 'زرین‌پال · محیط آزمایشی' : actual === 'ZARINPAL' ? 'درگاه زرین‌پال' : 'پرداخت فعلاً در دسترس نیست'
+  const actual = provider || ({ DEVELOPMENT_MOCK: 'MOCK', NO_PAYMENT: 'NO_PAYMENT', SANDBOX: 'SANDBOX', LIVE: 'ZARINPAL' } as Record<string, string>)[mode || '']
+  return actual === 'NO_PAYMENT' ? 'بدون پرداخت' : actual === 'MOCK' ? 'پرداخت آزمایشی' : actual === 'SANDBOX' ? 'زرین‌پال · محیط آزمایشی' : actual === 'ZARINPAL' ? 'درگاه زرین‌پال' : 'پرداخت فعلاً در دسترس نیست'
 }
 export type PurchaseIntent = { accountId: string; productId: string; requestId: string }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -48,6 +48,12 @@ export function clearPaidIntent(accountId: string, order: PurchaseOrder, storage
 export function ownsTraining(library: Library | null, trainingId?: string | null) {
   return !!trainingId && !!library?.entitlements.some(e => e.kind === 'TRAINING' && e.trainingId === trainingId && !e.revokedAt && e.expiresAt === null)
 }
+export function hasCoursePurchase(library: Library | null, subjectId?: string, trainingId?: string | null, now = Date.now()) {
+  return (!!trainingId && !!library?.entitlements.some(e => e.kind === 'TRAINING' && e.trainingId === trainingId &&
+    !e.revokedAt && (e.expiresAt === null || Date.parse(e.expiresAt) > now))) ||
+    (!!subjectId && !!library?.subjectAccess?.some(item => item.subjectId === subjectId && !item.revokedAt &&
+      (item.expiresAt === null || Date.parse(item.expiresAt) > now)))
+}
 export function subscriptionIntervals(library: Library, now = Date.now()) {
   return library.entitlements.filter(e => e.kind === 'SUBSCRIPTION' && !e.revokedAt && e.expiresAt)
     .map(e => ({ ...e, state: Date.parse(e.startsAt) > now ? 'upcoming' : Date.parse(e.expiresAt!) <= now ? 'expired' : 'current' }))
@@ -60,6 +66,7 @@ export function paymentFeedback(error: unknown): string {
   if (error.status === 429) return 'درخواست‌ها زیاد شده؛ بعد از زمان انتظار دوباره وضعیت رو بررسی کن.'
   switch (error.code) {
     case 'already_owned': return 'این آموزش رو قبلاً خریده‌ای. دسترسی فعلی رو از کتابخانه بررسی کن.'
+    case 'pending_subject_order': return 'برای این آموزش یک پرداخت در انتظار داری. وضعیت همان سفارش را در سوابق خرید بررسی کن.'
     case 'payments_not_configured': return 'پرداخت فعلاً در دسترس نیست. بعداً از همین سفارش ادامه بده.'
     case 'gateway_rejected': return 'درخواست اتصال به درگاه پذیرفته نشد. می‌تونی همین درخواست رو دوباره ادامه بدی.'
     case 'gateway_invalid_response': return 'پاسخ قابل تأییدی از درگاه نرسید. وضعیت سفارش رو بررسی کن؛ پرداخت تازه‌ای شروع نکن.'

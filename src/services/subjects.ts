@@ -1,4 +1,4 @@
-import { centRequest, type CheckoutResponse, type PurchaseOrder } from './cent'
+import { centRequest, type CheckoutResponse, type PurchaseOrder, type StoreProduct, type Training } from './cent'
 
 export interface ContentCounts { chapters: number; topics: number; lessons: number; exercises: number; questions: number }
 export interface SalePlan { months: number; priceRial: number; salePriceRial: number | null }
@@ -14,11 +14,11 @@ export const durationLabel = (months: number) => months === 0 ? 'دائمی' : `
 export const payablePrice = (plan: SalePlan) => plan.salePriceRial ?? plan.priceRial
 export const subjectState = (a: SubjectAccess, now = Date.now()) => a.revokedAt ? 'لغوشده' : a.expiresAt && Date.parse(a.expiresAt) <= now ? 'پایان‌یافته' : Date.parse(a.startsAt) > now ? 'دورهٔ بعدی' : 'فعال'
 export const subjectsApi = {
-  catalog: () => centRequest<{ subjects: Subject[]; packages: StorePackage[] }>('/catalog'),
+  catalog: () => centRequest<{ subjects: Subject[]; packages: StorePackage[]; trainings?: Training[]; products?: StoreProduct[] }>('/catalog'),
   access: () => centRequest<SubjectAccess[]>('/me/subject-access'),
   quote: (items: CartSelection[]) => post<SubjectQuote>('/cart-quotes', { items }),
   readQuote: (id: string) => centRequest<SubjectQuote>(`/subject-quotes/${id}`),
-  checkout: (quoteId: string, requestId: string, acceptRenewal: boolean) => post<CheckoutResponse>('/subject-checkout', { quoteId, requestId, acceptRenewal }),
+  checkout: (quoteId: string, requestId: string) => post<CheckoutResponse>('/subject-checkout', { quoteId, requestId }),
   resume: (id: string) => post<CheckoutResponse>(`/me/orders/${id}/resume`, {}),
   detail: (id: string) => centRequest<{ order: PurchaseOrder; quote: SubjectQuote | null; access: SubjectAccess[] }>(`/me/orders/${id}`),
   developmentPayment: (id: string, outcome: string) => post<{ redirectUrl: string }>(`/development/payments/${id}`, { outcome }),

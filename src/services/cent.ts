@@ -2,17 +2,25 @@ import type { AIAnalysis, DiagnosticResult, SessionUser } from '../types'
 
 export interface Training { id: string; title: string; description: string; includedInSubscription: boolean; published: boolean }
 export interface StoreProduct { id: string; title: string; kind: 'TRAINING' | 'SUBSCRIPTION' | 'SUBJECT'; trainingId: string | null; priceRial: number; durationDays: number | null; active: boolean }
-export interface StudyDocument { id: string; trainingId: string; sourceId?: string | null; title: string; pageCount: number; sortOrder: number; published?: boolean }
+export interface StudyDocument { id: string; trainingId: string; sourceId?: string | null; courseCode?: string; title: string; pageCount: number; sortOrder: number; published?: boolean }
 export interface StudyNote { id: string; documentId: string; documentTitle?: string; page: number; anchorY: number; anchorJson?: string | null; body: string; revision: number; updatedAt: string }
 export interface StudyProgress { documentId: string; lastPage: number; furthestPage: number; updatedAt: string }
 export interface Entitlement { id: string; orderId?: string; kind: 'TRAINING' | 'SUBSCRIPTION' | 'SUBJECT_ORDER'; trainingId: string | null; startsAt: string; expiresAt: string | null; revokedAt: string | null }
 export interface Library { trainings: Training[]; documents: StudyDocument[]; notes: { documentId: string; count: number }[]; progress: StudyProgress[]; entitlements: Entitlement[]; subjectAccess?: { subjectId: string; startsAt: string; expiresAt: string | null; revokedAt: string | null }[]; hasSubscription: boolean; readableTrainingIds: string[]; readableDocumentIds?: string[] }
 export interface PurchaseOrder { id: string; title: string; kind: string; amountRial: number; status: string; provider: string; reference: string | null; createdAt: string; paidAt?: string | null; productId?: string; requestId?: string; trainingId?: string | null; durationDays?: number | null }
-export interface CheckoutResponse { id: string; redirectUrl: string; status?: string; amountRial?: number }
+export interface CheckoutResponse { id: string; redirectUrl: string; status?: string; amountRial?: number; provider?: string }
 export interface StudyData { document: StudyDocument; sections: { title: string; startPage: number }[]; notes: StudyNote[]; progress: StudyProgress | null; watermark: string }
 export interface ExamQuestion { id: string; subject: string; topic: string; topicId?: string; sourceSectionId?: string; figureSvg?: string; passageId?: string | null; difficulty: 'easy' | 'medium' | 'hard'; text: string; options: string[] }
 export interface ExamAttempt { id: string; kind: string; expiresAt: string; questions: ExamQuestion[]; contentContract?: 'passage-v1' | null; passages?: { id: string; text: string }[] }
 export interface ExamOutcome { result: DiagnosticResult; analysis: AIAnalysis; contentContract?: 'passage-v1' | null; passages?: { id: string; text: string }[]; review: { id: string; topic: string; correctAnswer: number; explanation: string; text?: string; options?: string[]; passageId?: string | null; figureSvg?: string | null }[] }
+export interface CourseDirectory {
+  courses: { code: string; title: string; englishTitle: string; sortOrder: number; active: boolean }[]
+  topics: { id: string; courseCode: string; title: string }[] | null
+}
+export function courseTitle(directory: CourseDirectory | null, code: string) {
+  return directory?.courses.find(course => course.code === code)?.title ?? code
+}
+
 export interface Curriculum { syllabusRevisionId?: string | null; courses: { code: string; title: string; trainingId: string; supportsLegacyAssessment?: boolean }[]; chapters: { id: string; title: string; courseCode: string }[]; topics: { id: string; chapterId: string; courseCode: string; title: string; questionCount: number; contentContract?: 'passage-v1' | null }[]; documents: StudyDocument[] }
 export interface MasteryTopic { id: string; chapterId: string; title: string; evidenceQuestions: number; availableQuestions: number; accuracyPercentage: number | null; masteryPercentage: number | null; status: string }
 export interface MasteryReport { courses: { code: string; title: string; totalTopics: number; assessedTopics: number; coveragePercentage: number; confirmedProgressPercentage: number; assessedAccuracyPercentage: number | null; topics: MasteryTopic[] }[] }
@@ -103,6 +111,8 @@ export const cent = {
   sourceSection: (id: string, section: string, signal?: AbortSignal) => centRequest<SourceSection>(`/documents/${id}/source-sections/${section}`, { signal }),
   asset: (id: string, section: string, asset: string, signal: AbortSignal, preview = false) => centRequest<Blob>(preview ? `/admin/documents/${id}/preview/${section}/assets/${asset}` : `/documents/${id}/source-sections/${section}/assets/${asset}`, { signal }),
   sourceSections: (id: string) => centRequest<SourceSection[]>(`/documents/${id}/source-sections`),
+  courses: () => centRequest<CourseDirectory>('/courses'),
+  coursesWithTopics: () => centRequest<CourseDirectory>('/courses?includeTopics=true'),
   curriculum: loadCurriculum,
   mastery: async () => {
     const curriculum = await loadCurriculum()

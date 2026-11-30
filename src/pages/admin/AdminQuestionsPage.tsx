@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
+import { LoadState, useRemote } from '../../components/CentUI'
 import { Dialog } from '../../components/Dialog'
 import { Button, Notice } from '../../components/UI'
-import { centRequest } from '../../services/cent'
-import { examKinds as kinds, mockSubjects } from '../../services/mock-exams'
+import { cent, centRequest } from '../../services/cent'
+import { examKinds as kinds } from '../../services/mock-exams'
 import type { AdminQuestion } from '../../services/admin'
 import { AdminList } from './AdminList'
 import { AdminRecordActions } from './AdminRecordActions'
@@ -15,6 +16,7 @@ const kindLabels: Record<AdminQuestion['kind'], string> = { ...kinds, both: 'ت�
 type Editor = Omit<AdminQuestion, 'optionsJson' | 'correctAnswer' | 'kind'> & { kind: AdminQuestion['kind'] | ''; options: string[]; correctAnswer: number | null; isCopy?: boolean }
 
 export function AdminQuestionsPage() {
+  const directory = useRemote(cent.coursesWithTopics)
   const [question, setQuestion] = useState<Editor | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -27,7 +29,7 @@ export function AdminQuestionsPage() {
     setProblem('')
     if (!row) {
       setQuestion({
-        id: crypto.randomUUID(), subject: 'math', topic: '', topicId: null, difficulty: 'medium',
+        id: crypto.randomUUID(), subject: '', topic: '', topicId: null, difficulty: 'medium',
         text: '', options: ['', '', ''], correctAnswer: null, explanation: '', kind: '',
         active: false, managedByRelease: false,
       })
@@ -72,7 +74,7 @@ export function AdminQuestionsPage() {
       const { id, subject, topic, topicId, difficulty, text, correctAnswer, explanation, kind, active } = question
       await centRequest(`/admin/questions/${id}`, {
         method: 'PUT',
-        body: JSON.stringify({ subject, topic, topicId, difficulty, text, options, correctAnswer, explanation, kind, active }),
+        body: JSON.stringify({ subject, topic: topicId ? undefined : topic, topicId, difficulty, text, options, correctAnswer, explanation, kind, active }),
       })
       setQuestion(null)
       setRevision(value => value + 1)
@@ -114,10 +116,25 @@ export function AdminQuestionsPage() {
     <Dialog open={!!question} title={readonly ? 'مشاهده سؤال نسخه‌دار' : question?.isCopy ? 'پیش‌نویس جداگانه سؤال' : 'ویرایش سؤال'} onClose={() => setQuestion(null)} dismissible={!busy}>
       {question && <form className="cent-form" onSubmit={save}>
         <label>متن سؤال<textarea required maxLength={8000} readOnly={readonly} value={question.text} onChange={e => setQuestion({ ...question, text: e.target.value })}/></label>
-        <label>موضوع<input required maxLength={500} readOnly={readonly} value={question.topic} onChange={e => setQuestion({ ...question, topic: e.target.value })}/></label>
-        <label>درس<select disabled={readonly} value={question.subject} onChange={e => setQuestion({ ...question, subject: e.target.value, topicId: null })}>
-          {Object.entries(mockSubjects).map(([code, label]) => <option value={code} key={code}>{label}</option>)}
+        <LoadState {...directory} retry={directory.reload}/>
+        <label>درس<select required disabled={readonly || directory.busy} value={question.subject} onChange={e => setQuestion({ ...question, subject: e.target.value, topicId: null, topic: '' })}>
+          <option value="" disabled>انتخاب درس</option>
+          {directory.data?.courses.filter(course => course.active || course.code === question.subject)
+            .map(course => <option value={course.code} key={course.code}>{course.title}</option>)}
+          {question.subject && !directory.data?.courses.some(course => course.code === question.subject) &&
+            <option value={question.subject}>{question.subject}</option>}
         </select></label>
+        {question.subject && <label>مبحث درس<select disabled={readonly || directory.busy} value={question.topicId ?? ''} onChange={e => {
+          const topic = directory.data?.topics?.find(item => item.id === e.target.value)
+          setQuestion({ ...question, topicId: topic?.id ?? null, topic: topic?.title ?? question.topic })
+        }}>
+          <option value="">موضوع متنی</option>
+          {directory.data?.topics?.filter(topic => topic.courseCode === question.subject)
+            .map(topic => <option value={topic.id} key={topic.id}>{topic.title}</option>)}
+          {question.topicId && !directory.data?.topics?.some(topic => topic.id === question.topicId) &&
+            <option value={question.topicId}>{question.topic}</option>}
+        </select></label>}
+        {!question.topicId && <label>موضوع<input required maxLength={500} readOnly={readonly} value={question.topic} onChange={e => setQuestion({ ...question, topic: e.target.value })}/></label>}
         <label>سختی<select disabled={readonly} value={question.difficulty} onChange={e => setQuestion({ ...question, difficulty: e.target.value as AdminQuestion['difficulty'] })}>
           <option value="easy">آسان</option><option value="medium">متوسط</option><option value="hard">سخت</option>
         </select></label>
@@ -144,7 +161,7 @@ export function AdminQuestionsPage() {
         {!readonly && <>
           <label className="cent-checkbox"><input type="checkbox" checked={question.active} onChange={e => setQuestion({ ...question, active: e.target.checked })}/>منتشرشده</label>
           {problem && <Notice tone="error" live="assertive">{problem}</Notice>}
-          <Button type="submit" loading={busy}>ذخیره سؤال</Button>
+          <Button type="submit" disabled={directory.busy || !!directory.error || !question.subject} loading={busy}>ذخیره سؤال</Button>
         </>}
       </form>}
     </Dialog>

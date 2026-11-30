@@ -4,8 +4,8 @@ import { LoadState, useRemote } from '../../components/CentUI'
 import { ConfirmationDialog, Dialog } from '../../components/Dialog'
 import { Button, EmptyState, Notice } from '../../components/UI'
 import { admin, statusLabel, type AdminAssessment } from '../../services/admin'
-import { centRequest } from '../../services/cent'
-import { examKinds, mockSubjects } from '../../services/mock-exams'
+import { cent, centRequest, courseTitle } from '../../services/cent'
+import { examKinds } from '../../services/mock-exams'
 import { AdminExamDraftEditor, ExamDraftPreview, ExamTemplatesDialog, type ExamDraft } from './AdminExamDraftEditor'
 import { AdminRecordActions } from './AdminRecordActions'
 import { AdminIconButton, AdminPageHeader, AdminTable } from './AdminUI'
@@ -170,6 +170,7 @@ function ExamPricing({ version, published }: { version: AdminAssessment; publish
 }
 
 function OfficialVersion({ detail, setOperation }: { detail: AssessmentDetail; setOperation: (value: ExamOperation) => void }) {
+  const courses = useRemote(cent.courses)
   const { version, attempts } = detail
   const definition = JSON.parse(version.definitionJson) as {
     label: string
@@ -188,7 +189,7 @@ function OfficialVersion({ detail, setOperation }: { detail: AssessmentDetail; s
       </dl>
       <ol className="admin-exam-sections" aria-label="بخش‌های آزمون">
         {definition.sections.map(section => <li key={section.sectionKey}>
-          <strong>{mockSubjects[section.subjectId] || section.subjectId}</strong>
+          <strong>{courseTitle(courses.data, section.subjectId)}</strong>
           <span>{number(section.questionCount)} سؤال · {number(section.durationSeconds / 60)} دقیقه</span>
         </li>)}
       </ol>

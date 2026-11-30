@@ -218,9 +218,6 @@
 .subject-catalog-page .commerce-hero .eyebrow { color: var(--course-accent); }
 .subject-catalog-page .commerce-hero p { color: var(--color-text-secondary); }
 .subject-catalog-page .commerce-hero-books { color: var(--course-accent); background: var(--course-sage); }
-.subject-catalog-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 20px; margin-block-end: 16px; }
-.subject-catalog-heading p { margin: 3px 0 0; }
-.subject-catalog-heading .text-link { color: var(--course-accent); }
 
 .subject-course-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
 .subject-course-card {
@@ -281,11 +278,9 @@
 .commerce-plan-price del { color: var(--color-text-secondary); font-size: var(--type-small); }
 .commerce-plan-price strong { font-size: 1.1rem; }
 .subject-course-footer .text-link { justify-self: start; min-height: 34px; color: var(--course-accent); }
-.subject-selection, .subject-course-card { scroll-margin-block-start: 126px; }
-.subject-selection { border: 1px solid var(--color-border); }
-.subject-selection li { padding-block: 10px; border-block-end: 1px solid var(--color-border); }
-.subject-selection li > .button { margin-inline-start: auto; }
-.subject-selection > .button { justify-self: start; }
+.subject-course-card { scroll-margin-block-start: 126px; }
+.course-cart-items li { padding-block:10px; border-block-end:1px solid var(--color-border); }
+.course-cart-items li > .button { margin-inline-start:auto; }
 
 @media (min-width: 1101px) {
   .site-shell-courses .public-header { height: 112px; }
@@ -323,5 +318,4 @@
   .course-detail-hero { padding-inline: 14px; }
   .subject-course-grid { grid-template-columns: minmax(0, 1fr); }
   .subject-course-heading, .subject-course-content, .subject-course-footer { padding-inline: 16px; }
-  .subject-selection > .button { justify-self: stretch; }
 }

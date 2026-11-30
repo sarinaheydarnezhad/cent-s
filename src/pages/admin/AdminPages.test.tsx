@@ -6,9 +6,10 @@ import type { AdminReport } from '../../services/admin'
 
 const empty: AdminReport = { start: '2026-11-01T00:00:00Z', end: '2026-11-22T00:00:00Z', days: 30, registrations: [], orders: [], attempts: [] }
 describe('admin presentation', () => {
-  it('shows purchased subject terms and revocation using Persian subject names', () => {
-    const html = renderToStaticMarkup(<AdminSubjectAccessView items={[{ id: 'access', subjectId: 'reading', startsAt: '2026-11-22T00:00:00Z', expiresAt: '2027-11-22T00:00:00Z', revokedAt: '2026-11-23T00:00:00Z' }]}/>)
-    expect(html).toContain('درک مطلب'); expect(html).toContain('لغوشده'); expect(html).not.toContain('reading')
+  it('shows purchased subject terms using the current course directory title', () => {
+    const html = renderToStaticMarkup(<AdminSubjectAccessView items={[{ id: 'access', subjectId: 'reading', startsAt: '2026-11-22T00:00:00Z', expiresAt: '2027-11-22T00:00:00Z', revokedAt: '2026-11-23T00:00:00Z' }]}
+      courses={{ courses: [{ code: 'reading', title: 'خواندن و درک متن', englishTitle: 'Reading', sortOrder: 0, active: true }], topics: null }}/>)
+    expect(html).toContain('خواندن و درک متن'); expect(html).toContain('لغوشده'); expect(html).not.toContain('reading')
     expect(renderToStaticMarkup(<AdminSubjectAccessView items={[]}/>)).toBe('')
   })
   it('shows honest empty reports without invented charts or measurements', () => {

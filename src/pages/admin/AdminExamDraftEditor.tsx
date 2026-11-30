@@ -4,12 +4,12 @@ import { LoadState, useRemote } from '../../components/CentUI'
 import { Dialog } from '../../components/Dialog'
 import { Button, Notice } from '../../components/UI'
 import type { Paged, AdminQuestion } from '../../services/admin'
-import { centRequest } from '../../services/cent'
-import { examKinds, mockSubjects, type ExamKind } from '../../services/mock-exams'
+import { cent, centRequest, courseTitle, type CourseDirectory } from '../../services/cent'
+import { examKinds, type ExamKind } from '../../services/mock-exams'
 import { AdminPagination } from './AdminList'
 import { AdminIconButton } from './AdminUI'
 
-type Section = { subjectId: string; topic: string | null; questionCount: number; durationMinutes: number }
+type Section = { subjectId: string; topic: string | null; topicId?: string | null; questionCount: number; durationMinutes: number }
 export type ExamTemplate = { kind: ExamKind; revision: number; sections: Section[] }
 export type DraftQuestion = {
   id: string
@@ -32,7 +32,8 @@ export type ExamDraft = {
 }
 const number = (value: number) => value.toLocaleString('fa-IR')
 const loadTemplates = () => centRequest<ExamTemplate[]>('/admin/assessment-templates/')
-const sectionName = (section: Section) => [mockSubjects[section.subjectId], section.topic].filter(Boolean).join(' · ')
+const sectionName = (directory: CourseDirectory | null, section: Section) => [courseTitle(directory, section.subjectId),
+  directory?.topics?.find(topic => topic.id === section.topicId)?.title ?? section.topic].filter(Boolean).join(' · ')
 
 function PreviewQuestions({ questions }: { questions: DraftQuestion[] }) {
   return <ol className="admin-exam-preview-questions">{questions.map(question => <li key={question.id}>
@@ -47,12 +48,13 @@ function PreviewQuestions({ questions }: { questions: DraftQuestion[] }) {
 }
 
 export function ExamDraftPreview({ draft }: { draft: ExamDraft }) {
+  const directory = useRemote(cent.coursesWithTopics)
   return <div className="admin-exam-preview">
     <h3>{draft.label}</h3>
     {draft.template && <p>{examKinds[draft.template.kind]}</p>}
     <p>{number(draft.questions.length)} سؤال · {draft.durationMinutes === null ? 'بدون زمان تعیین‌شده' : `${number(draft.durationMinutes)} دقیقه`}</p>
     {draft.template ? draft.template.sections.map(section => <section key={section.subjectId}>
-      <h4>{sectionName(section)} · {number(section.questionCount)} سؤال · {number(section.durationMinutes)} دقیقه</h4>
+      <h4>{sectionName(directory.data, section)} · {number(section.questionCount)} سؤال · {number(section.durationMinutes)} دقیقه</h4>
       <PreviewQuestions questions={draft.questions.filter(q => q.subjectId === section.subjectId)}/>
     </section>) : <PreviewQuestions questions={draft.questions}/>}
   </div>
@@ -68,6 +70,7 @@ export function AdminExamDraftEditor({ initial, existing, revisionDraft = false,
   const formId = useId()
   const [requestId] = useState(() => crypto.randomUUID())
   const templates = useRemote(loadTemplates)
+  const directory = useRemote(cent.coursesWithTopics)
   const [kind, setKind] = useState<ExamKind>(initial?.template?.kind ?? 'simulator')
   const [label, setLabel] = useState(initial?.label ?? '')
   const [questions, setQuestions] = useState<DraftQuestion[]>(initial?.questions.filter(q => q.bankQuestionId && q.subjectId) ?? [])
@@ -96,7 +99,7 @@ export function AdminExamDraftEditor({ initial, existing, revisionDraft = false,
     if (!template || busy) return
     const incomplete = template.sections.flatMap((section, index) => {
       const chosen = input.sections?.[index].questionIds.length ?? 0
-      return chosen === section.questionCount ? [] : [`${sectionName(section)}: ${number(chosen)} از ${number(section.questionCount)} سؤال`]
+      return chosen === section.questionCount ? [] : [`${sectionName(directory.data, section)}: ${number(chosen)} از ${number(section.questionCount)} سؤال`]
     })
     if (incomplete.length) {
       setError(`تعداد سؤال‌های این بخش‌ها را اصلاح کنید. ${incomplete.join('، ')}`)
@@ -134,7 +137,7 @@ export function AdminExamDraftEditor({ initial, existing, revisionDraft = false,
         {template?.sections.map(section => {
           const chosen = questions.filter(q => q.subjectId === section.subjectId)
           return <section className="admin-exam-question" key={section.subjectId}>
-            <h3>{sectionName(section)}</h3>
+            <h3>{sectionName(directory.data, section)}</h3>
             <p>{number(section.questionCount)} سؤال · {number(section.durationMinutes)} دقیقه · {number(chosen.length)} انتخاب‌شده</p>
             {chosen.length > 0 && <ol>{chosen.map(q => <li key={q.id} className="admin-exam-bank-row">
               <span dir="auto">{q.text}</span>
@@ -144,7 +147,7 @@ export function AdminExamDraftEditor({ initial, existing, revisionDraft = false,
               aria-expanded={bank === section.subjectId} onClick={() => setBank(bank === section.subjectId ? null : section.subjectId)}>
               <BookOpen size={16} aria-hidden="true"/>{bank === section.subjectId ? 'بستن بانک سؤال' : 'انتخاب از بانک سؤال'}
             </Button>
-            {bank === section.subjectId && <ExamQuestionPicker kind={kind} section={section} selected={chosen}
+            {bank === section.subjectId && <ExamQuestionPicker kind={kind} section={section} label={sectionName(directory.data, section)} selected={chosen}
               disabled={busy || chosen.length >= section.questionCount} onAdd={row => addQuestion(row, section)}/>}
           </section>
         })}
@@ -156,9 +159,10 @@ export function AdminExamDraftEditor({ initial, existing, revisionDraft = false,
   </Dialog>
 }
 
-function ExamQuestionPicker({ kind, section, selected, onAdd, disabled }: {
+function ExamQuestionPicker({ kind, section, label, selected, onAdd, disabled }: {
   kind: ExamKind
   section: Section
+  label: string
   selected: DraftQuestion[]
   onAdd: (row: AdminQuestion) => void
   disabled: boolean
@@ -166,15 +170,16 @@ function ExamQuestionPicker({ kind, section, selected, onAdd, disabled }: {
   const [filter, setFilter] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
-  const { subjectId, topic } = section
+  const { subjectId, topic, topicId } = section
   const load = useCallback(() => {
     const query = new URLSearchParams({ page: String(page), size: '10', search, subject: subjectId, kind })
-    if (topic) query.set('topic', topic)
+    if (topicId) query.set('topicId', topicId)
+    else if (topic) query.set('topic', topic)
     return centRequest<Paged<AdminQuestion>>('/admin/question-bank?' + query)
-  }, [page, search, kind, subjectId, topic])
+  }, [page, search, kind, subjectId, topic, topicId])
   const remote = useRemote(load)
   function searchBank() { setSearch(filter.trim()); setPage(1) }
-  return <section aria-label={`بانک سؤال ${sectionName(section)}`}>
+  return <section aria-label={`بانک سؤال ${label}`}>
     <label>جست‌وجو در بانک سؤال<input type="search" value={filter} maxLength={120} onChange={event => setFilter(event.target.value)} onKeyDown={event => {
       if (event.key === 'Enter') { event.preventDefault(); searchBank() }
     }}/></label>
@@ -196,6 +201,7 @@ function ExamQuestionPicker({ kind, section, selected, onAdd, disabled }: {
 
 export function ExamTemplatesDialog({ close }: { close: () => void }) {
   const templates = useRemote(loadTemplates)
+  const directory = useRemote(cent.coursesWithTopics)
   const [kind, setKind] = useState<ExamKind>('simulator')
   const [edited, setEdited] = useState<ExamTemplate | null>(null)
   const [busy, setBusy] = useState(false)
@@ -224,7 +230,8 @@ export function ExamTemplatesDialog({ close }: { close: () => void }) {
       setError(cause instanceof Error ? cause.message : 'ذخیره ساختار انجام نشد.')
     } finally { setBusy(false) }
   }
-  const nextSubject = Object.keys(mockSubjects).find(subjectId => !template?.sections.some(s => s.subjectId === subjectId))
+  const activeCourses = directory.data?.courses.filter(course => course.active) ?? []
+  const nextSubject = activeCourses.find(course => !template?.sections.some(s => s.subjectId === course.code))?.code
   return <Dialog open title="ساختار آزمون‌ها" onClose={close} dismissible={!busy}
     actions={<Button form={formId} type="submit" disabled={!edited || !edited.sections.length} loading={busy}>ذخیره ساختار</Button>}>
     <form id={formId} className="cent-form" onSubmit={save}>
@@ -232,15 +239,30 @@ export function ExamTemplatesDialog({ close }: { close: () => void }) {
         setKind(event.target.value as ExamKind); setEdited(null); setMessage(''); setError('')
       }}>{Object.entries(examKinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <LoadState {...templates} retry={templates.reload}/>
+      <LoadState {...directory} retry={directory.reload}/>
       {template?.sections.map((section, index) => {
         const change = (fields: Partial<Section>) => update(template.sections.map((row, position) => position === index ? { ...row, ...fields } : row))
         return <fieldset key={section.subjectId} className="admin-exam-question" disabled={busy}>
           <legend>بخش {number(index + 1)}</legend>
-          <label>درس<select value={section.subjectId} onChange={event => change({ subjectId: event.target.value, topic: null })}>
-            {Object.entries(mockSubjects).filter(([id]) => id === section.subjectId || !template.sections.some(s => s.subjectId === id))
-              .map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          <label>درس<select value={section.subjectId} disabled={directory.busy} onChange={event => change({ subjectId: event.target.value, topic: null, topicId: null })}>
+            {!activeCourses.some(course => course.code === section.subjectId) &&
+              <option value={section.subjectId}>{courseTitle(directory.data, section.subjectId)}</option>}
+            {activeCourses.filter(course => course.code === section.subjectId || !template.sections.some(s => s.subjectId === course.code))
+              .map(course => <option key={course.code} value={course.code}>{course.title}</option>)}
           </select></label>
-          <label>عنوان دقیق موضوع (اختیاری)<input maxLength={500} value={section.topic ?? ''} onChange={event => change({ topic: event.target.value })}/></label>
+          <label>مبحث درس<select disabled={directory.busy} value={section.topicId ?? (section.topic !== null ? 'text' : '')} onChange={event => {
+            const topic = directory.data?.topics?.find(item => item.id === event.target.value)
+            change({ topicId: topic?.id ?? null, topic: event.target.value === 'text' ? (section.topic ?? '') : (topic?.title ?? null) })
+          }}>
+            <option value="">همه مباحث</option>
+            {directory.data?.topics?.filter(topic => topic.courseCode === section.subjectId)
+              .map(topic => <option key={topic.id} value={topic.id}>{topic.title}</option>)}
+            {section.topicId && !directory.data?.topics?.some(topic => topic.id === section.topicId) &&
+              <option value={section.topicId}>{section.topic ?? 'مبحث ثبت‌شده'}</option>}
+            <option value="text">موضوع متنی بانک سؤال</option>
+          </select></label>
+          {!section.topicId && section.topic !== null && <label>عنوان دقیق موضوع<input required maxLength={500}
+            value={section.topic} onChange={event => change({ topic: event.target.value })}/></label>}
           <label>تعداد سؤال<input required type="number" min={1} max={100} value={section.questionCount || ''} onChange={event => change({ questionCount: Number(event.target.value) })}/></label>
           <label>زمان بخش به دقیقه<input required type="number" min={1} max={240} value={section.durationMinutes || ''} onChange={event => change({ durationMinutes: Number(event.target.value) })}/></label>
           <div className="admin-row-actions">

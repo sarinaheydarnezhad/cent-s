@@ -12,11 +12,14 @@ import { AdminRecordActions } from './AdminRecordActions'
 import { AdminResourceDownload } from './AdminResourceDownload'
 import { AdminIconButton, AdminIconLink, AdminPageHeader } from './AdminUI'
 
-type Course = Training & { lessonCount: number; lastOrder: number | null }
+type Course = Training & { lessonCount: number; lastOrder: number | null; courseCode?: string | null; courseTitle?: string | null }
 type Modal = { kind: 'course'; course?: Course }
   | { kind: 'lesson'; course: Course; lesson?: AdminResource }
   | { kind: 'details'; lesson: AdminResource }
 const number = (value: number) => value.toLocaleString('fa-IR')
+const loadTrainingParents = () => centRequest<{
+  code: string; title: string; trainingId: string | null; trainingTitle: string | null
+}[]>('/admin/training-parents')
 
 export function AdminResourcesPage() {
   const { search: query } = useLocation()
@@ -81,6 +84,7 @@ export function AdminResourcesPage() {
                     <span id={titleId}>{course.title}</span>
                     <small className="admin-course-meta">
                       <span>{number(course.lessonCount)} درس</span>
+                      <span>{course.courseTitle ?? 'محتوای مادر تعیین نشده'}</span>
                       <span className={course.published ? 'admin-course-published' : undefined}>{course.published ? 'منتشرشده' : 'پیش‌نویس'}</span>
                     </small>
                   </span>
@@ -168,6 +172,7 @@ function EditorDialog({ title, description, busy, close, submit, submitLabel, ch
 
 function CourseForm({ course, close, save }: { course?: Course; close: () => void; save: (id: string, title: string) => void }) {
   const [id] = useState(() => course?.id ?? crypto.randomUUID())
+  const parents = useRemote(loadTrainingParents)
   const descriptionLabel = useId()
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -176,12 +181,14 @@ function CourseForm({ course, close, save }: { course?: Course; close: () => voi
     const data = new FormData(event.currentTarget)
     const title = String(data.get('title') ?? '').trim()
     if (!title) { setError('عنوان آموزش را وارد کنید.'); return }
+    const courseCode = course?.courseCode ?? String(data.get('courseCode') ?? '')
+    if (!courseCode) { setError('محتوای مادر را انتخاب کنید.'); return }
     if ((course?.published || data.has('published')) && !window.confirm('تغییر اطلاعات آموزش منتشرشده ثبت شود؟')) return
     setBusy(true)
     setError('')
     try {
       await centRequest(`/admin/trainings/${id}`, { method: 'PUT', body: JSON.stringify({
-        title, description: String(data.get('description') ?? ''),
+        title, courseCode, description: String(data.get('description') ?? ''),
         includedInSubscription: data.has('included'), published: data.has('published'),
       }) })
       save(id, title)
@@ -190,6 +197,18 @@ function CourseForm({ course, close, save }: { course?: Course; close: () => voi
   }
   return <EditorDialog title={course ? 'ویرایش آموزش' : 'اضافه کردن آموزش'} busy={busy} close={close} submit={submit} submitLabel="ذخیره آموزش">
     <label>عنوان<input name="title" defaultValue={course?.title} required maxLength={200} disabled={busy} data-dialog-initial/></label>
+    {course?.courseCode ? <label>محتوای مادر<input readOnly value={course.courseTitle ?? course.courseCode}/></label> : <>
+      <LoadState {...parents} retry={parents.reload}/>
+      <label>محتوای مادر<select aria-label="محتوای مادر" name="courseCode" required defaultValue="" disabled={busy || parents.busy}>
+        <option value="" disabled>انتخاب از نقشه محتوا</option>
+        {parents.data?.map(parent =>
+          <option key={parent.code} value={parent.code} disabled={!!parent.trainingId}>
+            {parent.title}{parent.trainingId ? ` · متصل به ${parent.trainingTitle ?? 'آموزش موجود'}` : ''}
+          </option>)}
+      </select></label>
+      {parents.data && !parents.data.some(parent => !parent.trainingId) &&
+        <Notice>برای این آموزش ابتدا یک محتوای مادر در نقشه محتوا اضافه کنید.</Notice>}
+    </>}
     <label><span id={descriptionLabel}>توضیح</span><textarea aria-labelledby={descriptionLabel} name="description" defaultValue={course?.description} maxLength={8000} disabled={busy}/></label>
     <label className="cent-checkbox"><input type="checkbox" name="included" defaultChecked={course?.includedInSubscription ?? true} disabled={busy}/>داخل اشتراک مطالعه باشد</label>
     <label className="cent-checkbox"><input type="checkbox" name="published" defaultChecked={course?.published ?? false} disabled={busy}/>در فروشگاه و کتابخانه منتشر شود</label>

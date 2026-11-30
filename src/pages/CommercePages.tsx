@@ -1,9 +1,10 @@
 import { IdentitySettings } from '../components/IdentitySettings'
 import { useCallback, useRef, useState } from 'react'
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, Clock3, CreditCard } from 'lucide-react'
 import { ApiError, cent, session } from '../services/cent'
-import { checkPayment, clearPaidIntent, ownsTraining, paymentFeedback, paymentMethod, purchaseIntent, recoverableOrder, rememberIntent } from '../services/commerce'
+import { checkPayment, clearPaidIntent, hasCoursePurchase, paymentFeedback, paymentMethod, purchaseIntent, recoverableOrder, rememberIntent } from '../services/commerce'
+import { subjectsApi } from '../services/subjects'
 import { useAppState } from '../state/AppState'
 import { useRemote } from '../components/CentUI'
 import { Badge, Button, EmptyState, FilterGroup, Notice, PageHeader, Skeleton } from '../components/UI'
@@ -44,9 +45,10 @@ export function CentCheckoutPage() {
 
 function CheckoutExperience() {
   const [params] = useSearchParams()
+  const navigate = useNavigate()
   const id = params.get('product') || ''
   const orderId = params.get('order')
-  const remote = useRemote(cent.catalog)
+  const remote = useRemote(subjectsApi.catalog)
   const status = useRemote(cent.status)
   const access = useCommerceAccess()
   const { user, loading } = useAppState()
@@ -60,11 +62,12 @@ function CheckoutExperience() {
   const [snapshot, setSnapshot] = useState<number | null>(null)
   if (loading) return <Skeleton/>
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }}/>
-  const product = remote.data?.products.find(p => p.id === id && p.active)
+  const product = remote.data?.products?.find(p => p.id === id && p.active)
   const history = orders.data?.accountId === user.id ? orders.data.orders : []
   const existing = orderId ? history.find(o => o.id === orderId && o.productId === id) : recoverableOrder(user.id, id, history)
   const pending = existing?.status === 'PENDING'
-  const owned = product?.kind === 'TRAINING' && ownsTraining(access.library, product.trainingId)
+  const subject = remote.data?.subjects?.find(item => item.trainingId === product?.trainingId)
+  const owned = product?.kind === 'TRAINING' && hasCoursePurchase(access.library, subject?.subjectId, product.trainingId)
   const ready = !remote.busy && !remote.error && !orders.busy && !orders.error && !access.busy && !access.error && !!access.library
   const blocked = failure instanceof ApiError && ['payments_not_configured', 'mock_payment_disabled', 'invalid_payment_provider', 'already_owned', 'invalid_request'].includes(failure.code || '')
   const unavailable = !product && !existing
@@ -78,7 +81,8 @@ function CheckoutExperience() {
       const result = await cent.checkout(id, intent.requestId)
       if (session.get() !== token) return
       if (result.amountRial !== undefined) setSnapshot(result.amountRial)
-      window.location.assign(result.redirectUrl)
+      if (result.provider === 'NO_PAYMENT') navigate(`/checkout/success?order=${result.id}`)
+      else window.location.assign(result.redirectUrl)
     } catch (error) {
       if (session.get() !== token) return
       setFailure(error)
@@ -86,7 +90,8 @@ function CheckoutExperience() {
       orders.reload(); access.reload()
     } finally { lock.current = false; setBusy(false) }
   }
-  const amount = snapshot ?? existing?.amountRial ?? product?.priceRial
+  const noPayment = existing ? existing.provider === 'NO_PAYMENT' : status.data?.payments === 'NO_PAYMENT'
+  const amount = noPayment ? 0 : snapshot ?? existing?.amountRial ?? product?.priceRial
   return <div className="container commerce-page commerce-checkout"><Link className="back-link" to="/package">بازگشت به منابع</Link><PageHeader eyebrow="خرید آموزشی" title={existing ? 'ادامه سفارش قبلی' : 'مرور و پرداخت'} description="جزئیات خریدت رو بررسی کن و بعد ادامه بده."/>
     <CommerceLoading {...remote} retry={remote.reload}/><CommerceLoading {...orders} retry={orders.reload}/><CommerceLoading {...access} retry={access.reload}/>
     {ready && unavailable && <EmptyState kind="unavailable" title="این محصول فعلاً برای خرید موجود نیست" description="منابع قابل خرید رو از فهرست انتخاب کن. برای پرداخت قبلی، سوابق خریدت رو بررسی کن." action={<Link className="button button-secondary" to="/student/profile">سوابق خرید</Link>}/>}
@@ -99,9 +104,9 @@ function CheckoutExperience() {
       {owned && <Notice tone="info">این آموزش رو قبلاً خریده‌ای.<Link className="button button-primary" to="/student/content">رفتن به کتابخانه</Link></Notice>}
       {failure !== null && <Notice tone="warning" live="assertive" title="ادامه پرداخت نیاز به بررسی داره">{paymentFeedback(failure)}<Link className="button button-secondary" to="/student/profile">بررسی سوابق خرید</Link></Notice>}
       <CommerceLoading {...status} retry={status.reload}/>
-      {status.data?.payments === 'NOT_CONFIGURED' && <Notice tone="warning">پرداخت فعلاً در دسترس نیست. بعداً از همین صفحه ادامه بده.</Notice>}
+      {noPayment && <Notice>با ثبت سفارش، دسترسی بدون پرداخت فعال می‌شود.</Notice>}
       {(existing ? existing.provider === 'MOCK' : status.data?.payments === 'DEVELOPMENT_MOCK') && <Notice>این محیط آزمایشی است؛ پرداخت واقعی انجام نمی‌شه.</Notice>}
-      {!owned && existing?.status !== 'PAID' && <Button fullWidth loading={busy} loadingLabel="در حال آماده‌سازی پرداخت…" disabled={cooldown || blocked || !status.data || !!status.error || status.busy || status.data.payments === 'NOT_CONFIGURED'} onClick={pay}>{cooldown ? 'کمی بعد دوباره تلاش کن' : pending ? 'ادامه همین پرداخت' : 'ادامه و پرداخت'}<ArrowLeft size={18}/></Button>}
+      {!owned && existing?.status !== 'PAID' && <Button fullWidth loading={busy} loadingLabel="در حال ثبت سفارش…" disabled={cooldown || blocked || !status.data || !!status.error || status.busy} onClick={pay}>{cooldown ? 'کمی بعد دوباره تلاش کن' : noPayment ? 'ثبت سفارش بدون پرداخت' : pending ? 'ادامه همین پرداخت' : 'ادامه و پرداخت'}<ArrowLeft size={18}/></Button>}
       <OnlineAccessNotice/>
     </section><aside className="card commerce-summary"><span className="eyebrow">خلاصه سفارش</span><h2>{existing?.title || product?.title}</h2>{amount !== undefined && <Price amount={amount} label="مبلغ قابل پرداخت"/>}<p>{existing ? 'مبلغ ثبت‌شده همین سفارش؛ قیمت امروز روی این سفارش اعمال نمی‌شه.' : 'قیمت فعلی از سرور دریافت شده؛ مبلغ سفارش پس از ثبت، توسط سرور مشخص می‌شه.'}</p>{(existing?.kind || product?.kind) === 'SUBSCRIPTION' && <p>دسترسی به آموزش‌های داخل اشتراک و آزمون‌های مشمول اشتراک در مدت اعتبار؛ مالکیت دائمی ایجاد نمی‌شه.</p>}<Link className="text-link" to="/student/profile">سوابق خرید و وضعیت اشتراک</Link></aside></div>}
   </div>
@@ -131,11 +136,12 @@ export function CentCheckoutResult() {
   if (!user) return <Navigate to="/login" replace state={{ from: '/checkout/success?order=' + id }}/>
   const order = result?.order
   const paid = order?.status === 'PAID'
+  const noPayment = order?.provider === 'NO_PAYMENT'
   const readable = !result?.accessError && !!order?.trainingId && result?.library?.readableTrainingIds.includes(order.trainingId)
   return <div className="container commerce-page commerce-result"><PageHeader eyebrow="پیگیری خرید" title="وضعیت سفارش"/>
     {!id ? <EmptyState kind="unavailable" title="سفارشی برای بررسی مشخص نشده" description="از سوابق خرید، سفارش موردنظرت رو انتخاب کن." action={<Link className="button button-primary" to="/student/profile">سوابق خرید</Link>}/> : <>
       <CommerceLoading busy={remote.busy} error={remote.error ? 'بررسی سفارش ممکن نشد' : ''} retry={retry} retryDisabled={cooldown}/>
-      {!remote.busy && !remote.error && order && <section className="card commerce-result-card"><div className={`commerce-result-symbol ${paid ? 'is-paid' : ''}`} aria-hidden="true">{paid ? <CheckCircle2/> : <Clock3/>}</div><Badge tone={paid ? 'success' : 'warning'}>{paid ? 'پرداخت تأییدشده' : 'پرداخت تأیید نشده'}</Badge><h2>{paid ? 'پرداختت تأیید شد' : 'هنوز تأیید پرداخت نرسیده'}</h2><p>{paid ? (order.kind === 'EXAM_ATTEMPT' ? 'یک بار شرکت در آزمون به حساب شما اضافه شد.' : 'وضعیت پرداخت از سرور دریافت شده. دسترسی مطالعه جداگانه بر اساس مجوز فعلی حساب بررسی می‌شه.') : 'این وضعیت به معنی ناموفق بودن قطعی پرداخت نیست. اگر پرداخت رو انجام داده‌ای، ابتدا همین سفارش رو دوباره بررسی کن.'}</p><h3>{order.title}</h3><Price amount={order.amountRial} label="مبلغ ثبت‌شده سفارش"/><details><summary>جزئیات سفارش</summary><OrderSummary order={order}/></details>
+      {!remote.busy && !remote.error && order && <section className="card commerce-result-card"><div className={`commerce-result-symbol ${paid ? 'is-paid' : ''}`} aria-hidden="true">{paid ? <CheckCircle2/> : <Clock3/>}</div><Badge tone={paid ? 'success' : 'warning'}>{paid ? noPayment ? 'بدون پرداخت' : 'پرداخت تأییدشده' : 'پرداخت تأیید نشده'}</Badge><h2>{paid ? noPayment ? 'سفارش ثبت شد' : 'پرداختت تأیید شد' : 'هنوز تأیید پرداخت نرسیده'}</h2><p>{noPayment ? 'این سفارش بدون پرداخت ثبت شد.' : paid ? (order.kind === 'EXAM_ATTEMPT' ? 'یک بار شرکت در آزمون به حساب شما اضافه شد.' : 'وضعیت پرداخت از سرور دریافت شده. دسترسی مطالعه جداگانه بر اساس مجوز فعلی حساب بررسی می‌شه.') : 'این وضعیت به معنی ناموفق بودن قطعی پرداخت نیست. اگر پرداخت رو انجام داده‌ای، ابتدا همین سفارش رو دوباره بررسی کن.'}</p><h3>{order.title}</h3><Price amount={noPayment ? 0 : order.amountRial} label={noPayment ? "مبلغ پرداخت‌شده" : "مبلغ ثبت‌شده سفارش"}/><details><summary>جزئیات سفارش</summary><OrderSummary order={order}/></details>
         {order.kind === 'SUBJECT_ORDER' && <><SubjectOrderDetails id={order.id}/>{order.status === 'PENDING' && <Link className="button button-secondary" to={'/checkout?order=' + order.id}>ادامهٔ همین سفارش</Link>}{['FAILED', 'CANCELLED'].includes(order.status) && <Notice tone="warning">{order.status === 'FAILED' ? 'پرداخت ناموفق بود.' : 'از پرداخت انصراف داده شده.'} برای خرید تازه به فهرست درس‌ها برگرد. اگر مبلغی کسر شده، همین سفارش را دوباره بررسی کن.</Notice>}</>}
         {!!failure && <Notice tone="warning" title="بررسی کامل نشد">{paymentFeedback(failure)}</Notice>}
         {paid && !result?.accessError && order.kind === 'TRAINING' && !readable && <Notice>پرداخت تأیید شده، اما این آموزش الان برای مطالعه در دسترس نیست. وضعیت فعلی رو از کتابخانه بررسی کن.</Notice>}

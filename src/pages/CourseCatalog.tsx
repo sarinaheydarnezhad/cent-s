@@ -5,26 +5,25 @@ import { cent } from '../services/cent'
 import { useRemote, LoadState } from '../components/CentUI'
 import { EmptyState } from '../components/UI'
 import { useCommerceAccess } from '../services/useCommerceAccess'
-import { ownsTraining, numberFa } from '../services/commerce'
+import { hasCoursePurchase, ownsTraining, numberFa } from '../services/commerce'
 import { AccessLabel, CommerceLoading, OnlineAccessNotice } from '../components/CommerceUI'
 import { CourseIcon } from '../components/CourseIcon'
+import { CoursePurchaseOptions } from '../components/CoursePurchaseOptions'
 import { Badge, Notice } from '../components/UI'
-import { durationLabel, payablePrice, subjectsApi, toman } from '../services/subjects'
-
-const courseOrder = new Map(['math', 'logic', 'biology', 'physics', 'chemistry', 'reading'].map((code, index) => [code, index]))
+import { subjectsApi, toman } from '../services/subjects'
+import { useAddToCourseCart } from '../state/courseCart'
 
 export function CourseCatalog({ excludeTrainingIds = [] }: { excludeTrainingIds?: string[] }) {
   const remote = useRemote(cent.curriculum)
   const curriculum = remote.data
   const courses = curriculum?.courses.filter(course => !excludeTrainingIds.includes(course.trainingId))
-    .sort((a, b) => (courseOrder.get(a.code) ?? courseOrder.size) - (courseOrder.get(b.code) ?? courseOrder.size))
 
   return <><LoadState {...remote} retry={remote.reload}/>
     {curriculum?.courses.length === 0 && <EmptyState title="هنوز درسی منتشر نشده" description="پس از ورود منابع آموزشی، درس‌ها و فصل‌ها اینجا نمایش داده می‌شوند."/>}
     {curriculum && !!courses?.length && <div className="course-link-grid">{courses.map(course => {
       const chapters = curriculum.chapters.filter(ch => ch.courseCode === course.code)
       const topics = curriculum.topics.filter(t => t.courseCode === course.code)
-      const documents = curriculum.documents.filter(d => d.trainingId === course.trainingId)
+      const documents = curriculum.documents.filter(d => d.courseCode ? d.courseCode === course.code : d.trainingId === course.trainingId)
       return <article data-course={course.code} key={course.code}>
         <Link className="course-link-card" to={`/courses/${course.code}`}>
           <CourseIcon code={course.code}/>
@@ -40,16 +39,19 @@ export function CourseCatalog({ excludeTrainingIds = [] }: { excludeTrainingIds?
 export function CourseDetails() {
   const { code } = useParams()
   const remote = useRemote(cent.curriculum)
-  const catalog = useRemote(cent.catalog)
-  const subjects = useRemote(subjectsApi.catalog)
+  const catalog = useRemote(subjectsApi.catalog)
+  const add = useAddToCourseCart(catalog.data?.packages ?? [])
   const access = useCommerceAccess()
   const course = remote.data?.courses.find(c => c.code === code)
-  const training = catalog.data?.trainings.find(t => t.id === course?.trainingId)
+  const training = catalog.data?.trainings?.find(t => t.id === course?.trainingId)
   const library = access.busy || access.error ? null : access.library
   const readable = !!course && !!library?.readableTrainingIds.includes(course.trainingId)
   const owned = ownsTraining(library, course?.trainingId)
-  const subjectOffer = subjects.data?.subjects.find(s => s.subjectId === code)
-  const documents = remote.data?.documents.filter(d => d.trainingId === course?.trainingId) || []
+  const alreadyOwned = hasCoursePurchase(library, code, course?.trainingId)
+  const checkingAccess = !!access.user && !library
+  const subjectOffer = catalog.data?.subjects?.find(s => s.subjectId === code)
+  const trainingProduct = catalog.data?.products?.find(product => product.kind === 'TRAINING' && product.trainingId === course?.trainingId && product.active)
+  const documents = remote.data?.documents.filter(d => d.courseCode ? d.courseCode === course?.code : d.trainingId === course?.trainingId) || []
   const chapters = remote.data?.chapters.filter(c => c.courseCode === course?.code) || []
   return <div className="container commerce-page commerce-detail course-detail-page"><Link className="back-link" to="/exam">بازگشت به درس‌ها<ArrowLeft size={18} aria-hidden="true"/></Link>
     <CommerceLoading {...remote} retry={remote.reload}/>
@@ -64,21 +66,22 @@ export function CourseDetails() {
         <div className="commerce-actions"><Link className="button button-primary course-action" to={assessmentPath(remote.data, course.code)}>تعیین سطح این درس</Link><Link className="button button-secondary" to={'/student/practice?course=' + course.code}>تمرین این درس</Link></div>
       </div>
     </section>
-    <div className="commerce-detail-grid"><div><section className="card commerce-content"><h2>درس‌نامه‌های منبع</h2>{documents.length === 0 && <p>هنوز درس‌نامه‌ای برای این درس منتشر نشده.</p>}{documents.map(d => <div className="commerce-lesson" key={d.id}><div><h3>{d.title}</h3><p>{numberFa(d.pageCount)} صفحه یا بخش مطالعه</p></div>{readable && <Link className="button button-secondary" to={'/student/study/' + d.id}>شروع مطالعه</Link>}</div>)}</section>
+    <div className="commerce-detail-grid"><div><section className="card commerce-content"><h2>درس‌نامه‌های منبع</h2>{documents.length === 0 && <p>هنوز درس‌نامه‌ای برای این درس منتشر نشده.</p>}{documents.map(d => <div className="commerce-lesson" key={d.id}><div><h3>{d.title}</h3><p>{numberFa(d.pageCount)} صفحه یا بخش مطالعه</p></div>{(library?.readableDocumentIds?.includes(d.id) ?? readable) && <Link className="button button-secondary" to={'/student/study/' + d.id}>شروع مطالعه</Link>}</div>)}</section>
     <section className="card commerce-content"><h2>فصل‌ها و مهارت‌ها</h2>{chapters.map(ch => <details className="commerce-chapter" key={ch.id}><summary>{ch.title}</summary>{remote.data!.topics.filter(t => t.chapterId === ch.id).map(t => <div className="commerce-lesson" key={t.id}><div><h3>{t.title}</h3><p>{numberFa(t.questionCount)} سؤال</p></div><Link className="text-link" to={assessmentPath(remote.data, course.code, t.id)}>سنجش این مبحث</Link></div>)}</details>)}</section></div>
     <aside className="card commerce-summary"><h2>دسترسی به مطالعه</h2><CommerceLoading {...catalog} retry={catalog.reload}/>{access.user && <CommerceLoading {...access} retry={access.reload}/>}
     {readable && <Notice tone="info" title={owned ? 'این منبع رو قبلاً خریده‌ای' : 'با دسترسی فعلی می‌تونی مطالعه کنی'}>{!owned && library?.hasSubscription && training?.includedInSubscription ? 'دسترسی اشتراکی در مدت اعتبار اشتراک برقرار است؛ مالکیت دائمی نیست.' : 'مجوز مطالعه فعلی از کتابخانه دریافت شده.'}<Link className="button button-primary" to="/student/content">رفتن به کتابخانه<ArrowLeft size={18}/></Link></Notice>}
     {owned && !readable && <Notice>خرید تکی این آموزش ثبت شده، اما مطالعه آن الان در دسترس نیست.<Link to="/student/content">بررسی کتابخانه</Link></Notice>}
-    <CommerceLoading {...subjects} retry={subjects.reload}/>
-    {subjectOffer && <div className="commerce-purchase-choice"><h3>قیمت و مدت دسترسی</h3>
-      {subjectOffer.available && subjectOffer.plans.length > 0 ?
-        <ul className="commerce-intervals">{subjectOffer.plans.map(plan => <li key={plan.months}>
-          <span>{durationLabel(plan.months)}</span>
-          {plan.salePriceRial !== null && <del>{toman(plan.priceRial)}</del>}
-          <strong>{toman(payablePrice(plan))}</strong>
-        </li>)}</ul> : <p>فروش تکی این درس فعلاً در دسترس نیست.</p>}
-      <Link className="button button-primary" to={'/package?subjects=' + code + '#shop-' + code}>دیدن دوره‌ها و بسته‌ها</Link>
+    {trainingProduct && !alreadyOwned && !checkingAccess && <Link className="button button-primary" to={`/checkout?product=${trainingProduct.id}`}>
+      خرید آموزش · {toman(trainingProduct.priceRial)}
+    </Link>}
+    {subjectOffer && (!trainingProduct || (subjectOffer.available && subjectOffer.plans.length > 0)) && <div className="commerce-purchase-choice"><h3>قیمت و مدت دسترسی</h3>
+      {alreadyOwned ? <p>برای این درس از قبل دسترسی داری.</p> : subjectOffer.available && subjectOffer.plans.length > 0 ?
+        <CoursePurchaseOptions key={subjectOffer.subjectId} title={subjectOffer.title} plans={subjectOffer.plans}
+          disabled={checkingAccess} onAdd={months =>
+            add({ id: subjectOffer.subjectId, months, isPackage: false }, subjectOffer.title, [subjectOffer.subjectId])}/> :
+        <p>فروش تکی این درس فعلاً در دسترس نیست.</p>}
     </div>}
+    <Link className="button button-secondary" to={'/package?subjects=' + course.code + '#shop-' + course.code}>بازگشت به دوره ها و بسته ها</Link>
     <OnlineAccessNotice/></aside></div></>}
   </div>
 }
