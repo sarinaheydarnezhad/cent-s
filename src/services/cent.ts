@@ -1,7 +1,6 @@
 import type { AIAnalysis, DiagnosticResult, SessionUser } from '../types'
 
 export interface Training { id: string; title: string; description: string; includedInSubscription: boolean; published: boolean }
-export interface StoreProduct { id: string; title: string; kind: 'TRAINING' | 'SUBSCRIPTION' | 'SUBJECT'; trainingId: string | null; priceRial: number; durationDays: number | null; active: boolean }
 export interface StudyDocument { id: string; trainingId: string; sourceId?: string | null; courseCode?: string; title: string; pageCount: number; sortOrder: number; published?: boolean }
 export interface StudyNote { id: string; documentId: string; documentTitle?: string; page: number; anchorY: number; anchorJson?: string | null; body: string; revision: number; updatedAt: string }
 export interface StudyProgress { documentId: string; lastPage: number; furthestPage: number; updatedAt: string }
@@ -9,7 +8,8 @@ export interface Entitlement { id: string; orderId?: string; kind: 'TRAINING' | 
 export interface Library { trainings: Training[]; documents: StudyDocument[]; notes: { documentId: string; count: number }[]; progress: StudyProgress[]; entitlements: Entitlement[]; subjectAccess?: { subjectId: string; startsAt: string; expiresAt: string | null; revokedAt: string | null }[]; hasSubscription: boolean; readableTrainingIds: string[]; readableDocumentIds?: string[] }
 export interface PurchaseOrder { id: string; title: string; kind: string; amountRial: number; status: string; provider: string; reference: string | null; createdAt: string; paidAt?: string | null; productId?: string; requestId?: string; trainingId?: string | null; durationDays?: number | null }
 export interface CheckoutResponse { id: string; redirectUrl: string; status?: string; amountRial?: number; provider?: string }
-export interface StudyData { document: StudyDocument; sections: { title: string; startPage: number }[]; notes: StudyNote[]; progress: StudyProgress | null; watermark: string }
+export interface OriginalLessonFile { name: string; format: 'html' | 'pdf'; revision: string }
+export interface StudyData { document: StudyDocument; sections: { title: string; startPage: number }[]; notes: StudyNote[]; progress: StudyProgress | null; watermark: string; originalFile?: OriginalLessonFile | null }
 export interface ExamQuestion { id: string; subject: string; topic: string; topicId?: string; sourceSectionId?: string; figureSvg?: string; passageId?: string | null; difficulty: 'easy' | 'medium' | 'hard'; text: string; options: string[] }
 export interface ExamAttempt { id: string; kind: string; expiresAt: string; questions: ExamQuestion[]; contentContract?: 'passage-v1' | null; passages?: { id: string; text: string }[] }
 export interface ExamOutcome { result: DiagnosticResult; analysis: AIAnalysis; contentContract?: 'passage-v1' | null; passages?: { id: string; text: string }[]; review: { id: string; topic: string; correctAnswer: number; explanation: string; text?: string; options?: string[]; passageId?: string | null; figureSvg?: string | null }[] }
@@ -64,7 +64,7 @@ export async function centRequest<T>(path: string, init: RequestInit & { asBlob?
   const { asBlob, ...request } = init
   const token = session.get()
   const headers = new Headers(init.headers)
-  if (!(init.body instanceof Blob)) headers.set('Content-Type', 'application/json')
+  if (!(init.body instanceof Blob) && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const response = await fetch(centApiBase + path, { ...request, headers, cache: 'no-store', credentials: 'omit' })
   if (!response.ok) {
@@ -100,13 +100,13 @@ export const cent = {
     method: 'PATCH', body: JSON.stringify({ name }), signal: AbortSignal.timeout(15_000),
   }),
   logout: () => post<void>('/auth/logout', {}),
-  catalog: () => centRequest<{ trainings: Training[]; products: StoreProduct[] }>('/catalog'),
   status: () => centRequest<{ payments: string }>('/status'),
   library: () => centRequest<Library>('/me/library'),
   orders: () => centRequest<PurchaseOrder[]>('/me/orders'),
   notes: () => centRequest<StudyNote[]>('/me/notes'),
   document: (id: string) => centRequest<StudyData>(`/documents/${id}`),
-  contentPreview: (id: string) => centRequest<{ document: StudyDocument; sections: { id: string; heading: string; sortOrder: number }[] }>(`/admin/documents/${id}/preview/`),
+  contentPreview: (id: string) => centRequest<{ document: StudyDocument; sections: { id: string; heading: string; sortOrder: number }[]; originalFile?: OriginalLessonFile | null }>(`/admin/documents/${id}/preview/`),
+  originalFile: (id: string, signal?: AbortSignal, preview = false) => centRequest<Blob>(preview ? `/admin/lesson-files/${id}` : `/documents/${id}/original`, { signal, asBlob: true }),
   previewSection: (id: string, section: string) => centRequest<SourceSection>(`/admin/documents/${id}/preview/${section}`),
   sourceSection: (id: string, section: string, signal?: AbortSignal) => centRequest<SourceSection>(`/documents/${id}/source-sections/${section}`, { signal }),
   asset: (id: string, section: string, asset: string, signal: AbortSignal, preview = false) => centRequest<Blob>(preview ? `/admin/documents/${id}/preview/${section}/assets/${asset}` : `/documents/${id}/source-sections/${section}/assets/${asset}`, { signal }),
@@ -122,7 +122,6 @@ export const cent = {
   saveNote: (note: Pick<StudyNote, 'id' | 'documentId' | 'page' | 'anchorY' | 'anchorJson' | 'body' | 'revision'>) => centRequest<StudyNote>(`/notes/${note.id}`, { method: 'PUT', body: JSON.stringify(note) }),
   deleteNote: (note: StudyNote) => centRequest<void>(`/notes/${note.id}?revision=${note.revision}`, { method: 'DELETE' }),
   progress: (id: string, page: number) => centRequest<StudyProgress>(`/documents/${id}/progress`, { method: 'PUT', body: JSON.stringify({ page }) }),
-  checkout: (productId: string, requestId: string) => post<CheckoutResponse>('/checkout', { productId, requestId }),
   verify: (id: string) => post<{ paid: boolean }>(`/me/orders/${id}/verify`, {}),
   startExam: async (kind: string, requestId: string, course?: string, topicId?: string) => {
     const curriculum = kind === 'practice' ? await loadCurriculum() : null

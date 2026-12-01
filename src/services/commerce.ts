@@ -1,50 +1,7 @@
-import { ApiError, cent, type Library, type PurchaseOrder } from './cent'
+import { ApiError, cent, type Library } from './cent'
 
 export const rial = (value: number) => `${new Intl.NumberFormat('fa-IR').format(value)} ریال`
 export const numberFa = (value: number) => new Intl.NumberFormat('fa-IR').format(value)
-export function paymentMethod(provider?: string, mode?: string) {
-  const actual = provider || ({ DEVELOPMENT_MOCK: 'MOCK', NO_PAYMENT: 'NO_PAYMENT', SANDBOX: 'SANDBOX', LIVE: 'ZARINPAL' } as Record<string, string>)[mode || '']
-  return actual === 'NO_PAYMENT' ? 'بدون پرداخت' : actual === 'MOCK' ? 'پرداخت آزمایشی' : actual === 'SANDBOX' ? 'زرین‌پال · محیط آزمایشی' : actual === 'ZARINPAL' ? 'درگاه زرین‌پال' : 'پرداخت فعلاً در دسترس نیست'
-}
-export type PurchaseIntent = { accountId: string; productId: string; requestId: string }
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const key = (accountId: string, productId: string) => `itatest:checkout:v1:${accountId}:${productId}`
-export class PurchaseStorageError extends Error {}
-
-export function recoverableOrder(accountId: string, productId: string, orders: PurchaseOrder[], storage: Pick<Storage, 'getItem'> = localStorage) {
-  try {
-    const saved = JSON.parse(storage.getItem(key(accountId, productId)) || 'null') as PurchaseIntent | null
-    if (saved?.accountId === accountId && saved.productId === productId) {
-      const order = orders.find(o => o.productId === productId && o.requestId === saved.requestId)
-      if (order) return order
-    }
-  } catch { /* Saving remains mandatory before checkout. */ }
-  return orders.find(o => o.productId === productId && o.status === 'PENDING')
-}
-
-// This stores only an account/product retry identity, never payment or access proof.
-export function purchaseIntent(accountId: string, productId: string, orders: PurchaseOrder[], storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): PurchaseIntent {
-  let stored: string | null
-  try { stored = storage.getItem(key(accountId, productId)) } catch { throw new PurchaseStorageError() }
-  let parsed: PurchaseIntent | null = null
-  try { parsed = stored ? JSON.parse(stored) : null } catch { /* Replace an invalid local identity before making any request. */ }
-  const pending = orders.find(order => order.productId === productId && order.status === 'PENDING' && order.requestId && uuid.test(order.requestId))
-  const valid = parsed?.accountId === accountId && parsed.productId === productId && uuid.test(parsed.requestId)
-  const intent = { accountId, productId, requestId: pending?.requestId || (valid ? parsed!.requestId : crypto.randomUUID()) }
-  try { storage.setItem(key(accountId, productId), JSON.stringify(intent)) } catch { throw new PurchaseStorageError() }
-  return intent
-}
-export function rememberIntent(accountId: string, order: PurchaseOrder, storage: Pick<Storage, 'setItem'> = localStorage) {
-  if (!order.productId || !order.requestId || !uuid.test(order.requestId)) throw new Error('اطلاعات ادامه این پرداخت در دسترس نیست؛ وضعیت سفارش رو دوباره بررسی کن.')
-  try { storage.setItem(key(accountId, order.productId), JSON.stringify({ accountId, productId: order.productId, requestId: order.requestId })) } catch { throw new PurchaseStorageError() }
-}
-export function clearPaidIntent(accountId: string, order: PurchaseOrder, storage: Pick<Storage, 'getItem' | 'removeItem'> = localStorage) {
-  if (order.status !== 'PAID' || !order.productId || !order.requestId) return
-  try {
-    const stored = JSON.parse(storage.getItem(key(accountId, order.productId)) || 'null') as PurchaseIntent | null
-    if (stored?.requestId === order.requestId && stored.accountId === accountId) storage.removeItem(key(accountId, order.productId))
-  } catch { /* A trusted order remains paid even when browser storage is unavailable. */ }
-}
 export function ownsTraining(library: Library | null, trainingId?: string | null) {
   return !!trainingId && !!library?.entitlements.some(e => e.kind === 'TRAINING' && e.trainingId === trainingId && !e.revokedAt && e.expiresAt === null)
 }
@@ -60,7 +17,6 @@ export function subscriptionIntervals(library: Library, now = Date.now()) {
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
 }
 export function paymentFeedback(error: unknown): string {
-  if (error instanceof PurchaseStorageError) return 'مرورگر اجازه نگه‌داشتن درخواست خرید رو نمی‌ده. تنظیمات ذخیره‌سازی رو بررسی کن؛ هنوز درخواست پرداختی ارسال نشده.'
   if (!(error instanceof ApiError)) return 'نتونستیم وضعیت پرداخت رو دریافت کنیم. سفارش ممکنه ثبت شده باشه؛ با همون درخواست دوباره بررسی کن.'
   if (error.status === 401) return 'برای ادامه بررسی پرداخت، دوباره وارد حسابت شو. درخواست قبلی حفظ شده.'
   if (error.status === 429) return 'درخواست‌ها زیاد شده؛ بعد از زمان انتظار دوباره وضعیت رو بررسی کن.'

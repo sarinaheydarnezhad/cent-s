@@ -104,9 +104,10 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem('itatest:appearance:v1')), opposite)
     // addInitScript intentionally seeds each navigation, so persistence across reload
     // is covered by the unchanged appearance suite, not this fixture setup.
-    await page.locator('.student-account-access').click(); await settle(page)
+    await page.locator('.student-account-access').click()
+    await page.getByRole('link', { name: 'حساب کاربری من', exact: true }).click(); await settle(page)
     await page.getByRole('heading', { name: 'حساب کاربری من', exact: true }).waitFor()
-    assert.equal(await page.locator('.student-account-profile dd').last().innerText(), fixture.returning.user.email)
+    assert.equal(await page.getByRole('region', { name: 'روش‌های ورود' }).locator('bdi').last().innerText(), fixture.returning.user.email)
     await noOverflow(page, 'account-connected', 390, opposite)
     if (opposite === 'dark') await shot(page, `account-connected-${opposite}-390`)
     await page.setViewportSize({ width: 1440, height: 1000 })

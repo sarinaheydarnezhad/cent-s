@@ -10,7 +10,6 @@ import { Dialog, ConfirmationDialog } from '../../components/Dialog'
 import { Button, Notice } from '../../components/UI'
 import { cent, centRequest, courseTitle, dateFa, toman, type CourseDirectory } from '../../services/cent'
 import { admin, adminContact, adminRoles, permissionLabel, roleLabel, statusLabel, type AdminAccess, type AdminOrder, type AdminReport, type AdminSubscription, type AdminUser, type Paged } from '../../services/admin'
-import { CentProductsAdmin } from './CentAdmin'
 
 const number = (value: number) => value.toLocaleString('fa-IR')
 function userSummary(data: Paged<AdminUser>, filtered: boolean) {
@@ -308,4 +307,4 @@ export function AdminSettingsPage() {
     </div>}
   </>
 }
-export function AdminProductsPage() { return <><AdminPageHeader title="محصولات" description="محصولات، اشتراک‌ها و پیشنهادهای فروش درس‌ها را مدیریت کنید."/><SubjectOffersAdmin/><CentProductsAdmin/></> }
+export function AdminProductsPage() { return <><AdminPageHeader title="محصولات" description="قیمت و مدت دسترسی دوره‌ها و بسته‌های آموزشی را مدیریت کنید."/><SubjectOffersAdmin/></> }

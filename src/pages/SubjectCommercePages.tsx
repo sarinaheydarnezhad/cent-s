@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronLeft } from 'lucide-react'
+import { BookOpen, CalendarDays, ChevronDown, ChevronLeft, CreditCard, Info, Layers, ShoppingCart, Tag } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { cent, courseTitle, dateFa, session } from '../services/cent'
 import { subjectsApi, subjectState, toman, durationLabel, type ContentCounts, type SubjectQuote } from '../services/subjects'
 import { useRemote } from '../components/CentUI'
-import { Badge, Button, Card, Notice, PageHeader, Skeleton } from '../components/UI'
+import { Badge, Button, Card, Notice, Skeleton } from '../components/UI'
+import { PanelPageHeader } from '../components/PanelPageHeader'
 import { CourseIcon } from '../components/CourseIcon'
 import { hasCoursePurchase, numberFa } from '../services/commerce'
-import { CommerceHero, CommerceLoading } from '../components/CommerceUI'
+import { CommerceLoading } from '../components/CommerceUI'
 import { CoursePurchaseOptions, PlanPrice } from '../components/CoursePurchaseOptions'
-import { cartHash, cartKey, cartQuoteKey, updateCourseCart, useAddToCourseCart, useCourseCart } from '../state/courseCart'
+import { cartHash, cartKey, useAddToCourseCart, useCourseCart } from '../state/courseCart'
 import { useCommerceAccess } from '../services/useCommerceAccess'
 import { usePaymentCooldown } from '../services/usePaymentCooldown'
-import { CentCheckoutPage } from './CommercePages'
+import '../subject-checkout.css'
 
 function useNow() {
   const [now, setNow] = useState(Date.now)
@@ -23,7 +24,10 @@ function useNow() {
 
 export function CheckoutPage() {
   const [params] = useSearchParams()
-  return params.has('product') ? <CentCheckoutPage/> : <SubjectCheckoutPage/>
+  const legacyOrder = params.get('order')
+  if (params.has('product')) return <Navigate to={legacyOrder ?
+    '/checkout/success?' + new URLSearchParams({ order: legacyOrder }) : '/package'} replace/>
+  return <SubjectCheckoutPage/>
 }
 
 function Counts({ value }: { value: ContentCounts }) {
@@ -43,7 +47,6 @@ export function SubjectCatalogPage() {
   const subjects = remote.data?.subjects ?? []
   const ownedCourses = new Set(subjects.filter(subject =>
     hasCoursePurchase(library, subject.subjectId, subject.trainingId, now)).map(subject => subject.subjectId))
-  const trainingsForSale = remote.data?.products?.filter(product => product.kind === 'TRAINING' && product.active) ?? []
   const packages = (remote.data?.packages ?? []).filter(pack => pack.active).map(pack => ({
     ...pack,
     purchasable: pack.plans.length > 0 && pack.subjectIds.every(id => subjects.some(subject => subject.subjectId === id && subject.available)),
@@ -55,7 +58,7 @@ export function SubjectCatalogPage() {
     }
   }, [focus, hash, remote.data])
   return <div className="container commerce-page subject-catalog-page">
-    <CommerceHero title="خرید دوره‌ها و بسته‌های CEnT-S" description="بسته یا درس را انتخاب کن و با مدت دسترسی دلخواه به سبد خرید اضافه کن."/>
+    <PanelPageHeader icon={BookOpen} artwork title="خرید دوره‌ها و بسته‌های CEnT-S" description="بسته یا درس را انتخاب کن و با مدت دسترسی دلخواه به سبد خرید اضافه کن."/>
     <CommerceLoading {...remote} retry={remote.reload}/>
     {trainingAccess.user && trainingAccess.error && <CommerceLoading {...trainingAccess} retry={trainingAccess.reload}/>}
     {status.data?.payments === 'DEVELOPMENT_MOCK' && <Notice tone="warning">این محیط برای خرید آزمایشی است؛ هیچ پولی جابه‌جا نمی‌شه.</Notice>}
@@ -79,7 +82,6 @@ export function SubjectCatalogPage() {
     {!!remote.data && <section aria-labelledby="subject-catalog-title">
       <h2 id="subject-catalog-title">دوره‌های تکی</h2>
       <div className="subject-course-grid">{subjects.map(subject => {
-        const directProducts = trainingsForSale.filter(product => product.trainingId === subject.trainingId)
         const alreadyOwned = ownedCourses.has(subject.subjectId)
         const owned = library?.subjectAccess?.filter(item => item.subjectId === subject.subjectId && !item.revokedAt) ?? []
         const permanent = owned.some(item => item.expiresAt === null && Date.parse(item.startsAt) <= now)
@@ -104,13 +106,9 @@ export function SubjectCatalogPage() {
           </div>
           <footer className="subject-course-footer">
             {alreadyOwned ? <Link className="button button-secondary" to="/student/content">دسترسی داری · کتابخانهٔ من</Link> : <>
-              {!checkingAccess &&
-              directProducts.map(product => <Link key={product.id} className="button button-primary" to={`/checkout?product=${product.id}`}>
-                خرید دائمی {product.title} · {toman(product.priceRial)}
-              </Link>)}
               {subject.available && subject.plans.length ? <CoursePurchaseOptions title={subject.title} plans={subject.plans} disabled={checkingAccess}
                 onAdd={months => add({ id: subject.subjectId, months, isPackage: false }, subject.title, [subject.subjectId])}/> :
-                directProducts.length === 0 && <Badge tone="warning">
+                <Badge tone="warning">
                   {subject.available ? 'فروش تکی غیرفعال است' : 'فعلاً قابل خرید نیست'}
                 </Badge>}
             </>}
@@ -121,19 +119,51 @@ export function SubjectCatalogPage() {
     </section>}
   </div>
 }
-export function QuoteSummary({ quote, noPayment = false }: { quote: SubjectQuote; noPayment?: boolean }) {
-  return <><ul className="commerce-intervals">{quote.items ? quote.items.map(item => <li key={cartKey(item.selection)}>
-    <strong>{item.title}</strong><span>{durationLabel(item.plan.months)}</span><PlanPrice plan={item.plan}/>
-    {item.selection.isPackage && <span>{quote.lines.filter(line => item.subjectIds.includes(line.subjectId)).map(line => line.title).join('، ')}</span>}
-  </li>) : quote.lines.map(line => <li key={line.subjectId}>
-    <strong>{line.title}</strong><span>{durationLabel(line.months ?? 12)}</span><span>{toman(line.payableRial)}</span>
-  </li>)}</ul>
+function QuoteItemTitle({ title, code }: { title: string; code?: string }) {
+  return code === undefined ? <strong>{title}</strong> : <span className="subject-checkout-item-title">
+    <CourseIcon code={code}/><strong>{title}</strong>
+  </span>
+}
+
+function QuoteItems({ quote, showIcons = false }: { quote: SubjectQuote; showIcons?: boolean }) {
+  return <>
+    <ul className="commerce-intervals">
+      {quote.items ? quote.items.map(item => <li key={cartKey(item.selection)}>
+        <QuoteItemTitle title={item.title} code={showIcons ? item.selection.isPackage ? 'package' : item.selection.id : undefined}/>
+        <span>{durationLabel(item.plan.months)}</span>
+        <PlanPrice plan={item.plan}/>
+        {item.selection.isPackage && <span className="subject-checkout-package-courses">
+          {quote.lines.filter(line => item.subjectIds.includes(line.subjectId)).map(line => line.title).join('، ')}
+        </span>}
+      </li>) : quote.lines.map(line => <li key={line.subjectId}>
+        <QuoteItemTitle title={line.title} code={showIcons ? line.subjectId : undefined}/>
+        <span>{durationLabel(line.months ?? 12)}</span>
+        <strong className="subject-checkout-legacy-price">{toman(line.payableRial)}</strong>
+      </li>)}
+    </ul>
     {quote.lines.filter(line => line.currentAccessEnd).map(line => <p key={line.subjectId}>
       تمدید {line.title} پس از پایان دسترسی فعلی در {dateFa(line.currentAccessEnd!)}
     </p>)}
-    <dl className="commerce-order-facts"><div><dt>جمع قیمت اصلی</dt><dd>{toman(quote.subtotalRial)}</dd></div>
-      {quote.discountRial > 0 && <div><dt>تخفیف</dt><dd>{toman(quote.discountRial)}</dd></div>}
-      <div><dt>مبلغ پرداخت</dt><dd><strong>{toman(noPayment ? 0 : quote.payableRial)}</strong></dd></div></dl></>
+  </>
+}
+
+function QuoteTotals({ quote, noPayment = false, showDiscountIcon = false }: {
+  quote: SubjectQuote; noPayment?: boolean; showDiscountIcon?: boolean
+}) {
+  return <dl className="commerce-order-facts">
+    <div><dt>جمع قیمت اصلی</dt><dd>{toman(quote.subtotalRial)}</dd></div>
+    {quote.discountRial > 0 && <div className="subject-checkout-discount">
+      <dt>{showDiscountIcon && <Tag size={16} aria-hidden="true"/>}تخفیف</dt>
+      <dd>{toman(showDiscountIcon ? -quote.discountRial : quote.discountRial)}</dd>
+    </div>}
+    <div className="subject-checkout-total">
+      <dt>مبلغ پرداخت</dt><dd><strong>{toman(noPayment ? 0 : quote.payableRial)}</strong></dd>
+    </div>
+  </dl>
+}
+
+export function QuoteSummary({ quote, noPayment = false }: { quote: SubjectQuote; noPayment?: boolean }) {
+  return <><QuoteItems quote={quote}/><QuoteTotals quote={quote} noPayment={noPayment}/></>
 }
 export function SubjectCheckoutPage() {
   const now = useNow()
@@ -170,11 +200,40 @@ export function SubjectCheckoutPage() {
     } catch (e) { respectRetryAfter(e); setError(e instanceof Error ? e.message : 'نتیجهٔ درخواست مشخص نیست؛ همین خرید را دوباره بررسی کن.') }
     finally { submitting.current = false; setBusy(false) }
   }
-  return <div className="container commerce-page"><PageHeader title="بررسی خرید"/><CommerceLoading {...remote} retry={remote.reload}/>
-    {quote && <Card className="commerce-summary"><QuoteSummary quote={quote} noPayment={noPayment}/><p>{noPayment ? 'با ثبت سفارش، دسترسی برای مدت انتخابی بدون پرداخت فعال می‌شود.' : 'با تأیید پرداخت، دسترسی به منابع منتشرشدهٔ درس‌ها طبق مدت انتخابی فعال می‌شه.'}</p>
-      <p>اعتبار پیش‌فاکتور: {dateFa(quote.expiresAt)}</p>{expired && !orderId && <Notice tone="warning">پیش‌فاکتور منقضی شده؛ از فهرست درس‌ها قیمت تازه دریافت کن.</Notice>}{error && <Notice tone="error">{error}</Notice>}
-      <Button onClick={pay} disabled={busy || waiting || (!orderId && expired)}>{busy ? 'در حال ثبت…' : orderId ? 'ادامهٔ همین سفارش' : noPayment ? 'ثبت سفارش بدون پرداخت' : 'ثبت سفارش و رفتن به درگاه'}</Button></Card>}
-    <Link className="button button-secondary" to={'/package' + cartHash}>بازگشت به سبد خرید</Link><Link className="text-link" to="/student/profile">سوابق خرید</Link></div>
+  return <div className="subject-checkout" dir="rtl">
+    <div className="subject-checkout-inner">
+      <PanelPageHeader className="subject-checkout-header" title="بررسی خرید" icon={ShoppingCart}
+        description="جزئیات سفارش خود را بررسی و ثبت نهایی کنید."
+        action={<Link className="button button-secondary subject-checkout-back" to={'/package' + cartHash}>
+          بازگشت به سبد خرید<ChevronLeft size={18} aria-hidden="true"/>
+        </Link>}/>
+      <CommerceLoading {...remote} retry={remote.reload}/>
+      {quote && <div className="subject-checkout-grid">
+        <section className="subject-checkout-panel subject-checkout-items" aria-labelledby="checkout-items-title">
+          <h2 id="checkout-items-title"><Layers aria-hidden="true"/>سرفصل‌های انتخابی</h2>
+          <QuoteItems quote={quote} showIcons/>
+        </section>
+        <section className="subject-checkout-panel subject-checkout-payment" aria-labelledby="checkout-payment-title">
+          <h2 id="checkout-payment-title"><CreditCard aria-hidden="true"/>جمع‌بندی پرداخت</h2>
+          <QuoteTotals quote={quote} noPayment={noPayment} showDiscountIcon/>
+          <p className="subject-checkout-validity"><CalendarDays size={20} aria-hidden="true"/>
+            <span>اعتبار پیش‌فاکتور تا <time dateTime={quote.expiresAt}>{dateFa(quote.expiresAt)}</time></span>
+          </p>
+          <p className="subject-checkout-note"><Info size={20} aria-hidden="true"/>
+            <span>{noPayment ? 'با ثبت سفارش، دسترسی برای مدت انتخابی بدون پرداخت فعال می‌شود.' : 'با تأیید پرداخت، دسترسی به منابع منتشرشدهٔ درس‌ها طبق مدت انتخابی فعال می‌شود.'}</span>
+          </p>
+          {expired && !orderId && <Notice tone="warning">پیش‌فاکتور منقضی شده؛ از فهرست درس‌ها قیمت تازه دریافت کن.</Notice>}
+          {error && <Notice tone="error" live="assertive">{error}</Notice>}
+          <Button className="subject-checkout-pay" fullWidth loading={busy} loadingLabel="در حال ثبت…"
+            onClick={pay} disabled={waiting || (!orderId && expired)}>
+            <CreditCard size={21} aria-hidden="true"/>
+            {orderId ? 'ادامهٔ همین سفارش' : noPayment ? 'ثبت سفارش بدون پرداخت' : 'ثبت سفارش و رفتن به درگاه'}
+          </Button>
+        </section>
+      </div>}
+      <Link className="text-link subject-checkout-history" to="/student/profile">سوابق خرید</Link>
+    </div>
+  </div>
 }
 export function DevelopmentPaymentPage() {
   const [params] = useSearchParams(), id = params.get('order') || ''
@@ -191,26 +250,29 @@ export function DevelopmentPaymentPage() {
     catch (e) { setError(e instanceof Error ? e.message : 'بررسی پرداخت ممکن نشد.') }
     finally { setBusy(false) }
   }
-  return <div className="container commerce-page"><PageHeader title="درگاه آزمایشی محلی" description="هیچ پولی جابه‌جا نمی‌شه. این مسیر فقط در محیط توسعه فعال است."/><CommerceLoading {...remote} retry={remote.reload}/>
+  return <div className="container commerce-page"><PanelPageHeader title="درگاه آزمایشی محلی" icon={CreditCard} description="هیچ پولی جابه‌جا نمی‌شه. این مسیر فقط در محیط توسعه فعال است."/><CommerceLoading {...remote} retry={remote.reload}/>
     {remote.data?.order.provider === 'MOCK' && <Card>{remote.data.quote && <QuoteSummary quote={remote.data.quote}/>}<div className="commerce-actions"><Button disabled={busy} onClick={() => finish('success')}>پرداخت موفق آزمایشی</Button><Button variant="secondary" disabled={busy} onClick={() => finish('failed')}>پرداخت ناموفق آزمایشی</Button><Button variant="secondary" disabled={busy} onClick={() => finish('cancelled')}>انصراف از پرداخت</Button></div></Card>}{error && <Notice tone="error">{error}</Notice>}</div>
 }
 export function SubjectAccessList() {
   const now = useNow()
   const remote = useRemote(subjectsApi.access)
   const courses = useRemote(cent.courses)
-  return <section className="commerce-subscription"><h2>دسترسی درس‌های من</h2><CommerceLoading {...remote} retry={remote.reload}/>{!remote.busy && !remote.data?.length && <p>هنوز دسترسی درسی ثبت نشده.</p>}
-    <ul className="commerce-intervals">{remote.data?.map(a => <li key={a.id}><strong>{courseTitle(courses.data, a.subjectId)}</strong><Badge>{subjectState(a, now)}</Badge><span>{dateFa(a.startsAt)} {a.expiresAt ? 'تا ' + dateFa(a.expiresAt) : '· دسترسی دائمی'}</span></li>)}</ul><Link className="button button-secondary" to="/package">انتخاب درس یا تمدید</Link></section>
-}
-export function SubjectOrderDetails({ id }: { id: string }) {
-  const fetcher = useCallback(() => subjectsApi.detail(id), [id])
-  const remote = useRemote(fetcher)
-  useEffect(() => {
-    const quote = remote.data?.quote
-    if (remote.data?.order.status !== 'PAID' || !quote?.items || localStorage.getItem(cartQuoteKey) !== quote.id) return
-    const purchased = quote.items.map(item => item.selection)
-    updateCourseCart(items => items.filter(item =>
-      !purchased.some(selection => cartKey(selection) === cartKey(item) && selection.months === item.months)))
-    localStorage.removeItem(cartQuoteKey)
-  }, [remote.data])
-  return <><CommerceLoading {...remote} retry={remote.reload}/>{remote.data?.quote && <QuoteSummary quote={remote.data.quote} noPayment={remote.data.order.provider === 'NO_PAYMENT'}/>}<Link className="button button-secondary" to="/student/content">کتابخانهٔ من</Link></>
+  return <section className="student-profile-panel" aria-labelledby="student-course-access">
+    <header className="student-profile-section-heading">
+      <span className="student-profile-icon"><BookOpen size={22} aria-hidden="true"/></span>
+      <h2 id="student-course-access">دسترسی درس‌های من</h2>
+      <Link className="button button-secondary" to="/package">انتخاب درس یا تمدید<ChevronLeft size={17} aria-hidden="true"/></Link>
+    </header>
+    <CommerceLoading {...remote} retry={remote.reload}/>
+    {!remote.busy && !remote.error && !remote.data?.length && <p className="student-profile-empty">هنوز دسترسی درسی ثبت نشده.</p>}
+    {!!remote.data?.length && <ul className="commerce-intervals student-profile-access">
+      {remote.data.map(a => {
+        const status = subjectState(a, now)
+        return <li key={a.id}>
+          <div className="student-profile-course-title"><strong>{courseTitle(courses.data, a.subjectId)}</strong><Badge tone={status === 'فعال' ? 'success' : 'neutral'}>{status}</Badge></div>
+          <span className="student-profile-course-dates">{dateFa(a.startsAt)} {a.expiresAt ? 'تا ' + dateFa(a.expiresAt) : '· دسترسی دائمی'}</span>
+        </li>
+      })}
+    </ul>}
+  </section>
 }

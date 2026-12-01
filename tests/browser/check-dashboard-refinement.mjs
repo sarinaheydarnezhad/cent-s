@@ -62,7 +62,7 @@ try {
       const layout = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }))
       assert.ok(layout.scroll <= width + 1)
       const heroRect = await page.locator('.student-welcome').boundingBox()
-      assert.ok(heroRect.height <= 200)
+      assert.ok(heroRect.height <= (width <= 620 ? 330 : 280), 'welcome image and copy fit above the first dashboard section')
       const action = await page.locator('[data-dashboard-recommendation] > .button').boundingBox()
       assert.ok(action.y + action.height < 844, 'recommendation action visible without scrolling')
       const order = await page.locator('.student-overview > *').evaluateAll(elements => elements.map(element => ({ name: element.className, y: element.getBoundingClientRect().y })))

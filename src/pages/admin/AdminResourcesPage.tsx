@@ -1,12 +1,12 @@
-import { useCallback, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { BookOpen, ChevronDown, FileText, Plus, RotateCcw, Search } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { LoadState, useRemote } from '../../components/CentUI'
 import { Dialog } from '../../components/Dialog'
 import { Button, EmptyState, Notice } from '../../components/UI'
 import { admin, type AdminResource, type Paged } from '../../services/admin'
-import { centRequest, type Training } from '../../services/cent'
-import { uploadTrainingPdf } from '../../services/pdf-upload'
+import { centRequest, type OriginalLessonFile, type Training } from '../../services/cent'
+import { uploadLessonFile } from '../../services/lesson-files'
 import { AdminPagination } from './AdminList'
 import { AdminRecordActions } from './AdminRecordActions'
 import { AdminResourceDownload } from './AdminResourceDownload'
@@ -219,6 +219,7 @@ function CourseForm({ course, close, save }: { course?: Course; close: () => voi
 function LessonForm({ course, lesson, close, save }: { course: Course; lesson?: AdminResource; close: () => void; save: () => void }) {
   const [title, setTitle] = useState(lesson?.title ?? '')
   const [file, setFile] = useState<File | null>(null)
+  const uploadId = useRef<string | null>(null)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [progress, setProgress] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -231,7 +232,8 @@ function LessonForm({ course, lesson, close, save }: { course: Course; lesson?: 
     try {
       if (file) {
         setProgress('در حال آماده‌سازی فایل…')
-        await uploadTrainingPdf(file, course.id, name, order, setProgress, lesson?.id)
+        uploadId.current ??= crypto.randomUUID()
+        await uploadLessonFile(file, course.id, name, order, uploadId.current, setProgress, lesson?.id)
       } else if (lesson) {
         await centRequest(`/admin/resources/${lesson.id}`, { method: 'PUT', body: JSON.stringify({ title: name, sortOrder: order }) })
       }
@@ -244,13 +246,14 @@ function LessonForm({ course, lesson, close, save }: { course: Course; lesson?: 
     <label>عنوان درس<input value={title} onChange={event => setTitle(event.target.value)} required maxLength={200} disabled={busy} data-dialog-initial/></label>
     <label>ترتیب نمایش<input name="sortOrder" type="number" min={0} max={10000} defaultValue={lesson?.sortOrder ?? Math.min(10000, (course.lastOrder ?? -1) + 1)} required disabled={busy}/></label>
     <label className="cent-file-drop">
-      {lesson ? 'PDF جدید (اختیاری)' : 'فایل PDF'}
-      <input type="file" accept="application/pdf,.pdf" required={!lesson} disabled={busy} onChange={event => {
+      {lesson ? 'فایل HTML یا PDF جدید (اختیاری)' : 'فایل HTML یا PDF'}
+      <input type="file" accept="application/pdf,text/html,.pdf,.html,.htm" required={!lesson} disabled={busy} onChange={event => {
         const selected = event.target.files?.[0] ?? null
+        uploadId.current = null
         setFile(selected)
-        if (selected && !title.trim()) setTitle(selected.name.replace(/\.pdf$/i, ''))
+        if (selected && !title.trim()) setTitle(selected.name.replace(/\.(pdf|html?)$/i, ''))
       }}/>
-      <small>حداکثر ۴۰ مگابایت و ۲۰۰ صفحه</small>
+      <small>حداکثر ۴۰ مگابایت برای هر فایل و ۲۰۰ صفحه برای PDF</small>
     </label>
     {progress && <p role="status">{progress}</p>}
     {error && <Notice tone="error" live="assertive">{error}</Notice>}
@@ -259,6 +262,7 @@ function LessonForm({ course, lesson, close, save }: { course: Course; lesson?: 
 
 interface ResourceDetail {
   document: AdminResource; sections: { title: string; startPage: number }[]
+  originalFile?: OriginalLessonFile | null
   products: { title: string; kind: string; active: boolean }[]; grantCount: number
 }
 
@@ -269,9 +273,10 @@ function LessonDetails({ lesson, close }: { lesson: AdminResource; close: () => 
     <LoadState {...detail} retry={detail.reload}/>
     {detail.data && <>
       <div className="admin-actions">
-        {lesson.sourceId && <AdminIconLink to={`/admin/content-preview/${lesson.id}`} label="پیش‌نمایش منبع HTML"/>}
-        <AdminResourceDownload resource={detail.data.document}/>
+        {(detail.data.originalFile || detail.data.document.sourceId) && <AdminIconLink to={`/admin/content-preview/${lesson.id}`} label="پیش‌نمایش منبع"/>}
+        <AdminResourceDownload resource={detail.data.document} original={detail.data.originalFile}/>
       </div>
+      <p>{detail.data.originalFile ? <>فایل اصلی <bdi>{detail.data.originalFile.name}</bdi></> : 'فایل اصلی به این درس متصل نیست.'}</p>
       <p>{detail.data.document.published ? 'منتشرشده' : 'پیش‌نویس'} · {number(detail.data.document.pageCount)} صفحه · ترتیب {number(detail.data.document.sortOrder)}</p>
       <p>تعداد دسترسی مستقیم آموزش: {number(detail.data.grantCount)}</p>
       <h3>محصولات مرتبط</h3>{detail.data.products.map((product, index) => <p key={index}>{product.title} · {product.active ? 'فعال' : 'غیرفعال'}</p>)}

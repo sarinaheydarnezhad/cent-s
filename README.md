@@ -42,16 +42,20 @@ See [AUTHENTICATION.md](AUTHENTICATION.md) for configuration, API contracts, sec
 - Prices are stored and sent to Zarinpal in **rials**; the storefront displays **tomans**.
 - Real checkout requires server-side Zarinpal configuration. Development mock payments require both the Development environment and an explicit server flag. Sandbox and mock revenue are excluded from live revenue.
 
-## Uploading and reading PDFs
+## Uploading and reading lesson files
 
 1. Create a Cent administrator using the server's one-time bootstrap procedure.
 2. Create a training in **آموزش‌ها و PDF**. Choose whether it is included in subscriptions.
-3. Upload a PDF as a lesson. The administrator's browser renders it with PDF.js and uploads compressed WebP pages. PDFs are limited to 40 MB / 200 pages per lesson; each image is limited to 1.5 MB and the rendered lesson to 60 MB.
+3. Upload the original HTML or PDF through the lesson editor. Each file can be up to 40 MB. PDFs can have up to 200 pages.
 4. Create a one-time product for the training, or a subscription product, then publish the training and activate sales.
 
-Interrupted uploads resume when the same file is selected again in the same browser tab. Published pages are immutable, so annotations cannot silently shift when a source file changes. Upload an edited PDF as a new lesson.
+New uploads keep the original bytes in private server file storage. The database keeps the lesson and its file checksum, filename, and navigation metadata. The 51 checked-in curriculum HTML originals resolve by their stable source IDs. Admin preview uses the same viewer as the student reader, and the admin download returns the original whenever it is available.
 
-Readers have page navigation, zoom, a PDF outline when present, saved position, personal watermarks and private notes pinned to a position on each page. Notes save to the server; unfinished text is kept as a device-local draft. Study pages have no PDF download/print controls, and printing the reader is suppressed. **Websites cannot guarantee screenshot prevention or prevent an authorized reader from extracting displayed images.** The original PDF is never uploaded to or served by this backend. Keep your source PDF archive separately.
+The HTML viewer preserves the document stylesheet, embedded figures, internal links and native controls such as expandable answers. It runs in a script-disabled iframe. Use self-contained HTML with embedded assets. PDFs render from the original in PDF.js with a selectable text layer where available. Authorized student browsers receive the source bytes for these viewers. Keep an independent archive of the originals.
+
+Older lessons continue using their existing image or section delivery when no original is connected. The admin resource details report this case. Recover those originals from the upload archive. A file replacement keeps the lesson ID and is blocked when student notes or progress already exist, to prevent moving their annotations onto unrelated content. Existing notes on bundled HTML lessons remain available in the notes panel, and the viewer jumps to saved sections when their headings match the file.
+
+Apply the backend `20261201140000_OriginalLessonFiles` migration before deploying both applications. Set `Cent__ContentFiles__Path` to a writable private volume outside the public web root. Back up the volume with the database and share it across API instances. The default local directory is `App_Data/cent-lesson-files` under the API content root. The optional `Cent__ContentFiles__PreferBundledHtml=false` setting restores legacy section delivery for bundled lessons while retaining file-backed uploads. Keep the existing database lesson bodies and rendered pages until the live inventory, replacements, and rollback have been verified.
 
 ## Practice
 

@@ -7,14 +7,6 @@
 .assessment-page .assessment-muted { color: var(--color-text-secondary); font-size: var(--type-label); }
 .assessment-page .card { min-width: 0; border: 0; }
 .assessment-page .text-link { min-height: 44px; display: inline-flex; align-items: center; }
-.assessment-hero { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); padding: var(--space-6) var(--space-8); border-radius: var(--radius-card); background: linear-gradient(115deg,var(--brand-slate),var(--brand-charcoal)); color: var(--brand-paper); overflow: hidden; }
-.assessment-hero h1 { color: inherit; font-size: var(--type-page); margin-block: var(--space-1); }
-.assessment-hero p { color: inherit; max-width: 72ch; font-size: var(--type-label); }
-.assessment-hero .eyebrow { color: var(--brand-paper); }
-.assessment-hero .button { margin-top: var(--space-3); }
-.assessment-hero-art { position: relative; isolation: isolate; display: grid; place-items: center; width: 136px; height: 126px; flex: 0 0 136px; color: var(--brand-charcoal); }
-.assessment-hero-art::before { content: ''; position: absolute; inset: 8px; border-radius: 38% 54% 35% 48%; background: var(--brand-sage); transform: rotate(-12deg); z-index: -1; }
-.assessment-hero-art svg { width: 64px; height: 64px; stroke-width: 1.3; transform: rotate(-7deg); }
 .assessment-section-title,.assessment-course-heading { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .assessment-section-title h2 { margin: 0; }
 .assessment-section-title > .text-link { margin-inline-start: auto; }
@@ -91,15 +83,9 @@
 .assessment-review[open] summary::before { content: '−'; }
 .assessment-review summary > span:first-child { flex: 1; }
 .assessment-review p { font-size: var(--type-body); line-height: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
-.assessment-simulator { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8); }
-.assessment-simulator-art { width: 144px; height: 168px; background: var(--color-learning-surface); color: var(--color-learning-text); border-radius: 38% 50% 38% 28%; display: grid; place-items: center; flex-shrink: 0; }
-.assessment-simulator-art svg { width: 64px; height: 64px; stroke-width: 1.3; }
-.assessment-simulator h2 { margin-top: var(--space-3); }
-.assessment-simulator li { font-size: var(--type-label); margin-block: var(--space-2); }
 .assessment-page.cent-exam { max-width: 1120px; padding-block: var(--space-4) var(--space-8); }
 .assessment-topline { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
 .assessment-topline .back-link { margin: 0; }
-.assessment-topline .appearance-toggle { border: 0; background: transparent; }
 .assessment-setup { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: var(--space-8); }
 .assessment-config { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-4); margin-bottom: var(--space-4); }
 .assessment-config select { width: 100%; min-width: 0; }
@@ -145,11 +131,6 @@
 }
 @media(max-width:760px) {
   .assessment-page { gap: var(--space-4); }
-  .assessment-hero { padding: var(--space-4); gap: var(--space-2); }
-  .assessment-hero h1 { font-size: 1.5rem; }
-  .assessment-hero-art { width: 76px; height: 96px; flex-basis: 76px; }
-  .assessment-hero-art svg { width: 42px; height: 42px; }
-  .assessment-hero .eyebrow { font-size: var(--type-small); }
   .assessment-panel,.assessment-course,.assessment-guidance,.assessment-setup { padding: var(--space-4); }
   .readiness-courses,.assessment-loading,.analysis-insights,.assessment-detail-grid,.assessment-setup { grid-template-columns: minmax(0,1fr); }
   .personal-results .cent-results-courses { grid-template-columns: minmax(0,1fr); }
@@ -165,9 +146,6 @@
   .assessment-result-summary .assessment-score-ring { width: 112px; height: 112px; }
   .assessment-result-summary h2 { font-size: 1.125rem; }
   .assessment-metrics { gap: var(--space-3) var(--space-6); }
-  .assessment-simulator { flex-direction: column; align-items: start; gap: var(--space-4); padding: var(--space-4); }
-  .assessment-simulator-art { width: 88px; height: 88px; }
-  .assessment-simulator-art svg { width: 42px; height: 42px; }
   .assessment-page.cent-exam { padding-block: var(--space-3) var(--space-6); }
   .assessment-config { grid-template-columns: minmax(0,1fr); gap: var(--space-3); }
   .assessment-session-head { align-items: start; }

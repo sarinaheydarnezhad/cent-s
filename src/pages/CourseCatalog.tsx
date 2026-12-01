@@ -10,7 +10,7 @@ import { AccessLabel, CommerceLoading, OnlineAccessNotice } from '../components/
 import { CourseIcon } from '../components/CourseIcon'
 import { CoursePurchaseOptions } from '../components/CoursePurchaseOptions'
 import { Badge, Notice } from '../components/UI'
-import { subjectsApi, toman } from '../services/subjects'
+import { subjectsApi } from '../services/subjects'
 import { useAddToCourseCart } from '../state/courseCart'
 
 export function CourseCatalog({ excludeTrainingIds = [] }: { excludeTrainingIds?: string[] }) {
@@ -50,7 +50,6 @@ export function CourseDetails() {
   const alreadyOwned = hasCoursePurchase(library, code, course?.trainingId)
   const checkingAccess = !!access.user && !library
   const subjectOffer = catalog.data?.subjects?.find(s => s.subjectId === code)
-  const trainingProduct = catalog.data?.products?.find(product => product.kind === 'TRAINING' && product.trainingId === course?.trainingId && product.active)
   const documents = remote.data?.documents.filter(d => d.courseCode ? d.courseCode === course?.code : d.trainingId === course?.trainingId) || []
   const chapters = remote.data?.chapters.filter(c => c.courseCode === course?.code) || []
   return <div className="container commerce-page commerce-detail course-detail-page"><Link className="back-link" to="/exam">بازگشت به درس‌ها<ArrowLeft size={18} aria-hidden="true"/></Link>
@@ -71,10 +70,7 @@ export function CourseDetails() {
     <aside className="card commerce-summary"><h2>دسترسی به مطالعه</h2><CommerceLoading {...catalog} retry={catalog.reload}/>{access.user && <CommerceLoading {...access} retry={access.reload}/>}
     {readable && <Notice tone="info" title={owned ? 'این منبع رو قبلاً خریده‌ای' : 'با دسترسی فعلی می‌تونی مطالعه کنی'}>{!owned && library?.hasSubscription && training?.includedInSubscription ? 'دسترسی اشتراکی در مدت اعتبار اشتراک برقرار است؛ مالکیت دائمی نیست.' : 'مجوز مطالعه فعلی از کتابخانه دریافت شده.'}<Link className="button button-primary" to="/student/content">رفتن به کتابخانه<ArrowLeft size={18}/></Link></Notice>}
     {owned && !readable && <Notice>خرید تکی این آموزش ثبت شده، اما مطالعه آن الان در دسترس نیست.<Link to="/student/content">بررسی کتابخانه</Link></Notice>}
-    {trainingProduct && !alreadyOwned && !checkingAccess && <Link className="button button-primary" to={`/checkout?product=${trainingProduct.id}`}>
-      خرید آموزش · {toman(trainingProduct.priceRial)}
-    </Link>}
-    {subjectOffer && (!trainingProduct || (subjectOffer.available && subjectOffer.plans.length > 0)) && <div className="commerce-purchase-choice"><h3>قیمت و مدت دسترسی</h3>
+    {subjectOffer && <div className="commerce-purchase-choice"><h3>قیمت و مدت دسترسی</h3>
       {alreadyOwned ? <p>برای این درس از قبل دسترسی داری.</p> : subjectOffer.available && subjectOffer.plans.length > 0 ?
         <CoursePurchaseOptions key={subjectOffer.subjectId} title={subjectOffer.title} plans={subjectOffer.plans}
           disabled={checkingAccess} onAdd={months =>

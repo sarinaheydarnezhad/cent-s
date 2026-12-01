@@ -1,9 +1,10 @@
 import { useId, type ReactNode } from 'react'
 import { BookOpen, NotebookPen } from 'lucide-react'
 import type { StudyProgress } from '../services/cent'
+import { StudentPageHeader } from './StudentPageHeader'
 
 export function ReadingHero({ title, description, notes = false, children }: { title: string; description: string; notes?: boolean; children?: ReactNode }) {
-  return <header className={`reading-hero${notes ? ' reading-hero-notes' : ''}`}><div><span className="eyebrow">فضای یادگیری تو</span><h1>{title}</h1><p>{description}</p>{children}</div><span className="reading-hero-art" aria-hidden="true">{notes ? <NotebookPen/> : <BookOpen/>}</span></header>
+  return <StudentPageHeader title={title} description={description} icon={notes ? NotebookPen : BookOpen} tone={notes ? 'ochre' : 'leaf'}>{children}</StudentPageHeader>
 }
 
 // The contract has no cover image. This is a decorative title-based fallback,

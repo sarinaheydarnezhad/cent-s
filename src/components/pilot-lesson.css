@@ -22,7 +22,7 @@
 .pilot-anchor-status{font-size:.8rem;color:var(--muted)}
 .pilot-lesson .sec-head{display:flex;align-items:center;gap:10px;margin-bottom:22px}.pilot-lesson .sec-badge{background:var(--brand-sage);color:var(--brand-charcoal);border-radius:50%;flex:0 0 30px;text-align:center;font-size:.85rem}.pilot-lesson .sec-label{font-size:.75rem;color:var(--muted)}
 .pilot-lesson bdi{display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
-.reading-workspace.reader-pilot-active .cent-page-shell{background:var(--color-surface);max-width:100%;width:100%!important}
+.reading-workspace.reader-pilot-active:not([data-reading-fullscreen]) .cent-page-shell{background:var(--color-surface);max-width:100%;width:100%!important}
 .reading-workspace.reader-pilot-active .pilot-lesson{font-size:calc(1.025rem * var(--pilot-scale,1))}
 @media(max-width:760px){
 .pilot-lesson{padding:20px 58px 24px 14px;line-height:1.9}.reading-workspace.reader-pilot-active .pilot-lesson{font-size:calc(.96rem * var(--pilot-scale,1))}

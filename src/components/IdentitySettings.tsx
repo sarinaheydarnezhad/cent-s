@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Mail, Smartphone } from 'lucide-react'
+import { Check, Mail, ShieldCheck, Smartphone, UserRound } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { ApiError, type AuthSession } from '../services/cent'
 import { InputField } from './Fields'
@@ -59,22 +59,25 @@ export function IdentitySettings() {
   }
 
   return <div className="account-settings">
-    <section className="card account-settings-card" aria-labelledby="personal-details-title">
-      <div className="account-settings-heading">
-        <span className="account-name-avatar" aria-hidden="true">{user.name.slice(0, 1)}</span>
-        <div><p id="personal-details-title">اطلاعات شخصی</p><h2>{user.name}</h2></div>
-      </div>
+    <section className="student-profile-panel account-settings-card" aria-labelledby="personal-details-title">
+      <header className="student-profile-section-heading">
+        <span className="student-profile-icon"><UserRound size={22} aria-hidden="true"/></span>
+        <h2 id="personal-details-title">اطلاعات شخصی</h2>
+      </header>
       <form className="cent-form" onSubmit={saveName}>
         <InputField key={user.name} label="نام و نام خانوادگی" name="name" defaultValue={user.name} autoComplete="name" maxLength={120} required disabled={busy}/>
         <Button type="submit" disabled={busy}>ذخیره نام</Button>
         {nameStatus && <Notice tone={nameStatus.error ? 'error' : 'success'} live={nameStatus.error ? 'assertive' : 'polite'}>{nameStatus.message}</Notice>}
       </form>
     </section>
-    <section className="card account-settings-card" aria-labelledby="login-methods-title">
-      <header><h2 id="login-methods-title">روش‌های ورود</h2><p>روش‌های متصل به حساب خود را مدیریت کنید.</p></header>
+    <section className="student-profile-panel account-settings-card" aria-labelledby="login-methods-title">
+      <header className="student-profile-section-heading">
+        <span className="student-profile-icon" data-color="clay"><ShieldCheck size={22} aria-hidden="true"/></span>
+        <h2 id="login-methods-title">روش‌های ورود</h2>
+      </header>
       {linked && <Notice tone="success" live="polite">روش ورود به حساب شما اضافه شد.</Notice>}
       <div className="account-method">
-        <Smartphone aria-hidden="true"/>
+        <span className="account-method-icon"><Smartphone size={20} aria-hidden="true"/></span>
         <div>
           <h3>شماره موبایل</h3>
           {phone ? <bdi dir="ltr">{phone}</bdi> : <p>{mobileDescription}</p>}
@@ -86,7 +89,7 @@ export function IdentitySettings() {
       {phone && user.hasPassword === false && <Link className="text-link" to="/login" state={{ recovery: true, from: '/student/profile' }}>تنظیم رمز عبور برای ورود با موبایل</Link>}
       {phone === null && method === 'phone' && <SmsSignIn mode="link" disabled={busy} begin={begin} release={release} success={success}/>}
       <div className="account-method">
-        <Mail aria-hidden="true"/>
+        <span className="account-method-icon"><Mail size={20} aria-hidden="true"/></span>
         <div>
           <h3>حساب گوگل</h3>
           {hasGoogle ? email && <bdi dir="ltr">{email}</bdi> : <p>حساب گوگل متصل نشده است.</p>}

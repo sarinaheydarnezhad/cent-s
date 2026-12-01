@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { ClipboardCheck, ListChecks } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { LoadState, useRemote } from '../components/CentUI'
 import { AssessmentHero } from '../components/AssessmentUI'
@@ -56,18 +57,22 @@ export function MockExamsPage() {
       setBusy(false)
     }
   }
-  return <div className="assessment-page"><AssessmentHero title="آزمون‌های من" description="بخش‌ها، زمان‌بندی و شرایط شرکت در هر آزمون را پیش از شروع ببینید."/>
+  return <div className="assessment-page"><AssessmentHero icon={ClipboardCheck} title="آزمون‌های من" description="بخش‌ها، زمان‌بندی و شرایط شرکت در هر آزمون را پیش از شروع ببینید."/>
     <LoadState {...versions} retry={versions.reload}/>
     {error && <Notice tone="error" live="assertive">{error}</Notice>}
     <Card className="assessment-panel"><h2>انتخاب آزمون</h2>
-      <Link className="button button-secondary" to="/package?kind=SUBSCRIPTION">طرح‌های اشتراک آزمون</Link>
-      {visible.map(v => <p key={v.examVersionId}>
-        <Button variant="secondary" disabled={busy} onClick={() => void configure(v.examVersionId)}>{v.label}</Button>{' '}
-        <Badge tone="neutral">{examKinds[v.kind ?? 'simulator']}</Badge>{' '}
-        {v.subscriptionOnly ? <Badge>مشمول اشتراک</Badge> : (v.priceRial ?? 0) > 0 ? <Badge>خرید تک‌آزمون</Badge> : v.kind && <Badge>رایگان</Badge>}
-      </p>)}
+      {visible.length > 0 && <div className="student-exam-options">{visible.map(v => <button type="button" className="student-exam-option" key={v.examVersionId}
+        disabled={busy} aria-label={v.label} aria-describedby={`exam-version-${v.examVersionId}-badges`}
+        aria-pressed={configuration?.examVersionId === v.examVersionId} onClick={() => void configure(v.examVersionId)}>
+        <ListChecks size={21} aria-hidden="true"/>
+        <strong>{v.label}</strong>
+        <span className="student-exam-badges" id={`exam-version-${v.examVersionId}-badges`}>
+          <Badge tone="neutral">{examKinds[v.kind ?? 'simulator']}</Badge>
+          {v.subscriptionOnly ? <Badge>مشمول اشتراک</Badge> : (v.priceRial ?? 0) > 0 ? <Badge>خرید تک‌آزمون</Badge> : v.kind && <Badge>رایگان</Badge>}
+        </span>
+      </button>)}</div>}
       {versions.data && visible.length === 0 && <p>آزمونی برای شروع در دسترس نیست. تلاش‌های قبلی را در تاریخچه ببینید.</p>}
-      {configuration && <><h3>{configuration.label}</h3><ol>{configuration.sections.map(s => <li key={s.sectionKey}>{courseTitle(courses.data, s.subjectId)}: {s.questionCount} سؤال · {s.durationSeconds / 60} دقیقه</li>)}</ol>
+      {configuration && <section className="student-exam-configuration" aria-label="شرایط آزمون"><h3>{configuration.label}</h3><ol>{configuration.sections.map(s => <li key={s.sectionKey}>{courseTitle(courses.data, s.subjectId)}: {s.questionCount} سؤال · {s.durationSeconds / 60} دقیقه</li>)}</ol>
         <ul><li>هر سؤال یک پاسخ صحیح دارد.</li><li>هر بخش زمان مستقل دارد؛ بازگشت به بخش بسته‌شده و انتقال زمان باقی‌مانده ممکن نیست.</li><li>با پایان زمان، سرور بخش بعدی را آغاز می‌کند؛ بستن مرورگر یا قطع ارتباط زمان را متوقف نمی‌کند.</li><li>برای هر پاسخ منتظر تأیید ذخیره بمانید. پاسخ تأییدنشده را دوباره ثبت کنید.</li><li>صحیح: ۱+؛ نادرست: ۰٫۲۵−؛ بدون پاسخ: صفر. کلید و توضیح پس از پایان کل آزمون نمایش داده می‌شوند.</li></ul>
         {!configuration.availableForNewStarts && <Notice tone="warning">شروع این نسخه تا تأیید محتوا، دسترسی و آماده‌سازی سرویس فعال نیست.</Notice>}
         {paid && (noPayment ? <p>ثبت یک بار شرکت بدون پرداخت</p> :
@@ -80,7 +85,7 @@ export function MockExamsPage() {
             <label><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)}/> شرایط زمان‌بندی را خوانده‌ام.</label>
             <p><Button disabled={busy || !consent || !configuration.availableForNewStarts} loading={busy} onClick={() => void start()}>شروع آزمون</Button></p>
           </>}
-      </>}
+      </section>}
     </Card><MockHistory/>
   </div>
 }
@@ -139,15 +144,15 @@ function MockAttempt({ owner, id }: { owner: string; id: string }) {
   useEffect(() => { heading.current?.focus({ preventScroll: true }) }, [questionIndex, section?.sectionId])
   if (state && terminalMock(state) && !view.pending) return <Navigate to={`/student/mock-exams/${id}/result`} replace/>
   const blocked = view.busy || !!view.pending || !online || remaining === 0 || !!view.error
-  return <div className="assessment-page cent-exam"><AssessmentHero title="آزمون جامع" description="زمان و پاسخ‌های تأییدشده از سرور دریافت می‌شوند."/>
+  return <div className="assessment-page cent-exam"><AssessmentHero icon={ClipboardCheck} title="آزمون جامع" description="زمان و پاسخ‌های تأییدشده از سرور دریافت می‌شوند."/>
     {!online && <Notice tone="warning" live="assertive">ارتباط قطع است. زمان آزمون ادامه دارد. پس از اتصال دوباره وضعیت سرور دریافت می‌شود.</Notice>}
     {view.error && <Notice tone="error" live="assertive">{view.error}</Notice>}
     {view.pending && <Notice tone="warning">یک درخواست منتظر تأیید است. تا دریافت تأیید، پاسخ تازه یا تغییر بخش ممکن نیست. <Button variant="secondary" disabled={view.busy || !online} onClick={() => void controller.retry()}>تلاش مجدد برای ثبت</Button></Notice>}
     <p role="status" aria-live="polite">{view.acknowledgment}</p>
     <Button variant="secondary" disabled={view.busy} onClick={() => void controller.refresh()}>همگام‌سازی با سرور</Button>
     {!state && <LoadState busy={view.busy} error="" retry={() => void controller.refresh()}/>}
-    {section && <><section className="card assessment-panel"><h2>{courseTitle(courses.data, section.subjectId)}</h2>
-      <p role="timer" aria-label="زمان باقی‌مانده بخش" dir="ltr">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</p>
+    {section && <><section className="card assessment-panel"><div className="student-exam-section-heading"><h2>{courseTitle(courses.data, section.subjectId)}</h2>
+      <p className="assessment-timer" role="timer" aria-label="زمان باقی‌مانده بخش" dir="ltr">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</p></div>
       {remaining === 0 && <Notice tone="warning">در حال دریافت وضعیت پایان زمان از سرور…</Notice>}
       <ol>{state.sections.map(s => <li key={s.sectionId}>{courseTitle(courses.data, s.subjectId)} · {s.state === 'ACTIVE' ? 'بخش فعال' : s.state === 'PENDING' ? 'شروع نشده' : s.order < section.order ? 'بسته‌شده' : 'شروع نشده'}</li>)}</ol>
     </section>
@@ -193,8 +198,7 @@ export function MockResultPage() {
     return mockExams.review(id)
   }, [id])
   const review = useRemote(fetchReview)
-  return <div className="assessment-page"><AssessmentHero title="نتیجه آزمون جامع" description="نمره خام Itatest؛ این نمره تراز یا نمره نرمال‌شده رسمی CISIA نیست."/>
-    <Link className="button button-secondary" to="/student/mock-exams">آزمون‌ها و تاریخچه</Link>
+  return <div className="assessment-page"><AssessmentHero icon={ClipboardCheck} title="نتیجه آزمون جامع" description="نمره خام Itatest؛ این نمره تراز یا نمره نرمال‌شده رسمی CISIA نیست."><Link className="button button-secondary" to="/student/mock-exams">آزمون‌ها و تاریخچه</Link></AssessmentHero>
     <LoadState {...result} retry={result.reload}/>
     {result.data && <><Card className="assessment-panel"><h2>{result.data.status === 'EXPIRED' ? 'پایان زمان آزمون' : 'آزمون پایان یافت'}</h2><MockMetrics counts={result.data}/><p>صحیح ۱+، نادرست ۰٫۲۵−، بدون پاسخ صفر. فرم‌های تمرینی کالیبره نشده‌اند.</p></Card><section className="card assessment-panel"><h2>عملکرد هر درس</h2>{result.data.sections.map(s => <article className="assessment-breakdown" key={s.sectionId}><h3>{courseTitle(courses.data, s.subjectId)}</h3><MockMetrics counts={s.counts}/></article>)}</section></>}
     <section className="card assessment-panel"><h2>مرور سؤال‌ها و توضیح پاسخ</h2><LoadState {...review} retry={review.reload}/>{review.data && <MockReviewView review={review.data} courses={courses.data}/>}</section>

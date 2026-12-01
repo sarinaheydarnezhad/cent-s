@@ -37,7 +37,7 @@ export function PersonalResults() {
   const total = rows.reduce((sum, row) => sum + breakdown(row, course)!.total, 0)
   const correct = rows.reduce((sum, row) => sum + breakdown(row, course)!.correct, 0)
   return <div className="assessment-page personal-results">
-    <AssessmentHero title="نتایج من" description={`${user?.name || ''}، نتیجه پاسخ‌هات رو مرور کن و برای ادامه تصمیم بگیر.`}><Link className="button button-secondary" to="/diagnostic/test">ارزیابی تازه</Link></AssessmentHero>
+    <AssessmentHero icon={TrendingUp} title="نتایج من" description={`${user?.name || ''}، نتیجه پاسخ‌هات رو مرور کن و برای ادامه تصمیم بگیر.`}><Link className="button button-secondary" to="/diagnostic/test">ارزیابی تازه</Link></AssessmentHero>
     {remote.busy ? <AssessmentSkeleton label="در حال دریافت نتایجت…"/> : <LoadState {...remote} retry={remote.reload}/>}
     {remote.data && !remote.busy && !remote.error && <>
       <label className="cent-section-select cent-results-filter">درس<select aria-label="فیلتر نتایج بر اساس درس" value={course} onChange={e => setCourse(e.target.value)}><option value="">همه درس‌ها</option>{remote.data.curriculum.courses.map(c => <option key={c.code} value={c.code}>{c.title}</option>)}</select></label>

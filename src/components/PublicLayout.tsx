@@ -29,14 +29,13 @@ export function PublicLayout() {
   const cartLabel = `سبد خرید (${numberFa(cart.length)})`
   const cartOpen = cart.length > 0 && location.hash === cartHash
   const courseDetail = location.pathname.startsWith('/courses/')
-  const coursePage = location.pathname === '/exam' || courseDetail || location.pathname === '/package'
 
   function toggleCart(show: boolean) {
     navigate({ pathname: location.pathname, search: location.search, hash: show ? cartHash : '' },
       { replace: true, state: location.state, preventScrollReset: true })
   }
 
-  return <div className={coursePage ? 'site-shell site-shell-courses' : 'site-shell'}>
+  return <div className="site-shell">
     <a className="public-skip-link" href="#public-main">رفتن به محتوای صفحه</a>
     <header className="public-header">
       <div className="container header-inner">

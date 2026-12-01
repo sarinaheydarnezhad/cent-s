@@ -36,12 +36,11 @@ try {
     const response = await route.fetch(), data = await response.json()
     await route.fulfill({ response, json: { ...data, readableTrainingIds: [], entitlements: [], progress: [] } })
   })
-  await page.reload(); await page.getByText('نیازمند تمدید', { exact: true }).first().waitFor()
-  assert.equal(await page.locator('.reading-resource a').count(), 0)
-  assert.equal(await page.locator('.reading-resource meter').count(), 0)
-  assert.ok(await page.getByRole('link', { name: 'فعال‌سازی دسترسی', exact: true }).count())
+  await page.reload(); await page.getByRole('heading', { name: 'آموزش فعالی در کتابخانه‌ات نیست' }).waitFor()
+  assert.equal(await page.locator('.reading-resource, .reading-resume').count(), 0)
+  assert.equal(await page.getByRole('link', { name: 'انتخاب آموزش', exact: true }).count(), 1)
   await page.unroute('**/me/library')
-  checks.push('Gated library skeleton, injected library503 with real reload and no false empty state; injected unreadable metadata removes reading actions, retains existing access links and never invents positions')
+  checks.push('Gated library skeleton, injected library503 with real reload and no false empty state; inaccessible course metadata stays hidden and the catalog link remains available')
   // Long note/title wrapping is a display-only fixture, never persisted.
   const longText = 'یادداشت بلند برای بررسی خوانایی و شکستن خط‌ها. '.repeat(65) + 'x² + y² = 1 / 10⁻³ mol L⁻¹'
   await page.route('**/me/notes', async route => {

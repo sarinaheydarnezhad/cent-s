@@ -1,0 +1,103 @@
+.subject-checkout {
+  background: var(--color-page);
+  padding-block: clamp(16px, 2.5vw, 32px) clamp(24px, 3.5vw, 48px);
+}
+
+.subject-checkout-inner {
+  width: min(var(--layout-transaction-width), 100% - 2 * var(--page-gutter));
+  margin-inline: auto;
+}
+
+.subject-checkout-header { margin-block-end: var(--space-4); }
+
+.subject-checkout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.subject-checkout-panel {
+  min-width: 0;
+  padding: var(--panel-padding);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-small);
+}
+.subject-checkout-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding-block-end: 10px;
+  border-block-end: 1px solid var(--color-border);
+  color: var(--color-heading-ink);
+  font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
+}
+.subject-checkout-panel h2 svg { flex: 0 0 auto; width: 20px; height: 20px; }
+
+.subject-checkout-items .commerce-intervals { gap: 0; }
+.subject-checkout-items .commerce-intervals li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(max-content, 0.9fr);
+  gap: 4px clamp(10px, 1.5vw, 18px);
+  padding-block: 10px;
+  color: var(--color-text-secondary);
+}
+.subject-checkout-items .commerce-intervals li + li { border-block-start: 1px solid var(--color-border); }
+.subject-checkout-item-title { display: flex; align-items: center; gap: 8px; color: var(--color-text); overflow-wrap: anywhere; }
+.subject-checkout-item-title .course-icon { width: 36px; border-radius: 9px; background: var(--color-learning-surface); color: var(--color-heading-ink); }
+.subject-checkout-item-title .course-icon svg { width: 20px; height: 20px; }
+.subject-checkout-items .commerce-plan-price { justify-content: flex-end; gap: 4px 12px; }
+.subject-checkout-items .commerce-plan-price strong, .subject-checkout-legacy-price { color: var(--color-text); }
+.subject-checkout-items .commerce-plan-price strong { font-size: 1rem; }
+.subject-checkout-legacy-price { justify-self: end; }
+.subject-checkout-package-courses { grid-column: 1 / -1; }
+.subject-checkout-package-courses, .subject-checkout-items > p { font-size: 0.875rem; color: var(--color-text-secondary); }
+
+.subject-checkout-payment { display: flex; flex-direction: column; gap: 10px; }
+.subject-checkout-payment .commerce-order-facts { background: transparent; padding: 0; gap: 7px; }
+.subject-checkout-payment .commerce-order-facts > div { padding-inline: 10px; }
+.subject-checkout-payment .subject-checkout-discount dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  margin-inline-start: -8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-learning-surface);
+  color: var(--color-heading-ink);
+}
+.subject-checkout-discount dd { color: var(--color-heading-ink); }
+.subject-checkout-payment .subject-checkout-total {
+  align-items: center;
+  background: var(--color-learning-surface);
+  border-radius: var(--radius-control);
+  padding-block: 7px;
+  color: var(--color-heading-ink);
+  font-weight: var(--weight-bold);
+}
+.subject-checkout-payment .subject-checkout-total dt { color: inherit; }
+.subject-checkout-total dd { font-size: 1.125rem; }
+.subject-checkout-validity, .subject-checkout-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.subject-checkout-validity { padding: 7px 10px; border-radius: var(--radius-control); background: var(--color-learning-surface); }
+.subject-checkout-validity svg, .subject-checkout-note svg { flex: 0 0 auto; margin-block-start: 2px; }
+.subject-checkout-validity svg { color: var(--color-heading-ink); }
+.subject-checkout-note { color: var(--color-text-secondary); padding-inline: 10px; }
+.subject-checkout .subject-checkout-pay { margin-block-start: 2px; }
+.subject-checkout-history { margin-block-start: 8px; }
+
+@media (max-width: 800px) {
+  .subject-checkout-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 540px) {
+  .subject-checkout-items .commerce-intervals li { grid-template-columns: minmax(0, 1fr) auto; }
+  .subject-checkout-items .commerce-plan-price, .subject-checkout-legacy-price { grid-column: 1 / -1; }
+}

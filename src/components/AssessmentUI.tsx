@@ -1,18 +1,21 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Atom, BookOpen, BrainCircuit, Calculator, Dna, FlaskConical, Route } from 'lucide-react'
+import { Atom, BookOpen, BrainCircuit, Calculator, Dna, FlaskConical, Route, type LucideIcon } from 'lucide-react'
 import type { AIAnalysis } from '../types'
 import type { Curriculum } from '../services/cent'
 import { assessmentText } from '../services/assessment-presentation'
 import { Badge, Card, Notice, Skeleton } from './UI'
+import { StudentPageHeader } from './StudentPageHeader'
 
 export function SubjectIcon({ code }: { code: string }) {
   const Icon = ({ math: Calculator, logic: BrainCircuit, biology: Dna, chemistry: FlaskConical, physics: Atom } as Record<string, typeof BookOpen>)[code] || BookOpen
   return <span className="assessment-subject-icon"><Icon aria-hidden="true"/></span>
 }
 
-export function AssessmentHero({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
-  return <header className="assessment-hero"><div><span className="eyebrow">مسیر یادگیری تو</span><h1>{title}</h1><p>{description}</p>{children}</div><span className="assessment-hero-art" aria-hidden="true"><BookOpen/><span/></span></header>
+export function AssessmentHero({ title, description, icon = Route, children }: {
+  title: string; description: string; icon?: LucideIcon; children?: ReactNode
+}) {
+  return <StudentPageHeader title={title} description={description} icon={icon}>{children}</StudentPageHeader>
 }
 
 export function AssessmentSkeleton({ label }: { label: string }) {

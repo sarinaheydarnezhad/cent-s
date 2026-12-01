@@ -19,12 +19,13 @@ function Reader({ id }: { id: string }) {
   const [sourceSections, setSourceSections] = useState<SourceSection[]>([])
   const [sectionContent, setSectionContent] = useState<SourceSection | null>(null)
   const [page, setPage] = useState(0)
-  const [zoom, setZoom] = useState(100)
+  const [zoomOverride, setZoomOverride] = useState<number>()
   const [notes, setNotes] = useState<StudyNote[]>([])
   const [reattaching, setReattaching] = useState(false)
   const [editing, setEditing] = useState<StudyNote | null>(null)
   const [draft, setDraft] = useState('')
   const [anchorY, setAnchorY] = useState(0.15)
+  const [notePosition, setNotePosition] = useState<{ page: number; y: number } | null>(null)
   const [anchorJson, setAnchorJson] = useState<string | null>(null)
   const [saveState, setSaveState] = useState('')
   const [saving, setSaving] = useState(false)
@@ -77,8 +78,13 @@ function Reader({ id }: { id: string }) {
 
   const watermark = remote.data?.watermark
   const sourceId = remote.data?.document.sourceId
+  const originalFile = remote.data?.originalFile
+  const isHtml = originalFile?.format === 'html'
+  const defaultZoom = isHtml && window.matchMedia('(min-width: 1200px)').matches ? 75 : 100
+  const zoom = zoomOverride ?? defaultZoom
+  const setZoom = (update: (value: number) => number) => setZoomOverride(value => update(value ?? defaultZoom))
   useEffect(() => {
-    if (!sourceId) return
+    if (!sourceId || originalFile) return
     let disposed = false
     void Promise.resolve().then(async () => {
       if (disposed) return
@@ -88,7 +94,7 @@ function Reader({ id }: { id: string }) {
       finally { if (!disposed) setPageBusy(false) }
     })
     return () => { disposed = true }
-  }, [id, sourceId, retryPage])
+  }, [id, sourceId, originalFile, retryPage])
   const outline = sourceSections[page - 1]
   useEffect(() => {
     if (outline?.delivery !== 'section-v1') return
@@ -100,7 +106,7 @@ function Reader({ id }: { id: string }) {
     return () => controller.abort()
   }, [id, outline?.id, outline?.delivery, retryPage, draftKey])
   useEffect(() => {
-    if (!page || !watermark || sourceId) return
+    if (!page || !watermark || sourceId || originalFile) return
     const controller = new AbortController()
     let url: string | undefined
     let disposed = false
@@ -126,7 +132,7 @@ function Reader({ id }: { id: string }) {
     }).catch(e => { if (!disposed && !controller.signal.aborted) setPageError(e instanceof Error ? e.message : 'صفحه بارگذاری نشد.') })
       .finally(() => { if (url) URL.revokeObjectURL(url); if (!disposed) setPageBusy(false) })
     return () => { disposed = true; controller.abort(); if (url) URL.revokeObjectURL(url) }
-  }, [id, page, watermark, retryPage, sourceId])
+  }, [id, page, watermark, retryPage, sourceId, originalFile])
 
   useEffect(() => {
     if (!page || pageBusy || pageError) return
@@ -136,7 +142,14 @@ function Reader({ id }: { id: string }) {
 
   function updateDraft(value: string) {
     setDraft(value); setSaveState('پیش‌نویس روی این دستگاه')
-    try { localStorage.setItem(draftKey, sourceSections[page - 1]?.pilot ? JSON.stringify({ version: 2, body: value, anchorJson, anchorY, id: editing?.id || newNoteId.current, editing }) : value) } catch { setSaveState('پیش‌نویس ذخیره نشد؛ پیش از خروج ثبت کنید.') }
+    try { localStorage.setItem(draftKey, isHtml || sourceSections[page - 1]?.pilot ? JSON.stringify({ version: 2, body: value, anchorJson, anchorY, id: editing?.id || newNoteId.current, editing }) : value) } catch { setSaveState('پیش‌نویس ذخیره نشد؛ پیش از خروج ثبت کنید.') }
+  }
+  function moveNote(y: number) {
+    setAnchorY(y)
+    if (!isHtml) return
+    setNotePosition({ page, y })
+    if (!draft.trim()) return
+    try { localStorage.setItem(draftKey, JSON.stringify({ version: 2, body: draft, anchorJson, anchorY: y, id: editing?.id || newNoteId.current, editing })) } catch { setSaveState('پیش‌نویس ذخیره نشد؛ پیش از خروج ثبت کنید.') }
   }
   function resetNoteEditor() {
     newNoteId.current = crypto.randomUUID()
@@ -167,6 +180,7 @@ function Reader({ id }: { id: string }) {
     if (saving) return
     if (dirty && !window.confirm('نوشته ثبت‌نشده با این یادداشت جایگزین شود؟')) return
     setReattaching(false); setEditing(note); setDraft(note.body); setAnchorJson(note.anchorJson ?? null); setAnchorY(note.anchorY); setSaveState('')
+    if (isHtml) setNotePosition({ page, y: note.anchorY })
     requestAnimationFrame(() => document.querySelector(`[data-note-id="${note.id}"]`)?.scrollIntoView({ block: window.matchMedia('(max-width:760px)').matches ? 'start' : 'center', behavior: 'instant' }))
   }
   function placeNote(value: string, y: number) {
@@ -178,6 +192,6 @@ function Reader({ id }: { id: string }) {
     if (saving || (dirty && !window.confirm('یادداشت ذخیره نشده جایگزین شود؟'))) return
     resetNoteEditor(); setAnchorJson(value); setAnchorY(y); setNotesOpen(true); requestAnimationFrame(() => document.getElementById('reading-note-body')?.focus({ preventScroll: true }))
   }
-  function changePage(next: number) { if (saving) return; setPage(next); pageStage.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }) }
-  return <ReaderExperience reattaching={reattaching} startReattach={() => { if (!saving && editing) { setReattaching(true); if (window.matchMedia('(max-width:760px)').matches) setNotesOpen(false) } }} placeNote={placeNote} id={id} remote={remote} page={page} zoom={zoom} notes={notes} editing={editing} draft={draft} anchorY={anchorY} saveState={saveState} saving={saving} pageBusy={pageBusy} pageError={pageError} notesOpen={notesOpen} hidden={hidden} draftAnchor={anchorJson} sourceSections={sourceSections.map(row => row.id === sectionContent?.id ? { ...row, ...sectionContent } : row)} userName={user?.name} canvas={canvas} pageStage={pageStage} changePage={changePage} setZoom={setZoom} setNotesOpen={setNotesOpen} setAnchorY={setAnchorY} updateDraft={updateDraft} save={save} startNewNote={startNewNote} selectNote={selectNote} remove={remove} retry={() => setRetryPage(x => x + 1)}/>
+  function changePage(next: number) { if (saving || next === page) return; setNotePosition(null); setPage(next); pageStage.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }) }
+  return <ReaderExperience reattaching={reattaching} startReattach={() => { if (!saving && editing) { setReattaching(true); if (window.matchMedia('(max-width:760px)').matches) setNotesOpen(false) } }} placeNote={placeNote} id={id} remote={remote} page={page} zoom={zoom} notes={notes} editing={editing} draft={draft} anchorY={anchorY} saveState={saveState} saving={saving} pageBusy={pageBusy} pageError={pageError} notesOpen={notesOpen} hidden={hidden} draftAnchor={anchorJson} sourceSections={sourceSections.map(row => row.id === sectionContent?.id ? { ...row, ...sectionContent } : row)} userName={user?.name} canvas={canvas} pageStage={pageStage} changePage={changePage} setZoom={setZoom} setNotesOpen={setNotesOpen} setAnchorY={moveNote} notePosition={notePosition} updateDraft={updateDraft} save={save} startNewNote={startNewNote} selectNote={selectNote} remove={remove} retry={() => setRetryPage(x => x + 1)}/>
 }

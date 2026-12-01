@@ -1,5 +1,6 @@
 import { assessmentPath } from '../services/learning-presentation'
 import { Link } from 'react-router-dom'
+import { BookOpenCheck } from 'lucide-react'
 import { cent } from '../services/cent'
 import { LoadState, useRemote } from '../components/CentUI'
 import { AssessmentHero, AssessmentSkeleton, SubjectIcon } from '../components/AssessmentUI'
@@ -8,7 +9,7 @@ import { Badge, EmptyState, ProgressBar } from '../components/UI'
 export function ReadinessPage() {
   const catalog = useRemote(cent.curriculum)
   const mastery = useRemote(cent.mastery)
-  return <div className="assessment-page readiness-page"><AssessmentHero title="آمادگی من" description="درس و مبحثت رو پیدا کن؛ از مطالعه شروع کن یا با یک ارزیابی، وضعیتت رو بشناس."><Link className="button button-secondary" to="/diagnostic/test">شروع ارزیابی سطح</Link></AssessmentHero>
+  return <div className="assessment-page readiness-page"><AssessmentHero icon={BookOpenCheck} title="آمادگی من" description="درس و مبحثت رو پیدا کن؛ از مطالعه شروع کن یا با یک ارزیابی، وضعیتت رو بشناس."><Link className="button button-secondary" to="/diagnostic/test">شروع ارزیابی سطح</Link></AssessmentHero>
     {catalog.busy ? <AssessmentSkeleton label="در حال دریافت درس‌ها و مباحث…"/> : <LoadState {...catalog} retry={catalog.reload}/>}
     <LoadState {...mastery} busy={false} retry={mastery.reload}/>
     {catalog.data && !catalog.busy && !catalog.error && <><div className="assessment-section-title"><h2>از کدوم درس شروع می‌کنی؟</h2><Link className="text-link" to="/student/content">کتابخانه من</Link></div>

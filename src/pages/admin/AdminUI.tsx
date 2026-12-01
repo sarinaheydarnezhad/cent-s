@@ -1,19 +1,13 @@
 import type { ReactNode } from 'react'
 import { Eye, Pencil, Trash2, type LucideIcon } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
+import { PanelPageHeader } from '../../components/PanelPageHeader'
 import { adminSection } from './adminNavigation'
 
 export function AdminPageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   const { pathname } = useLocation()
   const [, , , Icon] = adminSection(pathname)
-  return <header className="admin-page-heading">
-    <img className="admin-heading-art" src={`${import.meta.env.BASE_URL}images/admin-colosseum.webp`} width={1080} height={360} alt=""/>
-    <div className="admin-page-heading-copy">
-      <span className="admin-page-icon"><Icon aria-hidden="true" size={29}/></span>
-      <div><h1>{title}</h1>{description && <p>{description}</p>}</div>
-    </div>
-    {action && <div className="admin-heading-action">{action}</div>}
-  </header>
+  return <PanelPageHeader className="admin-page-heading" title={title} description={description} icon={Icon} action={action} artwork/>
 }
 
 export function AdminMetric({ label, value, icon }: { label: string; value: string | number; icon: ReactNode }) {
@@ -23,7 +17,7 @@ export function AdminMetric({ label, value, icon }: { label: string; value: stri
 export function AdminTable({ label, variant, children, footer }: { label: string; variant?: 'users'; children: ReactNode; footer?: ReactNode }) {
   return <section className="admin-table-section" aria-label={label} data-variant={variant}>
     <div className="admin-table-scroll" role="region" aria-label={`جدول ${label}`} tabIndex={0}>
-      <table>{children}</table>
+      <table className="data-table">{children}</table>
     </div>
     {footer}
   </section>

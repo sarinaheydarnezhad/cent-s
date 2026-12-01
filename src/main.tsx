@@ -18,6 +18,8 @@ import './reading.css'
 import './commerce.css'
 import './course-catalog.css'
 import './admin.css'
+import './student-profile.css'
+import './student-space.css'
 
 
 createRoot(document.getElementById('root')!).render(<StrictMode><AppStateProvider><App/></AppStateProvider></StrictMode>)

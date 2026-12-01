@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button, Notice } from '../../components/UI'
-import { centRequest } from '../../services/cent'
+import { centRequest, type OriginalLessonFile } from '../../services/cent'
 import type { AdminResource } from '../../services/admin'
 
-export function AdminResourceDownload({ resource }: { resource: AdminResource }) {
+export function AdminResourceDownload({ resource, original }: { resource: AdminResource; original?: OriginalLessonFile | null }) {
   const pending = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -23,7 +23,7 @@ export function AdminResourceDownload({ resource }: { resource: AdminResource })
       const url = URL.createObjectURL(file)
       const link = document.createElement('a')
       link.href = url
-      link.download = `${name}.${resource.sourceId ? 'html' : 'zip'}`
+      link.download = original?.name || `${name}.${resource.sourceId ? 'html' : 'zip'}`
       document.body.append(link)
       link.click()
       link.remove()
@@ -38,7 +38,7 @@ export function AdminResourceDownload({ resource }: { resource: AdminResource })
 
   return <>
     <Button variant="secondary" loading={busy} onClick={() => void download()}>
-      <Download size={17} aria-hidden="true"/>{resource.sourceId ? 'دانلود فایل HTML' : 'دانلود صفحات (ZIP)'}
+      <Download size={17} aria-hidden="true"/>{original ? 'دانلود فایل اصلی' : resource.sourceId ? 'دانلود فایل HTML' : 'دانلود صفحات (ZIP)'}
     </Button>
     {error && <Notice tone="error" live="assertive">{error}</Notice>}
   </>
