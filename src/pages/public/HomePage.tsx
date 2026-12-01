@@ -1,7 +1,6 @@
 import { BookOpen, ChartNoAxesCombined, ClipboardCheck, Compass, GraduationCap, Layers3, NotebookPen } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge, Card } from '../../components/UI'
-import { CourseCatalog } from '../CourseCatalog'
 
 export function HomePage() {
   return <div className="public-home">
@@ -22,12 +21,12 @@ export function HomePage() {
         <article><ChartNoAxesCombined aria-hidden="true"/><div><h2>پیشرفت قابل پیگیری</h2><p>نتیجه ارزیابی و مسیر مطالعه‌ات رو مرور کن.</p></div></article>
       </div>
     </section>
-    <section className="public-section container" aria-labelledby="exams-title">
+    <section className="public-section container public-exams" aria-labelledby="exams-title">
       <div className="public-section-heading"><span className="eyebrow">یک شروع مشخص</span><h2 id="exams-title">برای کدوم آزمون آماده می‌شی؟</h2><p>مسیر آمادگی فعلی ایتاتست برای <bdi lang="en">CEnT-S</bdi> در دسترسه.</p></div>
       <div className="public-exam-grid">
-        <Card className="public-exam-card public-exam-available"><header><GraduationCap aria-hidden="true"/><Badge tone="info">در دسترس</Badge></header><h3 lang="en" dir="ltr">CEnT-S</h3><p>درس‌ها، مباحث و منابع آمادگی رو ببین و موضوع ارزیابی‌ات رو انتخاب کن.</p><Link className="button button-secondary" to="/exam">دیدن مسیر <bdi lang="en">CEnT-S</bdi></Link></Card>
-        <Card className="public-exam-card"><header><GraduationCap aria-hidden="true"/><Badge>در برنامه آینده</Badge></header><h3 lang="en" dir="ltr">IMAT</h3><p>این مسیر هنوز در دسترس نیست. در حال حاضر امکان ثبت‌نام یا شروع آمادگی برای این آزمون وجود نداره.</p></Card>
-        <Card className="public-exam-card"><header><GraduationCap aria-hidden="true"/><Badge>در برنامه آینده</Badge></header><h3 lang="en" dir="ltr">SAT</h3><p>این مسیر هنوز در دسترس نیست. در حال حاضر امکان ثبت‌نام یا شروع آمادگی برای این آزمون وجود نداره.</p></Card>
+        <Card className="public-exam-card public-exam-available"><header><span className="public-exam-icon"><GraduationCap aria-hidden="true"/></span><Badge tone="learning">در دسترس</Badge></header><h3 lang="en" dir="ltr">CEnT-S</h3><p>درس‌ها، مباحث و منابع آمادگی رو ببین و موضوع ارزیابی‌ات رو انتخاب کن.</p><Link className="button button-primary" to="/exam">دیدن مسیر <bdi lang="en">CEnT-S</bdi></Link></Card>
+        <Card className="public-exam-card"><header><span className="public-exam-icon"><GraduationCap aria-hidden="true"/></span><Badge>در برنامه آینده</Badge></header><h3 lang="en" dir="ltr">IMAT</h3><p>این مسیر هنوز در دسترس نیست. در حال حاضر امکان ثبت‌نام یا شروع آمادگی برای این آزمون وجود نداره.</p></Card>
+        <Card className="public-exam-card"><header><span className="public-exam-icon"><GraduationCap aria-hidden="true"/></span><Badge>در برنامه آینده</Badge></header><h3 lang="en" dir="ltr">SAT</h3><p>این مسیر هنوز در دسترس نیست. در حال حاضر امکان ثبت‌نام یا شروع آمادگی برای این آزمون وجود نداره.</p></Card>
       </div>
     </section>
     <section className="container public-path-section" aria-labelledby="path-title">
@@ -39,7 +38,5 @@ export function HomePage() {
         </ol>
       </Card>
     </section>
-    <section className="public-section container public-resources" aria-labelledby="resources-title"><div className="public-section-heading"><span className="eyebrow">از همین‌جا شروع کن</span><h2 id="resources-title">درس‌ها و منابع آمادگی</h2><p>فصل‌ها و مباحث هر درس رو ببین. جزئیات دسترسی به درس‌نامه‌ها در صفحه هر درس مشخصه.</p></div><CourseCatalog/></section>
-    <section className="container public-final-section" aria-labelledby="next-title"><div className="public-final"><div><span className="eyebrow">قدم بعدی تو</span><h2 id="next-title">اول ببین کجا ایستادی.</h2><p>با یک ارزیابی موضوعی شروع کن؛ بعد، مباحث نیازمند مرور رو دقیق‌تر انتخاب کن.</p></div><Link className="button button-primary button-large" to="/diagnostic/intro">شروع ارزیابی سطح</Link></div></section>
   </div>
 }
