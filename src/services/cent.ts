@@ -106,7 +106,7 @@ export const cent = {
   notes: () => centRequest<StudyNote[]>('/me/notes'),
   document: (id: string) => centRequest<StudyData>(`/documents/${id}`),
   contentPreview: (id: string) => centRequest<{ document: StudyDocument; sections: { id: string; heading: string; sortOrder: number }[]; originalFile?: OriginalLessonFile | null }>(`/admin/documents/${id}/preview/`),
-  originalFile: (id: string, signal?: AbortSignal, preview = false) => centRequest<Blob>(preview ? `/admin/lesson-files/${id}` : `/documents/${id}/original`, { signal, asBlob: true }),
+  originalFile: (id: string, signal?: AbortSignal, preview = false) => centRequest<Blob>(preview ? `/admin/resources/${id}/download` : `/documents/${id}/original`, { signal, asBlob: true }),
   previewSection: (id: string, section: string) => centRequest<SourceSection>(`/admin/documents/${id}/preview/${section}`),
   sourceSection: (id: string, section: string, signal?: AbortSignal) => centRequest<SourceSection>(`/documents/${id}/source-sections/${section}`, { signal }),
   asset: (id: string, section: string, asset: string, signal: AbortSignal, preview = false) => centRequest<Blob>(preview ? `/admin/documents/${id}/preview/${section}/assets/${asset}` : `/documents/${id}/source-sections/${section}/assets/${asset}`, { signal }),
