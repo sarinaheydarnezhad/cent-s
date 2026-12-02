@@ -192,7 +192,7 @@
 .admin-filters > .button { flex: none; white-space: nowrap; overflow-wrap: normal; }
 .admin-filters > .button svg { flex: none; stroke: currentColor; }
 .admin-search svg { position: absolute; inset-inline-start: 12px; inset-block-start: 14px; color: var(--color-text-secondary); pointer-events: none; }
-.admin-app input:not([type=checkbox]), .admin-app select, .admin-app textarea {
+.admin-app input:not([type=checkbox], [type=radio]), .admin-app select, .admin-app textarea {
   width: 100%;
   min-width: 0;
   min-height: var(--control-height);
@@ -430,10 +430,64 @@
   padding-block-start: 10px;
 }
 .admin-exam-bank-row > div { flex: 1 1 240px; overflow-wrap: anywhere; }
-.admin-exam-preview-questions { display: grid; gap: 14px; padding-inline-start: 24px; }
-.admin-exam-preview-questions > li { padding-block-end: 12px; border-block-end: 1px solid var(--color-border); }
-.admin-exam-preview-questions li { overflow-wrap: anywhere; white-space: pre-wrap; }
-.admin-exam-preview-questions details { margin-block-start: 8px; }
+.admin-review-section { display: grid; gap: 14px; min-width: 0; margin-block: 16px; }
+.admin-review-bank, .admin-review-question-card, .admin-review-solution {
+  min-width: 0; padding: 14px; border-radius: var(--radius-dialog); background: var(--color-surface); box-shadow: var(--shadow-small);
+}
+.admin-review-bank > .button { border-color: var(--color-action); color: var(--color-action); background: var(--color-surface-subtle); }
+.admin-review-bank > section { margin-block-start: 14px; }
+.admin-exam-excel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-start: 10px; overflow-wrap: anywhere; }
+.admin-exam-excel > :is(label, p) { flex-basis: 100%; }
+.admin-exam-excel > p { margin: 0; }
+.admin-exam-import-error { white-space: pre-line; }
+.admin-review-section-header {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; padding: 12px 16px;
+  border-radius: var(--radius-dialog); background: var(--color-surface-subtle);
+}
+.admin-review-section-header :is(h3, h4) { display: flex; align-items: center; gap: 12px; margin: 0; overflow-wrap: anywhere; }
+.admin-review-course-icon, .admin-review-check {
+  flex: none; display: grid; place-items: center; background: var(--color-success-action); color: var(--color-success-action-text);
+}
+.admin-review-course-icon { inline-size: 44px; block-size: 44px; border-radius: var(--radius-control); }
+.admin-review-section-facts { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.admin-review-section-facts > span, .admin-review-explanation > span {
+  display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: var(--radius-pill); background: var(--color-surface);
+}
+.admin-review-section-facts svg, .admin-review-explanation svg { flex: none; color: var(--color-success); }
+.admin-exam-preview-questions, .admin-review-options { display: grid; gap: 12px; padding: 0; margin: 0; list-style: none; min-width: 0; }
+.admin-exam-preview-questions > li { min-width: 0; display: grid; gap: 12px; overflow-wrap: anywhere; }
+.admin-review-stem, .admin-review-options > li, .admin-review-solution-bar {
+  display: grid; align-items: center; gap: 10px; padding: 9px 12px; border-radius: var(--radius-control);
+}
+.admin-review-stem { grid-template-columns: auto minmax(0, 1fr); background: var(--color-surface-subtle); font-weight: var(--weight-bold); }
+.admin-review-stem p, .admin-review-explanation p { margin: 0; white-space: pre-wrap; text-align: start; }
+.admin-review-mark, .admin-review-option-number {
+  display: grid; place-items: center; min-inline-size: 30px; min-block-size: 30px; border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle); text-align: center;
+}
+.admin-review-mark { color: var(--color-action); background: var(--color-success-surface); }
+.admin-review-options { gap: 7px; margin-block-start: 12px; }
+.admin-review-options > li { grid-template-columns: auto minmax(0, 1fr) auto; border: 1px solid var(--color-border); }
+.admin-review-options > li > span[dir] { white-space: pre-wrap; text-align: start; }
+.admin-review-options > li > svg:not(.admin-review-check) { color: var(--color-text-secondary); }
+.admin-review-options > .is-correct { border-color: var(--color-success); background: var(--color-success-surface); font-weight: var(--weight-semibold); }
+.admin-review-options .is-correct .admin-review-option-number { background: var(--color-success-action); color: var(--color-success-action-text); }
+.admin-review-check { border-radius: var(--radius-pill); padding: 3px; }
+.admin-review-solution-bar { grid-template-columns: auto minmax(0, 1fr) auto; background: var(--color-success-surface); }
+.admin-review-solution summary { list-style: none; cursor: pointer; }
+.admin-review-solution summary::-webkit-details-marker { display: none; }
+.admin-review-solution-bar > strong { display: flex; align-items: center; gap: 8px; color: var(--color-success); }
+.admin-review-chevron { grid-column: 3; }
+.admin-review-solution[open] .admin-review-chevron { transform: rotate(180deg); }
+.admin-review-answer-key { padding-inline-start: 10px; border-inline-start: 1px solid var(--color-border); }
+.admin-review-explanation { display: grid; gap: 10px; padding: 12px 4px 2px; }
+.admin-review-explanation > span { justify-self: start; background: var(--color-success-surface); color: var(--color-success); }
+@media (max-width: 560px) {
+  .admin-review-bank, .admin-review-question-card, .admin-review-solution { padding: 9px; }
+  .admin-review-solution-bar { grid-template-columns: minmax(0, 1fr) auto; }
+  .admin-review-answer-key { grid-row: 2; grid-column: 1 / -1; padding-inline-start: 0; border: 0; }
+  .admin-review-chevron { grid-row: 1; grid-column: 2; }
+}
 .admin-range { display: flex; align-items: center; gap: 10px; width: max-content; max-width: 100%; font-size: .82rem; white-space: nowrap; }
 .admin-range select { flex: 1; }
 .admin-metric-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-block-end: 18px; }

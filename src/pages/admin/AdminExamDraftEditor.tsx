@@ -1,5 +1,5 @@
 import { useCallback, useId, useState, type FormEvent } from 'react'
-import { ArrowDown, ArrowUp, BookOpen, Plus } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, Circle, ClipboardList, Clock, Dna, Download, FileUp, FlaskConical, Layers, Plus } from 'lucide-react'
 import { LoadState, useRemote } from '../../components/CentUI'
 import { Dialog } from '../../components/Dialog'
 import { Button, Notice } from '../../components/UI'
@@ -35,16 +35,51 @@ const loadTemplates = () => centRequest<ExamTemplate[]>('/admin/assessment-templ
 const sectionName = (directory: CourseDirectory | null, section: Section) => [courseTitle(directory, section.subjectId),
   directory?.topics?.find(topic => topic.id === section.topicId)?.title ?? section.topic].filter(Boolean).join(' · ')
 
-function PreviewQuestions({ questions }: { questions: DraftQuestion[] }) {
-  return <ol className="admin-exam-preview-questions">{questions.map(question => <li key={question.id}>
-    <p dir="auto">{question.text}</p>
-    {question.figureSvg && <img className="cent-question-figure" alt="شکل سؤال" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(question.figureSvg)}`}/>}
-    <ol>{question.options.map((option, index) => <li key={index} dir="auto">{option}</li>)}</ol>
-    <details><summary>پاسخ و توضیح</summary>
-      {question.correctAnswer !== null && <p>گزینه {number(question.correctAnswer + 1)} · <bdi>{question.options[question.correctAnswer]}</bdi></p>}
-      {question.explanation && <p dir="auto">{question.explanation}</p>}
-    </details>
-  </li>)}</ol>
+function PreviewQuestion({ question }: { question: DraftQuestion }) {
+  const answer = question.correctAnswer === null ? undefined : question.options[question.correctAnswer]
+  const answerKey = <>
+    <strong><Check className="admin-review-check" size={20} aria-hidden="true"/>{answer === undefined ? 'توضیح پاسخ' : 'پاسخ صحیح'}</strong>
+    {answer !== undefined && <span className="admin-review-answer-key">گزینه {number(question.correctAnswer! + 1)} · <bdi>{answer}</bdi></span>}
+  </>
+  return <>
+    <div className="admin-review-question-card">
+      <div className="admin-review-stem"><span className="admin-review-mark" aria-hidden="true">؟</span><p dir="auto">{question.text}</p></div>
+      {question.figureSvg && <img className="cent-question-figure" alt="شکل سؤال" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(question.figureSvg)}`}/>}
+      <ol className="admin-review-options" role="list">{question.options.map((option, index) => {
+        const correct = index === question.correctAnswer
+        return <li key={index} className={correct ? 'is-correct' : undefined}>
+          <span className="admin-review-option-number">{number(index + 1)}</span>
+          <span dir="auto">{option}</span>
+          {correct ? <Check className="admin-review-check" size={20} aria-hidden="true"/> : <Circle size={20} aria-hidden="true"/>}
+          {correct && <span className="sr-only">پاسخ صحیح</span>}
+        </li>
+      })}</ol>
+    </div>
+    {question.explanation ? <details className="admin-review-solution" open>
+      <summary className="admin-review-solution-bar">{answerKey}
+        <ChevronDown className="admin-review-chevron" size={20} aria-hidden="true"/>
+      </summary>
+      <div className="admin-review-explanation"><span><FlaskConical size={17} aria-hidden="true"/>پاسخ و راه‌حل</span>
+        <p dir="auto">{question.explanation}</p></div>
+    </details> : answer !== undefined && <div className="admin-review-solution"><div className="admin-review-solution-bar">{answerKey}</div></div>}
+  </>
+}
+
+function ReviewSectionHeader({ section, title, selected, editing = false }: { section: Section; title: string; selected: number; editing?: boolean }) {
+  const Icon = section.subjectId === 'biology' ? Dna : BookOpen
+  const Heading = editing ? 'h3' : 'h4'
+  return <header className="admin-review-section-header">
+    <Heading><span className="admin-review-course-icon"><Icon size={23} aria-hidden="true"/></span>{title}</Heading>
+    <div className="admin-review-section-facts">
+      <span><ClipboardList size={17} aria-hidden="true"/>{number(section.questionCount)} سؤال</span>
+      <span><Clock size={17} aria-hidden="true"/>{number(section.durationMinutes)} دقیقه</span>
+      <span><Layers size={17} aria-hidden="true"/>{number(selected)} انتخاب‌شده</span>
+    </div>
+  </header>
+}
+
+export function PreviewQuestions({ questions }: { questions: DraftQuestion[] }) {
+  return questions.length ? <ol className="admin-exam-preview-questions" role="list">{questions.map(question => <li key={question.id}><PreviewQuestion question={question}/></li>)}</ol> : null
 }
 
 export function ExamDraftPreview({ draft }: { draft: ExamDraft }) {
@@ -53,17 +88,22 @@ export function ExamDraftPreview({ draft }: { draft: ExamDraft }) {
     <h3>{draft.label}</h3>
     {draft.template && <p>{examKinds[draft.template.kind]}</p>}
     <p>{number(draft.questions.length)} سؤال · {draft.durationMinutes === null ? 'بدون زمان تعیین‌شده' : `${number(draft.durationMinutes)} دقیقه`}</p>
-    {draft.template ? draft.template.sections.map(section => <section key={section.subjectId}>
-      <h4>{sectionName(directory.data, section)} · {number(section.questionCount)} سؤال · {number(section.durationMinutes)} دقیقه</h4>
-      <PreviewQuestions questions={draft.questions.filter(q => q.subjectId === section.subjectId)}/>
-    </section>) : <PreviewQuestions questions={draft.questions}/>}
+    {draft.template ? draft.template.sections.map(section => {
+      const questions = draft.questions.filter(q => q.subjectId === section.subjectId)
+      return <section className="admin-review-section" key={section.subjectId}>
+        <ReviewSectionHeader section={section} title={sectionName(directory.data, section)} selected={questions.length}/>
+        <PreviewQuestions questions={questions}/>
+      </section>
+    }) : <PreviewQuestions questions={draft.questions}/>}
   </div>
 }
 
-export function AdminExamDraftEditor({ initial, existing, revisionDraft = false, close, saved }: {
+export function AdminExamDraftEditor({ initial, existing, referenceExam = existing, revisionDraft = false, inline = false, close, saved }: {
   initial?: ExamDraft
   existing?: { id: string; revision: number }
+  referenceExam?: { id: string; revision: number }
   revisionDraft?: boolean
+  inline?: boolean
   close: () => void
   saved: (id: string) => void
 }) {
@@ -73,24 +113,37 @@ export function AdminExamDraftEditor({ initial, existing, revisionDraft = false,
   const directory = useRemote(cent.coursesWithTopics)
   const [kind, setKind] = useState<ExamKind>(initial?.template?.kind ?? 'simulator')
   const [label, setLabel] = useState(initial?.label ?? '')
+  const [revision, setRevision] = useState(referenceExam?.revision)
+  const [linked, setLinked] = useState(() => new Set(initial?.questions.map(q => q.bankQuestionId)))
   const [questions, setQuestions] = useState<DraftQuestion[]>(initial?.questions.filter(q => q.bankQuestionId && q.subjectId) ?? [])
   const [bank, setBank] = useState<string | null>(null)
+  const [excelSection, setExcelSection] = useState<string | null>(null)
+  const [workbooks, setWorkbooks] = useState<Record<string, File>>({})
   const [preview, setPreview] = useState<ExamDraft | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [editing, setEditing] = useState<DraftQuestion | null>(null)
   const template = templates.data?.find(item => item.kind === kind)
   const input = {
-    requestId, revision: existing?.revision, label: label.trim(), kind, templateRevision: template?.revision,
+    requestId, revision, label: label.trim(), kind, templateRevision: template?.revision,
     sections: template?.sections.map(section => ({
       subjectId: section.subjectId, questionIds: questions.filter(q => q.subjectId === section.subjectId).map(q => q.bankQuestionId),
     })),
+  }
+
+  function removeWorkbook(subject: string) {
+    setWorkbooks(files => {
+      const next = { ...files }
+      delete next[subject]
+      return next
+    })
   }
 
   function addQuestion(row: AdminQuestion, section: Section) {
     setQuestions(items => {
       if (items.some(q => q.bankQuestionId === row.id) || items.filter(q => q.subjectId === section.subjectId).length >= section.questionCount) return items
       return [...items, { id: row.id, bankQuestionId: row.id, text: row.text, options: JSON.parse(row.optionsJson) as string[],
-        correctAnswer: row.correctAnswer, explanation: row.explanation, subjectId: row.subject }]
+        correctAnswer: row.correctAnswer, explanation: row.explanation, subjectId: row.subject, figureSvg: row.figureSvg }]
     })
   }
 
@@ -99,6 +152,7 @@ export function AdminExamDraftEditor({ initial, existing, revisionDraft = false,
     if (!template || busy) return
     const incomplete = template.sections.flatMap((section, index) => {
       const chosen = input.sections?.[index].questionIds.length ?? 0
+      if (workbooks[section.subjectId]) return []
       return chosen === section.questionCount ? [] : [`${sectionName(directory.data, section)}: ${number(chosen)} از ${number(section.questionCount)} سؤال`]
     })
     if (incomplete.length) {
@@ -108,6 +162,19 @@ export function AdminExamDraftEditor({ initial, existing, revisionDraft = false,
     setBusy(true)
     setError('')
     try {
+      const uploads = template.sections.flatMap(section => workbooks[section.subjectId] ? [[section.subjectId, workbooks[section.subjectId]] as const] : [])
+      if (uploads.length) {
+        if (uploads.reduce((size, [, file]) => size + file.size, 0) > 24 * 1024 * 1024) {
+          setError('حجم مجموع فایل‌های اکسل نباید بیش از ۲۴ مگابایت باشد.')
+          return
+        }
+        const body = new FormData()
+        body.set('draft', JSON.stringify(input))
+        for (const [subject, file] of uploads) body.set(subject, file)
+        if (!preview) setPreview(await centRequest<ExamDraft>('/admin/assessment-drafts/excel/preview', { method: 'POST', body }))
+        else saved((await centRequest<{ id: string }>('/admin/assessment-drafts/excel', { method: 'POST', body })).id)
+        return
+      }
       if (!preview) {
         setPreview(await centRequest<ExamDraft>('/admin/assessment-drafts/preview', { method: 'POST', body: JSON.stringify(input) }))
         return
@@ -123,39 +190,144 @@ export function AdminExamDraftEditor({ initial, existing, revisionDraft = false,
     }
   }
 
-  return <Dialog open title={preview ? 'پیش‌نمایش آزمون' : existing || revisionDraft ? 'ویرایش آزمون' : 'افزودن آزمون'} onClose={close} dismissible={!busy}
-    description={revisionDraft ? 'تغییرات به‌صورت پیش‌نویس یک نسخه جدید ذخیره می‌شود.' : undefined}
-    actions={<><Button variant="secondary" disabled={busy} onClick={preview ? () => { setPreview(null); setError('') } : close}>{preview ? 'بازگشت به ویرایش' : 'انصراف'}</Button>
-      <Button form={formId} type="submit" loading={busy} disabled={!template}>{preview ? 'ذخیره و تنظیم قیمت' : 'تأیید و پیش‌نمایش'}</Button></>}>
+  const editorTitle = preview ? 'پیش‌نمایش آزمون' : existing || revisionDraft ? 'ویرایش آزمون' : 'افزودن آزمون'
+  const description = revisionDraft ? 'تغییر ساختار و انتخاب سؤال‌ها به‌صورت پیش‌نویس نسخه جدید ذخیره می‌شود. ویرایش یا جایگزینی یک سؤال ثبت‌شده همان‌جا اعمال می‌شود.' : undefined
+  const actions = <><Button variant="secondary" disabled={busy} onClick={preview ? () => { setPreview(null); setError('') } : close}>{preview ? 'بازگشت به ویرایش' : 'انصراف'}</Button>
+    <Button form={formId} type="submit" loading={busy} disabled={!template}>{preview ? 'ذخیره و تنظیم قیمت' : 'تأیید و پیش‌نمایش'}</Button></>
+  const form = <>
     <form id={formId} className="cent-form admin-exam-editor" onSubmit={confirm}>
       {preview ? <ExamDraftPreview draft={preview}/> : <>
         <label>عنوان آزمون<input data-dialog-initial required maxLength={120} value={label} onChange={event => setLabel(event.target.value)}/></label>
         <label>کاربرد آزمون<select value={kind} onChange={event => {
-          setKind(event.target.value as ExamKind); setQuestions([]); setBank(null); setError('')
+          setKind(event.target.value as ExamKind); setQuestions([]); setBank(null); setExcelSection(null); setWorkbooks({}); setError('')
         }}>{Object.entries(examKinds).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
         <LoadState {...templates} retry={templates.reload}/>
         {template?.sections.map(section => {
           const chosen = questions.filter(q => q.subjectId === section.subjectId)
-          return <section className="admin-exam-question" key={section.subjectId}>
-            <h3>{sectionName(directory.data, section)}</h3>
-            <p>{number(section.questionCount)} سؤال · {number(section.durationMinutes)} دقیقه · {number(chosen.length)} انتخاب‌شده</p>
-            {chosen.length > 0 && <ol>{chosen.map(q => <li key={q.id} className="admin-exam-bank-row">
-              <span dir="auto">{q.text}</span>
-              <AdminIconButton action="delete" label="حذف سؤال از بخش" disabled={busy} onClick={() => setQuestions(items => items.filter(item => item.id !== q.id))}/>
+          const title = sectionName(directory.data, section)
+          return <section className="admin-review-section" key={section.subjectId}>
+            <div className="admin-review-bank">
+              <Button variant="secondary" fullWidth disabled={busy || bank !== section.subjectId && chosen.length >= section.questionCount}
+                aria-expanded={bank === section.subjectId} onClick={() => setBank(bank === section.subjectId ? null : section.subjectId)}>
+                <BookOpen size={22} aria-hidden="true"/>{bank === section.subjectId ? 'بستن بانک سؤال' : 'انتخاب از بانک سؤال'}
+              </Button>
+              {bank === section.subjectId && <ExamQuestionPicker kind={kind} section={section} label={title} selected={chosen}
+                disabled={busy || chosen.length >= section.questionCount} onAdd={row => addQuestion(row, section)}/>}
+              {!existing && <div className="admin-exam-excel">
+                <Button variant="secondary" disabled={busy} aria-expanded={excelSection === section.subjectId}
+                  onClick={() => setExcelSection(excelSection === section.subjectId ? null : section.subjectId)}>
+                  <FileUp size={18} aria-hidden="true"/>افزودن سؤال از اکسل
+                </Button>
+                {workbooks[section.subjectId] && <span dir="auto">{workbooks[section.subjectId].name}</span>}
+                {excelSection === section.subjectId && <>
+                  <a className="button button-secondary" href={`${import.meta.env.BASE_URL}templates/question-bank-sample.xlsx`} download>
+                    <Download size={17} aria-hidden="true"/>دانلود فایل نمونه
+                  </a>
+                  <p>سطرهای نمونه در برگه <bdi>Questions</bdi> را با {number(Math.max(0, section.questionCount - chosen.length))} سؤال این بخش جایگزین کنید. سلول‌های <bdi>subject</bdi> و <bdi>kind</bdi> خالی از تنظیمات آزمون پر می‌شوند. اگر بخش مبحث مشخصی دارد، می‌توانید ستون‌های مبحث را هم خالی بگذارید.</p>
+                  <label>فایل اکسل بخش {title}<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy}
+                    onChange={event => {
+                      const file = event.target.files?.[0]
+                      event.currentTarget.value = ''
+                      if (!file) return
+                      if (!/\.xlsx$/i.test(file.name) || file.size === 0 || file.size > 4 * 1024 * 1024) {
+                        removeWorkbook(section.subjectId)
+                        setError('یک فایل xlsx با حجم حداکثر ۴ مگابایت انتخاب کنید.')
+                        return
+                      }
+                      setWorkbooks(files => ({ ...files, [section.subjectId]: file }))
+                      setError('')
+                    }}/></label>
+                  {workbooks[section.subjectId] && <Button variant="secondary" disabled={busy} onClick={() => removeWorkbook(section.subjectId)}>برداشتن فایل</Button>}
+                </>}
+              </div>}
+            </div>
+            <ReviewSectionHeader section={section} title={title} selected={chosen.length} editing/>
+            {chosen.length > 0 && <ol className="admin-exam-preview-questions" role="list">{chosen.map(q => <li key={q.id}>
+              {inline ? <PreviewQuestion question={q}/> : <span dir="auto">{q.text}</span>}
+              <div className="admin-actions">
+                {inline && <AdminIconButton action="edit" label="ویرایش سؤال و پاسخ‌ها" disabled={busy} onClick={() => setEditing(q)}/>}
+                <AdminIconButton action="delete" label="حذف سؤال از بخش" disabled={busy} onClick={() => setQuestions(items => items.filter(item => item.id !== q.id))}/>
+              </div>
             </li>)}</ol>}
-            <Button variant="secondary" disabled={busy || bank !== section.subjectId && chosen.length >= section.questionCount}
-              aria-expanded={bank === section.subjectId} onClick={() => setBank(bank === section.subjectId ? null : section.subjectId)}>
-              <BookOpen size={16} aria-hidden="true"/>{bank === section.subjectId ? 'بستن بانک سؤال' : 'انتخاب از بانک سؤال'}
-            </Button>
-            {bank === section.subjectId && <ExamQuestionPicker kind={kind} section={section} label={sectionName(directory.data, section)} selected={chosen}
-              disabled={busy || chosen.length >= section.questionCount} onAdd={row => addQuestion(row, section)}/>}
           </section>
         })}
         {template && questions.filter(q => !template.sections.some(s => s.subjectId === q.subjectId)).length > 0 &&
           <Notice tone="warning">ساختار آزمون تغییر کرده است. سؤال‌های بخش‌های حذف‌شده در نسخه جدید ثبت نمی‌شوند.</Notice>}
       </>}
-      {error && <Notice tone="error" live="assertive">{error}</Notice>}
+      {error && <Notice tone="error" live="assertive"><span className="admin-exam-import-error">{error}</span></Notice>}
     </form>
+    {editing && <ExamQuestionEdit question={editing} examId={linked.has(editing.bankQuestionId) ? referenceExam?.id : undefined} revision={revision} close={() => setEditing(null)} saved={(updated, nextRevision) => {
+      setQuestions(items => items.map(item => item.id === editing.id ? updated : item))
+      if (nextRevision != null) {
+        setRevision(nextRevision)
+        setLinked(items => new Set([...Array.from(items).filter(id => id !== editing.bankQuestionId), updated.bankQuestionId]))
+      }
+      setEditing(null)
+    }}/>}
+  </>
+  return inline ? <section className="admin-panel"><h2>{editorTitle}</h2>{description && <p>{description}</p>}{form}<div className="admin-actions">{actions}</div></section> :
+    <Dialog open title={editorTitle} onClose={close} dismissible={!busy} description={description} actions={actions}>{form}</Dialog>
+}
+
+function ExamQuestionEdit({ question, examId, revision, close, saved }: {
+  question: DraftQuestion
+  examId?: string
+  revision?: number
+  close: () => void
+  saved: (question: DraftQuestion, revision: number | null) => void
+}) {
+  const load = useCallback(() => centRequest<Paged<AdminQuestion>>('/admin/question-bank?id=' + encodeURIComponent(question.bankQuestionId!)), [question.bankQuestionId])
+  const bank = useRemote(load)
+  const [copyId] = useState(() => crypto.randomUUID())
+  const [text, setText] = useState(question.text)
+  const [options, setOptions] = useState(() => [...question.options, ...Array<string>(Math.max(0, 3 - question.options.length)).fill('')])
+  const [answer, setAnswer] = useState(question.correctAnswer)
+  const [explanation, setExplanation] = useState(question.explanation)
+  const [scope, setScope] = useState<'copy' | 'shared'>('copy')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const source = bank.data?.items[0]
+  function remove(index: number) {
+    setOptions(items => items.filter((_, position) => position !== index))
+    setAnswer(value => value === index ? null : value !== null && value > index ? value - 1 : value)
+  }
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!source || busy || answer === null) return
+    setBusy(true); setError('')
+    const updated = { text: text.trim(), options: options.map(option => option.trim()), correctAnswer: answer, explanation }
+    try {
+      const result = await centRequest<{ id: string; revision: number | null }>(`/admin/assessment-drafts/questions/${source.id}`, {
+        method: 'PUT', body: JSON.stringify({ ...updated, scope, copyId, examId, revision }),
+      })
+      saved({ ...question, ...updated, id: result.id, bankQuestionId: result.id }, result.revision)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'ذخیره سؤال انجام نشد.')
+    } finally { setBusy(false) }
+  }
+  return <Dialog open title="ویرایش سؤال و پاسخ‌ها" onClose={close} dismissible={!busy}>
+    <LoadState {...bank} retry={bank.reload}/>
+    {bank.data && !source && <Notice tone="error">سؤال در بانک پیدا نشد.</Notice>}
+    {source && <form className="cent-form" onSubmit={save}>
+      <fieldset disabled={busy} className="admin-exam-question">
+        <legend>دامنه تغییر</legend>
+        <label className="cent-checkbox"><input type="radio" name="question-scope" checked={scope === 'copy'} onChange={() => setScope('copy')}/>ساخت سؤال جدید برای این آزمون</label>
+        <label className="cent-checkbox"><input type="radio" name="question-scope" checked={scope === 'shared'} onChange={() => setScope('shared')}/>به‌روزرسانی سؤال مشترک در بانک</label>
+        <p>{scope === 'copy' ? examId ? 'سؤال جدید فقط در همین آزمون جایگزین می‌شود. سؤال اصلی در بانک باقی می‌ماند.' : 'سؤال تازه در بانک ذخیره می‌شود. برای ثبت آن در این آزمون، پیش‌نویس را ذخیره کنید.' : 'همه آزمون‌های ساخته‌شده از بانک که به این سؤال ارجاع دارند، در شروع بعدی متن و پاسخ‌های به‌روز را دریافت می‌کنند. تلاش‌های شروع‌شده همان محتوای زمان شروع را نگه می‌دارند.'}</p>
+      </fieldset>
+      <label>متن سؤال<textarea dir="auto" required maxLength={8000} value={text} onChange={event => setText(event.target.value)} disabled={busy}/></label>
+      {options.map((option, index) => <div className="admin-question-option" key={index}>
+        <label>گزینه {number(index + 1)}<input dir="auto" required maxLength={1000} value={option} disabled={busy} onChange={event => setOptions(items => items.map((item, position) => position === index ? event.target.value : item))}/></label>
+        {options.length > 3 && <AdminIconButton action="delete" label={`حذف گزینه ${number(index + 1)}`} disabled={busy} onClick={() => remove(index)}/>}
+      </div>)}
+      <Button variant="secondary" disabled={busy} onClick={() => setOptions(items => [...items, ''])}>افزودن گزینه</Button>
+      <label>گزینه صحیح<select required value={answer ?? ''} disabled={busy} onChange={event => setAnswer(event.target.value === '' ? null : Number(event.target.value))}>
+        <option value="">انتخاب گزینه صحیح</option>{options.map((_, index) => <option value={index} key={index}>{number(index + 1)}</option>)}
+      </select></label>
+      <label>توضیح پاسخ<textarea dir="auto" value={explanation} maxLength={8000} disabled={busy} onChange={event => setExplanation(event.target.value)}/></label>
+      {error && <Notice tone="error" live="assertive">{error}</Notice>}
+      <Button type="submit" loading={busy}>{scope === 'copy' ? 'ذخیره به‌عنوان سؤال جدید' : 'ذخیره سؤال مشترک'}</Button>
+    </form>}
   </Dialog>
 }
 

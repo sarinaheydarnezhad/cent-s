@@ -30,7 +30,7 @@ button,input,textarea,select { font-family: var(--font-interface); }
 .button-ghost,.options-list button,.cent-exam-dots button { border-color: var(--color-border-interactive); }
 .button:disabled { background: var(--color-disabled); color: var(--color-text-disabled); opacity: 1; box-shadow: none; }
 .icon-button { min-width: 44px; min-height: 44px; border-radius: var(--radius-small); }
-.cent-form input:not([type='checkbox']),.cent-form select,.cent-form textarea,.form-grid input,.form-grid select,.cent-search { background: var(--color-input); color: var(--color-text); border-color: var(--color-border-interactive); border-radius: var(--radius-control); min-height: var(--control-height); }
+.cent-form input:not([type='checkbox'], [type='radio']),.cent-form select,.cent-form textarea,.form-grid input,.form-grid select,.cent-search { background: var(--color-input); color: var(--color-text); border-color: var(--color-border-interactive); border-radius: var(--radius-control); min-height: var(--control-height); }
 input::placeholder,textarea::placeholder { color: var(--color-text-muted); opacity: 1; }
 input:disabled,textarea:disabled,select:disabled { color: var(--color-text-disabled); background: var(--color-disabled); }
 :is(button,a,input,select,textarea,summary):focus-visible { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-offset); }
@@ -177,6 +177,7 @@ textarea.ui-input { min-height:120px; resize:vertical; }
 .ui-skeleton span:last-child:not(.sr-only) { width:65%; }
 .ui-dialog { position:fixed; inset:0; margin:auto; width:min(560px,calc(100% - 32px)); max-height:calc(100dvh - 32px); overflow:auto; padding:var(--space-6); border:1px solid var(--color-border); border-radius:var(--radius-dialog); background:var(--color-elevated); color:var(--color-text); box-shadow:var(--shadow-large); }
 .ui-dialog::backdrop { background:var(--color-overlay); }
+.ui-dialog { white-space:normal; overflow-wrap:anywhere; }
 .ui-dialog h2 { margin:0; font-size:var(--type-section); }
 .ui-dialog header p { color:var(--color-text-secondary); }
 .ui-dialog-body { margin-block:var(--space-4); }

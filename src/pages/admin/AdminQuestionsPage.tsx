@@ -1,19 +1,21 @@
 import { useState, type FormEvent } from 'react'
-import { Plus } from 'lucide-react'
+import { Download, FileUp, Plus } from 'lucide-react'
 import { LoadState, useRemote } from '../../components/CentUI'
 import { Dialog } from '../../components/Dialog'
 import { Button, Notice } from '../../components/UI'
 import { cent, centRequest } from '../../services/cent'
 import { examKinds as kinds } from '../../services/mock-exams'
 import type { AdminQuestion } from '../../services/admin'
-import { AdminList } from './AdminList'
+import { AdminList, AdminPagination } from './AdminList'
 import { AdminRecordActions } from './AdminRecordActions'
-import { AdminIconButton } from './AdminUI'
+import { AdminIconButton, AdminPageHeader } from './AdminUI'
+import { PreviewQuestions } from './AdminExamDraftEditor'
 
 const minimumOptions = 3
 const number = (value: number) => value.toLocaleString('fa-IR')
 const kindLabels: Record<AdminQuestion['kind'], string> = { ...kinds, both: 'تعیین سطح و آزمون شبیه‌ساز', practice: 'تمرین', 'package-only': 'نسخه محتوا' }
 type Editor = Omit<AdminQuestion, 'optionsJson' | 'correctAnswer' | 'kind'> & { kind: AdminQuestion['kind'] | ''; options: string[]; correctAnswer: number | null; isCopy?: boolean }
+type ImportResult = { inserted: number; alreadyImported: number; questions: AdminQuestion[]; errors: { row: number; message: string }[] }
 
 export function AdminQuestionsPage() {
   const directory = useRemote(cent.coursesWithTopics)
@@ -22,7 +24,12 @@ export function AdminQuestionsPage() {
   const [message, setMessage] = useState('')
   const [problem, setProblem] = useState('')
   const [revision, setRevision] = useState(0)
+  const [importing, setImporting] = useState(false)
+  const [preview, setPreview] = useState<AdminQuestion[] | null>(null)
+  const [previewPage, setPreviewPage] = useState(1)
   const readonly = question?.managedByRelease === true
+  const previewSize = 10
+  const page = Math.min(previewPage, Math.max(1, Math.ceil((preview?.length ?? 0) / previewSize)))
 
   function open(row?: AdminQuestion, copy = false) {
     setMessage('')
@@ -76,6 +83,9 @@ export function AdminQuestionsPage() {
         method: 'PUT',
         body: JSON.stringify({ subject, topic: topicId ? undefined : topic, topicId, difficulty, text, options, correctAnswer, explanation, kind, active }),
       })
+      setPreview(items => items?.map(item => item.id === id
+        ? { ...item, subject, topic, topicId, difficulty, text, optionsJson: JSON.stringify(options), correctAnswer, explanation, kind: kind as AdminQuestion['kind'], active }
+        : item) ?? null)
       setQuestion(null)
       setRevision(value => value + 1)
       setMessage('سؤال ذخیره شد.')
@@ -88,14 +98,32 @@ export function AdminQuestionsPage() {
 
   return <>
     {message && <Notice live="polite">{message}</Notice>}
-    <AdminList<AdminQuestion>
+    {preview ? <>
+      <AdminPageHeader title="پیش‌نمایش سؤال‌های واردشده" action={<Button variant="secondary" onClick={() => { setPreview(null); setMessage('') }}>بازگشت به بانک سؤال</Button>}/>
+      {preview.length === 0 && <p>سؤالی در این پیش‌نمایش باقی نمانده است.</p>}
+      {preview.slice((page - 1) * previewSize, page * previewSize).map(row => <section key={row.id} className="admin-panel admin-review-section">
+            <header className="admin-exam-question-header">
+              <span>{row.topic} · <bdi>{row.subject}</bdi> · {kindLabels[row.kind]} · {row.active ? 'منتشرشده' : 'پیش‌نویس'}</span>
+              <div className="admin-row-actions">
+                <AdminIconButton action="edit" label="ویرایش سؤال" onClick={() => open(row)}/>
+                <AdminRecordActions label="سؤال" path={`/admin/questions/${row.id}`} afterChange={() => {
+                  setPreview(items => items?.filter(item => item.id !== row.id) ?? null)
+                  setMessage('سؤال حذف شد.')
+                }}/>
+              </div>
+            </header>
+            <PreviewQuestions questions={[{ ...row, bankQuestionId: row.id, options: JSON.parse(row.optionsJson) as string[] }]}/>
+      </section>)}
+      {preview.length > previewSize && <AdminPagination data={{ total: preview.length, page, pageSize: previewSize }} setPage={setPreviewPage}/>}
+    </> : <AdminList<AdminQuestion>
       key={revision}
       path="question-bank"
       title="بانک سؤال"
       description="سؤال‌های دستی قابل ویرایش‌اند. برای تغییر متن و گزینه‌های سؤال نسخه‌دار، یک پیش‌نویس جداگانه بسازید."
       filters={[[ 'published', 'منتشرشده' ], ['draft', 'پیش‌نویس']]}
       columns={['سؤال', 'موضوع', 'کاربرد', 'وضعیت', 'مدیریت', 'جزئیات']}
-      action={<Button onClick={() => open()}><Plus size={17} aria-hidden="true"/>پیش‌نویس سؤال</Button>}
+      action={<div className="admin-actions"><Button variant="secondary" onClick={() => setImporting(true)}><FileUp size={17} aria-hidden="true"/>ورود از اکسل</Button>
+        <Button onClick={() => open()}><Plus size={17} aria-hidden="true"/>پیش‌نویس سؤال</Button></div>}
       row={(row, reload) => <tr key={row.id}>
         <td className="admin-question-text">{row.text}</td>
         <td>{row.topic}</td>
@@ -112,7 +140,14 @@ export function AdminQuestionsPage() {
           <AdminRecordActions label="سؤال" path={`/admin/questions/${row.id}`} afterChange={reload}/>
         </div></td>
       </tr>}
-    />
+    />}
+    {importing && <QuestionImportDialog courses={directory.data?.courses.filter(course => course.active) ?? []}
+      close={() => setImporting(false)} imported={result => {
+        setImporting(false)
+        setPreview(result.questions)
+        setPreviewPage(1)
+        setMessage(`${number(result.inserted)} سؤال وارد شد.${result.alreadyImported ? ` ${number(result.alreadyImported)} سؤال قبلاً وارد شده بود.` : ''}`)
+      }}/>}
     <Dialog open={!!question} title={readonly ? 'مشاهده سؤال نسخه‌دار' : question?.isCopy ? 'پیش‌نویس جداگانه سؤال' : 'ویرایش سؤال'} onClose={() => setQuestion(null)} dismissible={!busy}>
       {question && <form className="cent-form" onSubmit={save}>
         <label>متن سؤال<textarea required maxLength={8000} readOnly={readonly} value={question.text} onChange={e => setQuestion({ ...question, text: e.target.value })}/></label>
@@ -166,4 +201,47 @@ export function AdminQuestionsPage() {
       </form>}
     </Dialog>
   </>
+}
+
+function QuestionImportDialog({ courses, close, imported }: { courses: { code: string; title: string }[]; close: () => void; imported: (result: ImportResult) => void }) {
+  const [file, setFile] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const [errors, setErrors] = useState<ImportResult['errors']>([])
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!file || busy) return
+    setProblem(''); setErrors([])
+    if (!file.name.toLowerCase().endsWith('.xlsx') || file.size === 0 || file.size > 4 * 1024 * 1024) {
+      setProblem('یک فایل xlsx با حجم حداکثر ۴ مگابایت انتخاب کنید.')
+      return
+    }
+    setBusy(true)
+    try {
+      const body = new FormData()
+      body.set('file', file)
+      const result = await centRequest<ImportResult>('/admin/questions/import', { method: 'POST', body })
+      if (result.errors.length) setErrors(result.errors)
+      else imported(result)
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : 'ورود سؤال‌ها انجام نشد.')
+    } finally { setBusy(false) }
+  }
+  return <Dialog open title="ورود گروهی سؤال از اکسل" onClose={close} dismissible={!busy}>
+    <form className="cent-form" onSubmit={submit}>
+      <a className="button button-secondary" href={`${import.meta.env.BASE_URL}templates/question-bank-sample.xlsx`} download>
+        <Download size={17} aria-hidden="true"/>دانلود فایل نمونه
+      </a>
+      <p>هر سطر برگه <bdi>Questions</bdi> یک سؤال است. سطرهای نمونه را با سؤال‌های خودتان جایگزین کنید. حداکثر ۵۰۰ سؤال در هر فایل.</p>
+      {courses.length > 0 && <details><summary>کدهای درس برای ستون <bdi>subject</bdi></summary>
+        <ul>{courses.map(course => <li key={course.code}>{course.title} · <code>{course.code}</code></li>)}</ul></details>}
+      <label>فایل اکسل<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required disabled={busy}
+        onChange={event => { setFile(event.target.files?.[0] ?? null); setProblem(''); setErrors([]) }}/></label>
+      {problem && <Notice tone="error" live="assertive">{problem}</Notice>}
+      {errors.length > 0 && <Notice tone="error" live="assertive" title="هیچ سؤالی وارد نشد. سطرهای زیر را اصلاح کنید.">
+        <ul>{errors.map(error => <li key={error.row}>سطر {number(error.row)} · {error.message}</li>)}</ul>
+      </Notice>}
+      <Button type="submit" disabled={!file} loading={busy}>ورود و نمایش سؤال‌ها</Button>
+    </form>
+  </Dialog>
 }

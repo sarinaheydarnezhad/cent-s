@@ -19,7 +19,7 @@ import { CentDashboard, CentExamPage, CentResultPage, CentResultsPage, CentSimul
 import { AdminLayout } from './pages/admin/AdminLayout'
 import { ContentPreview } from './pages/admin/ContentPreview'
 import { AdminOverviewPage, AdminUsersPage, AdminContentPage, AdminOrdersPage, AdminSubscriptionsPage, AdminProductsPage, AdminReportsPage, AdminRolesPage, AdminSettingsPage } from './pages/admin/AdminPages'
-import { AdminAssessmentsPage } from './pages/admin/AdminAssessmentsPage'
+import { AdminAssessmentReviewPage, AdminAssessmentsPage } from './pages/admin/AdminAssessmentsPage'
 import { AdminQuestionsPage } from './pages/admin/AdminQuestionsPage'
 
 export default function App() {
@@ -50,7 +50,7 @@ export default function App() {
         <Route index element={<AdminOverviewPage/>}/><Route path="users" element={<AdminUsersPage/>}/>
         <Route path="resources" element={<AdminResourcesPage/>}/><Route path="content" element={<AdminContentPage/>}/>
         <Route path="content-preview/:id" element={<ContentPreview/>}/>
-        <Route path="assessments" element={<AdminAssessmentsPage/>}/><Route path="questions" element={<AdminQuestionsPage/>}/>
+        <Route path="assessments" element={<AdminAssessmentsPage/>}/><Route path="assessments/:id" element={<AdminAssessmentReviewPage/>}/><Route path="questions" element={<AdminQuestionsPage/>}/>
         <Route path="orders" element={<AdminOrdersPage/>}/><Route path="subscriptions" element={<AdminSubscriptionsPage/>}/>
         <Route path="packages" element={<AdminProductsPage/>}/><Route path="reports" element={<AdminReportsPage/>}/>
         <Route path="roles" element={<AdminRolesPage/>}/><Route path="settings" element={<AdminSettingsPage/>}/>
