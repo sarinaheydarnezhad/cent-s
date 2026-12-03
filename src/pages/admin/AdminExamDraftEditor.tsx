@@ -269,7 +269,8 @@ export function AdminExamDraftEditor({ initial, existing, referenceExam = existi
     <Dialog open title={editorTitle} onClose={close} dismissible={!busy} description={description} actions={actions}>{form}</Dialog>
 }
 
-function ExamQuestionEdit({ question, examId, revision, close, saved }: {
+export function ExamQuestionEdit({ question, examId, revision, fixedOptionCount, close, saved }: {
+  fixedOptionCount?: number
   question: DraftQuestion
   examId?: string
   revision?: number
@@ -318,9 +319,9 @@ function ExamQuestionEdit({ question, examId, revision, close, saved }: {
       <label>متن سؤال<textarea dir="auto" required maxLength={8000} value={text} onChange={event => setText(event.target.value)} disabled={busy}/></label>
       {options.map((option, index) => <div className="admin-question-option" key={index}>
         <label>گزینه {number(index + 1)}<input dir="auto" required maxLength={1000} value={option} disabled={busy} onChange={event => setOptions(items => items.map((item, position) => position === index ? event.target.value : item))}/></label>
-        {options.length > 3 && <AdminIconButton action="delete" label={`حذف گزینه ${number(index + 1)}`} disabled={busy} onClick={() => remove(index)}/>}
+        {!fixedOptionCount && options.length > 3 && <AdminIconButton action="delete" label={`حذف گزینه ${number(index + 1)}`} disabled={busy} onClick={() => remove(index)}/>}
       </div>)}
-      <Button variant="secondary" disabled={busy} onClick={() => setOptions(items => [...items, ''])}>افزودن گزینه</Button>
+      {!fixedOptionCount && <Button variant="secondary" disabled={busy} onClick={() => setOptions(items => [...items, ''])}>افزودن گزینه</Button>}
       <label>گزینه صحیح<select required value={answer ?? ''} disabled={busy} onChange={event => setAnswer(event.target.value === '' ? null : Number(event.target.value))}>
         <option value="">انتخاب گزینه صحیح</option>{options.map((_, index) => <option value={index} key={index}>{number(index + 1)}</option>)}
       </select></label>

@@ -7,21 +7,21 @@ import { Button, EmptyState, Notice } from '../../components/UI'
 import { admin, statusLabel, type AdminAssessment } from '../../services/admin'
 import { cent, centRequest, courseTitle } from '../../services/cent'
 import { examKinds } from '../../services/mock-exams'
-import { AdminExamDraftEditor, ExamDraftPreview, ExamTemplatesDialog, PreviewQuestions, type ExamDraft } from './AdminExamDraftEditor'
+import { AdminExamDraftEditor, ExamDraftPreview, ExamTemplatesDialog, ExamQuestionEdit, PreviewQuestions, type DraftQuestion, type ExamDraft } from './AdminExamDraftEditor'
 import { AdminRecordActions } from './AdminRecordActions'
 import { AdminIconLink, AdminPageHeader, AdminTable } from './AdminUI'
 
 type AssessmentDetail = {
-  version: AdminAssessment & { definitionJson: string }
+  version: AdminAssessment & { definitionJson: string; revision: number }
   attempts: number
   draft?: ExamDraft | null
   pool?: {
-    questions: { questionRevisionId: string; subjectId: string; stem: string; options: { id: string; text: string }[]; correctOptionId: string; explanation: string; difficulty: string; passageRevisionId?: string | null; media?: string | null }[]
+    questions: { questionId: string; questionRevisionId: string; subjectId: string; stem: string; options: { id: string; text: string }[]; correctOptionId: string; explanation: string; difficulty: string; passageRevisionId?: string | null; media?: string | null }[]
     passages: { passageRevisionId: string; text: string }[]
     eligibility: { questionRevisionId: string; sectionKey: string; status: string }[]
   } | null
 }
-type ExamOperation = 'publish' | 'activate' | 'archive'
+type ExamOperation = 'publish' | 'archive'
 const pageSize = 20
 const number = (value: number) => value.toLocaleString('fa-IR')
 
@@ -79,7 +79,7 @@ export function AdminAssessmentReviewPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const assessment = remote.data?.version.id === id ? remote.data : null
-  const edit = params.get('edit') === '1' && (!assessment?.draft || assessment.version.status !== 'ARCHIVED')
+  const edit = params.get('edit') === '1' && !!assessment?.draft && assessment.version.status !== 'ARCHIVED'
   const changeMode = (editing: boolean) => setParams(editing ? { edit: '1' } : {})
   function saved(savedId: string) {
     if (savedId === id) { changeMode(false); remote.reload() }
@@ -101,10 +101,10 @@ export function AdminAssessmentReviewPage() {
     {error && <Notice tone="error" live="assertive">{error}</Notice>}
     {assessment && <>
       <p>{statusLabel(assessment.version.status)} · {number(assessment.attempts)} تلاش ثبت‌شده · {assessment.version.availableForNewStarts ? 'آماده شروع' : 'شروع جدید بسته'}</p>
-      {edit ? <AdminExamDraftEditor key={id} inline initial={assessment.draft ?? { label: assessment.version.label, questions: [], durationMinutes: null }}
-        existing={assessment.draft?.template && assessment.version.status === 'DRAFT' ? assessment.version : undefined}
-        referenceExam={assessment.draft?.template ? assessment.version : undefined}
-        revisionDraft={!assessment.draft?.template || assessment.version.status !== 'DRAFT'}
+      {edit && assessment.draft ? <AdminExamDraftEditor key={id} inline initial={assessment.draft}
+        existing={assessment.draft.template && assessment.version.status === 'DRAFT' ? assessment.version : undefined}
+        referenceExam={assessment.draft.template ? assessment.version : undefined}
+        revisionDraft={!assessment.draft.template || assessment.version.status !== 'DRAFT'}
         close={() => { changeMode(false); remote.reload() }} saved={saved}/> : assessment.draft ? <>
         <section className="admin-panel"><ExamDraftPreview draft={assessment.draft}/></section>
         <div className="admin-actions">
@@ -114,9 +114,7 @@ export function AdminAssessmentReviewPage() {
         {assessment.version.status === 'DRAFT' && assessment.draft.template && <ExamPricing key={id} version={assessment.version} published={remote.reload}/>}
         {assessment.version.status !== 'DRAFT' && <p>{accessLabel(assessment.draft)}</p>}
       </> : <section className="admin-panel">
-        <OfficialVersion detail={assessment} setOperation={setOperation}/>
-        <p>سؤال‌های نسخه رسمی از مخزن بازبینی‌شده برای هر تلاش انتخاب می‌شوند. برای تغییر سؤال‌ها، یک آزمون جداگانه از بانک بسازید.</p>
-        <Button onClick={() => changeMode(true)}>ساخت آزمون جداگانه</Button>
+        <OfficialVersion detail={assessment} setOperation={setOperation} reload={remote.reload}/>
       </section>}
     </>}
     <ConfirmationDialog open={!!operation} title="تأیید تغییر وضعیت آزمون" description="این اقدام بر امکان شروع آزمون جدید اثر دارد. تلاش‌ها و نتایج قبلی حفظ می‌شوند."
@@ -163,7 +161,8 @@ function ExamPricing({ version, published }: { version: AdminAssessment; publish
   </form>
 }
 
-function OfficialVersion({ detail, setOperation }: { detail: AssessmentDetail; setOperation: (value: ExamOperation) => void }) {
+function OfficialVersion({ detail, setOperation, reload }: { detail: AssessmentDetail; setOperation: (value: ExamOperation) => void; reload: () => void }) {
+  const [editing, setEditing] = useState<DraftQuestion | null>(null)
   const courses = useRemote(cent.courses)
   const { version, pool } = detail
   const definition = JSON.parse(version.definitionJson) as {
@@ -197,17 +196,21 @@ function OfficialVersion({ detail, setOperation }: { detail: AssessmentDetail; s
       const answer = question.options.findIndex(option => option.id === question.correctOptionId)
       const passage = pool.passages.find(item => item.passageRevisionId === question.passageRevisionId)
       const sections = pool.eligibility.filter(item => item.questionRevisionId === question.questionRevisionId)
-      return <section className="admin-exam-question" key={question.questionRevisionId}>
+      const preview = { id: question.questionId, bankQuestionId: question.questionId, text: question.stem,
+        options: question.options.map(option => option.text), correctAnswer: answer < 0 ? null : answer, explanation: question.explanation }
+      return <section className="admin-exam-question" key={question.questionId}>
         <p>{courseTitle(courses.data, question.subjectId)} · {question.difficulty}</p>
         {sections.length > 0 && <p>{sections.map(item => `${item.sectionKey}: ${item.status}`).join(' · ')}</p>}
         {passage && <p dir="auto">{passage.text}</p>}
-        <PreviewQuestions questions={[{ id: question.questionRevisionId, bankQuestionId: null, text: question.stem,
-          options: question.options.map(option => option.text), correctAnswer: answer < 0 ? null : answer, explanation: question.explanation }]}/>
+        <PreviewQuestions questions={[preview]}/>
+        {version.status !== 'ARCHIVED' && <Button variant="secondary" onClick={() => setEditing(preview)}>ویرایش سؤال</Button>}
       </section>
     })}
+    {editing && <ExamQuestionEdit question={editing} examId={version.id} revision={version.revision} fixedOptionCount={5}
+      close={() => setEditing(null)} saved={() => { setEditing(null); reload() }}/>}
     <div className="admin-actions">
-      {version.status === 'DRAFT' && <Button onClick={() => setOperation('publish')}>انتشار نسخه</Button>}
-      {version.status === 'PUBLISHED' && !version.availableForNewStarts && <Button onClick={() => setOperation('activate')}>فعال‌سازی شروع جدید</Button>}
+      {(version.status === 'DRAFT' || version.status === 'PUBLISHED' && !version.availableForNewStarts) &&
+        <Button onClick={() => setOperation('publish')}>انتشار نسخه</Button>}
       {version.status !== 'ARCHIVED' && <Button variant="secondary" onClick={() => setOperation('archive')}>بایگانی نسخه</Button>}
     </div>
   </>
