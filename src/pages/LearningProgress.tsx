@@ -1,3 +1,4 @@
+import { loadPurchasedCurriculum, loadPurchasedMastery } from '../services/student-learning'
 import { assessmentPath } from '../services/learning-presentation'
 import { Link } from 'react-router-dom'
 import { cent } from '../services/cent'
@@ -11,8 +12,8 @@ async function latestAnalysis() {
 }
 
 export function LearningProgress() {
-  const report = useRemote(cent.mastery)
-  const curriculum = useRemote(cent.curriculum)
+  const report = useRemote(loadPurchasedMastery)
+  const curriculum = useRemote(loadPurchasedCurriculum)
   const latest = useRemote(latestAnalysis)
   return <div className="assessment-page analysis-page"><AssessmentHero title="تحلیل شخصی" description="پاسخ‌های ثبت‌شده‌ات رو مرور کن و ببین برای ادامه، کدوم مبحث رو انتخاب کنی."><Link className="button button-secondary" to="/student/preparation">رفتن به آمادگی من</Link></AssessmentHero>
     <section aria-label="راهنمای ادامه یادگیری">
@@ -23,7 +24,7 @@ export function LearningProgress() {
     <details className="assessment-method"><summary>این درصدها چه معنایی دارن؟</summary><p>این درصدها از پاسخ‌های ثبت‌شده در تمرین و آزمون برآورد می‌شن. برای هر مبحث حداقل ۳ سؤال متفاوت لازمه؛ آخرین پاسخ به حداکثر ۱۰ سؤال متفاوت محاسبه می‌شه. مباحث سنجیده‌نشده در پیشرفت کل سهم صفر دارن. خواندن درس به‌تنهایی درصد تسلط رو تغییر نمی‌ده. پوشش، سهم مباحث سنجیده‌شده از برنامه درسیه.</p></details>
     {report.busy ? <AssessmentSkeleton label="در حال دریافت وضعیت درس‌ها…"/> : <LoadState {...report} retry={report.reload}/>}
     {curriculum.busy ? <AssessmentSkeleton label="در حال دریافت نام فصل‌ها و مباحث…"/> : <LoadState {...curriculum} retry={curriculum.reload}/>}
-    {report.data && !report.error && !report.busy && report.data.courses.length === 0 && <EmptyState title="وضعیت درس‌ها هنوز در دسترس نیست" description="پس از انتشار مباحث، وضعیت سنجش اون‌ها اینجا نمایش داده می‌شه."/>}
+    {report.data && !report.error && !report.busy && report.data.courses.length === 0 && <EmptyState title="هنوز درسی نخریده‌ای" description="بعد از خرید، تحلیل و پیشرفت درس‌هات رو اینجا می‌بینی." action={<Link className="button button-secondary" to="/package">دیدن درس‌ها</Link>}/>}
     {!report.busy && !report.error && report.data?.courses.map(course => <section className="card assessment-course analysis-course" key={course.code} data-analysis-course={course.code}>
       <div className="assessment-course-heading"><SubjectIcon code={course.code}/><div><h2>{course.title}</h2><Badge tone={course.assessedTopics ? 'learning' : 'neutral'}>{course.assessedTopics ? `${course.assessedTopics} از ${course.totalTopics} مبحث سنجیده شده` : 'هنوز سنجیده نشده'}</Badge></div></div>
       {course.assessedTopics > 0 && <div className="assessment-value-label"><span>پیشرفت تأییدشده</span><strong>{course.confirmedProgressPercentage}٪</strong></div>}

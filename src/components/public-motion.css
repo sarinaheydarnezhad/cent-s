@@ -1,0 +1,57 @@
+@keyframes public-route-arrive {
+  from { opacity:.35; transform:translateY(8px); }
+  to { opacity:1; transform:none; }
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  html:has(.site-shell) { scroll-behavior:smooth; scroll-padding-top:80px; }
+  .site-shell .public-route { animation:public-route-arrive 280ms cubic-bezier(.2,.7,.3,1); }
+  .site-shell :is(.public-header,.public-route,.footer) :is(.button,.icon-button):not(.public-motion-static) {
+    transition:background-color 180ms ease,color 180ms ease,border-color 180ms ease,
+      box-shadow 180ms ease,transform 180ms cubic-bezier(.2,.7,.3,1);
+  }
+  .site-shell :is(.public-header,.public-route,.footer) :is(.button,.icon-button):not(.public-motion-static,:disabled,[aria-disabled='true'],[aria-busy='true']):active {
+    transform:translateY(1px) scale(.98);
+    box-shadow:none;
+  }
+}
+
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .site-shell :is(.public-header,.public-route,.footer) :is(.button,.icon-button):not(.public-motion-static,:disabled,[aria-disabled='true'],[aria-busy='true']):hover {
+    transform:translateY(-2px);
+    box-shadow:0 5px 14px color-mix(in srgb,var(--color-text) 14%,transparent);
+  }
+  .site-shell :is(.public-header,.public-route,.footer) :is(.button,.icon-button):not(.public-motion-static,:disabled,[aria-disabled='true'],[aria-busy='true']):hover:active {
+    transform:translateY(1px) scale(.98);
+    box-shadow:none;
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .site-shell .public-route { animation:none; }
+}
+
+.site-shell :is(.public-header,.public-route) :is(.button,.icon-button).public-motion-static {
+  animation:none;
+  transition:none;
+  transform:none;
+  box-shadow:none;
+}
+.site-shell .public-header .public-account-link.button-primary.public-motion-static {
+  background:var(--color-action);
+  border-color:var(--color-action);
+  color:var(--color-action-text);
+}
+.site-shell .public-header .public-cart-button.public-motion-static { background:var(--color-surface); }
+.site-shell .public-route .button-ghost.public-motion-static:not(:disabled) { background:transparent; }
+.site-shell .public-route .button-secondary.public-motion-static:not(:disabled) { background:var(--color-surface); }
+
+@media (hover:hover) {
+  .site-shell .public-header .public-account-link.button-primary.public-hover-feedback:hover {
+    background:var(--color-action-hover);
+    border-color:var(--color-action-hover);
+  }
+  .site-shell :is(.public-header,.public-route) .button-secondary.public-motion-static.public-hover-feedback:not(:disabled):hover {
+    background:var(--color-hover);
+  }
+}

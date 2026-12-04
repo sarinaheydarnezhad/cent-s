@@ -1,14 +1,14 @@
 import { useCallback, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ShieldCheck } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { ChartNoAxesColumnIncreasing, Layers, Play, ShieldCheck, UserRoundPlus } from 'lucide-react'
 import { isAdminRole } from '../../services/admin'
 import { useAppState } from '../../state/AppState'
 import type { AuthSession } from '../../services/cent'
 import { safeReturnTo } from '../../services/auth-navigation'
-import { GoogleSignIn } from '../../components/GoogleSignIn'
 import { SmsSignIn } from '../../components/SmsSignIn'
 import { PasswordSignIn } from '../../components/PasswordSignIn'
 import { Notice } from '../../components/UI'
+import './login-page.css'
 
 const authModes = {
   password: 'ورود به حساب',
@@ -39,36 +39,40 @@ export function LoginPage() {
     setPasswordReset(false)
     setMode(option)
   }
-  return <div className="auth-page public-auth">
+  return <div className="auth-page public-auth ita-login">
     <aside className="auth-visual"><div className="auth-visual-content">
-      <span className="eyebrow">ایتاتست · CEnT-S</span><h2>مسیر یادگیری‌ات را ادامه بده</h2>
-      <p>درس‌ها، یادداشت‌ها و نتیجه آزمون‌هایت در حساب ایتاتست محفوظ می‌مانند.</p>
-      <Link className="text-link" to="/exam">آشنایی با مسیر آمادگی</Link>
-    </div></aside>
+      <h2>مسیر یادگیریت رو<br/><span>ادامه بده</span></h2>
+      <p>درس‌ها، یادداشت‌ها و نتیجه آزمون‌هات توی حساب ایتاتستت می‌مونن.</p>
+      <ul className="login-benefits">
+        <li><span><Play aria-hidden="true"/></span>ادامه از آخرین وضعیت</li>
+        <li><span><ChartNoAxesColumnIncreasing aria-hidden="true"/></span>دسترسی به برنامه و نتایج</li>
+        <li><span><Layers aria-hidden="true"/></span>مسیر آمادگی شخصی‌سازی‌شده</li>
+      </ul>
+    </div>
+      <img className="login-illustration" src={`${import.meta.env.BASE_URL}images/login-basilica-watercolor.png`} alt="" aria-hidden="true"/>
+    </aside>
     <div className="auth-panel"><section className="auth-card" aria-labelledby="auth-title">
-      <Link className="eyebrow" to="/">ایتاتست</Link>
       <h1 id="auth-title">{authModes[mode]}</h1>
       <p className="public-auth-description">{{
-        password: 'با شماره موبایل و رمز عبور وارد شوید.',
-        register: 'شماره موبایل خود را تأیید کنید و برای حسابتان رمز عبور بسازید.',
-        recovery: 'برای تنظیم رمز عبور، شماره موبایل تأییدشده حساب خود را وارد کنید.',
+        password: 'با شماره موبایل و رمز عبورت وارد شو.',
+        register: 'شماره موبایلت رو تأیید کن و برای حسابت رمز عبور بساز.',
+        recovery: 'برای ساخت رمز جدید، شماره موبایل تأییدشده حسابت رو وارد کن.',
       }[mode]}</p>
-      {passwordReset && <Notice tone="success" live="polite">رمز عبور ذخیره شد. با رمز جدید وارد شوید.</Notice>}
+      {passwordReset && <Notice tone="success" live="polite">رمز عبورت ذخیره شد. با رمز جدید وارد شو.</Notice>}
       {mode === 'password' ? <PasswordSignIn disabled={busy} begin={begin} release={release} success={success}/> :
-        <SmsSignIn key={mode} mode={mode} disabled={busy} begin={begin} release={release} success={success}
+        <SmsSignIn key={mode} mode={mode} disabled={busy} begin={begin} release={release} success={success} fieldIcons
           onPasswordReset={mode === 'recovery' ? () => { setPasswordReset(true); setMode('password') } : undefined}/>}
       {mode === 'password' ? <>
-        <button className="button button-ghost auth-recovery-link" type="button" disabled={busy} onClick={() => selectMode('recovery')}>رمز عبور را فراموش کرده‌اید؟</button>
-        <div className="auth-divider"><span>یا</span></div>
-        <GoogleSignIn disabled={busy} begin={begin} release={release} success={success}/>
+        <button className="button button-ghost auth-recovery-link public-motion-static" type="button" disabled={busy} onClick={() => selectMode('recovery')}>رمز عبورت رو فراموش کردی؟</button>
+        <hr className="login-section-divider"/>
         <div className="auth-mode-footer">
-          <span>حساب ندارید؟</span>
+          <span className="login-register-copy"><UserRoundPlus aria-hidden="true"/><span><strong>حساب نداری؟</strong><small>حسابت رو بساز و شروع کن.</small></span></span>
           <button className="button button-secondary" type="button" disabled={busy} onClick={() => selectMode('register')}>ثبت‌نام</button>
         </div>
       </> : <div className="auth-mode-footer">
-        <button className="button button-ghost" type="button" disabled={busy} onClick={() => selectMode('password')}>بازگشت به ورود</button>
+        <button className="button button-ghost public-motion-static" type="button" disabled={busy} onClick={() => selectMode('password')}>بازگشت به ورود</button>
       </div>}
-      <p className="auth-security"><ShieldCheck aria-hidden="true"/> حساب و دسترسی‌های آموزشی شما مخصوص ایتاتست است.</p>
+      <p className="auth-security"><ShieldCheck aria-hidden="true"/><span>با ثبت‌نام در ایتاتست، <span className="login-policy-text">قوانین حریم خصوصی و شرایط استفاده</span> را می‌پذیرید.</span></p>
     </section></div>
   </div>
 }

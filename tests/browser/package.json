@@ -13,7 +13,8 @@
     "test:notes": "node check-notes.mjs",
     "test:study-return": "node check-study-return.mjs",
     "test:progress": "node check-personal-progress.mjs",
-    "test:auth": "node check-auth.mjs"
+    "test:auth": "node check-auth.mjs",
+    "test:public-navigation": "node check-public-navigation.mjs"
   },
   "dependencies": {
     "playwright": "^1.65.0"

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { BookOpen, CalendarDays, ChevronDown, ChevronLeft, CreditCard, Info, Layers, ShoppingCart, Tag } from 'lucide-react'
+import { BookOpen, CalendarDays, ChevronLeft, CreditCard, Info, Layers, ShoppingCart, Tag } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { cent, courseTitle, dateFa, session } from '../services/cent'
-import { subjectsApi, subjectState, toman, durationLabel, type ContentCounts, type SubjectQuote } from '../services/subjects'
+import { subjectsApi, subjectState, toman, durationLabel, type SubjectQuote } from '../services/subjects'
 import { useRemote } from '../components/CentUI'
 import { Badge, Button, Card, Notice, Skeleton } from '../components/UI'
 import { PanelPageHeader } from '../components/PanelPageHeader'
@@ -30,9 +30,6 @@ export function CheckoutPage() {
   return <SubjectCheckoutPage/>
 }
 
-function Counts({ value }: { value: ContentCounts }) {
-  return <span>{numberFa(value.chapters)} فصل · {numberFa(value.topics)} مبحث · {numberFa(value.lessons)} درس · {numberFa(value.exercises)} تمرین · {numberFa(value.questions)} سؤال</span>
-}
 export function SubjectCatalogPage() {
   const now = useNow()
   const remote = useRemote(subjectsApi.catalog)
@@ -58,7 +55,7 @@ export function SubjectCatalogPage() {
     }
   }, [focus, hash, remote.data])
   return <div className="container commerce-page subject-catalog-page">
-    <PanelPageHeader icon={BookOpen} artwork title="خرید دوره‌ها و بسته‌های CEnT-S" description="بسته یا درس را انتخاب کن و با مدت دسترسی دلخواه به سبد خرید اضافه کن."/>
+    <PanelPageHeader icon={BookOpen} artwork title="مسیر یادگیریت رو انتخاب کن"/>
     <CommerceLoading {...remote} retry={remote.reload}/>
     {trainingAccess.user && trainingAccess.error && <CommerceLoading {...trainingAccess} retry={trainingAccess.reload}/>}
     {status.data?.payments === 'DEVELOPMENT_MOCK' && <Notice tone="warning">این محیط برای خرید آزمایشی است؛ هیچ پولی جابه‌جا نمی‌شه.</Notice>}
@@ -73,7 +70,7 @@ export function SubjectCatalogPage() {
           <footer className="subject-course-footer">
             {pack.plans.length > 0 && <CoursePurchaseOptions title={pack.title} plans={pack.plans} disabled={!pack.purchasable || containsOwnedCourse || checkingAccess}
               onAdd={months => add({ id: pack.id, months, isPackage: true }, pack.title, pack.subjectIds)}/>}
-            {!pack.purchasable && <Badge tone="warning">{pack.plans.length ? 'فروش درس‌های بسته هنوز آماده نیست' : 'قیمت بسته هنوز تعیین نشده است'}</Badge>}
+            {!pack.purchasable && <Badge tone="warning">{pack.plans.length ? 'درس‌های بسته هنوز آماده نیست' : 'قیمت بسته هنوز تعیین نشده است'}</Badge>}
             {containsOwnedCourse && <Badge tone="warning">به یکی از درس‌های این بسته از قبل دسترسی داری.</Badge>}
           </footer>
         </article>
@@ -97,10 +94,6 @@ export function SubjectCatalogPage() {
               <div><dt>مبحث</dt><dd>{numberFa(subject.published.topics)}</dd></div>
               <div><dt>درس</dt><dd>{numberFa(subject.published.lessons)}</dd></div>
             </dl>
-            <details className="subject-course-details"><summary>جزئیات محتوا<ChevronDown size={16} aria-hidden="true"/></summary>
-              <p>{subject.description}</p><p>منتشرشده: <Counts value={subject.published}/></p>
-              <p>منتشرنشده: <Counts value={subject.draft}/></p>
-            </details>
             {permanent ? <p className="subject-course-access">دسترسی دائمی داری.</p> :
               accessEnd && <p className="subject-course-access">دسترسی ثبت‌شده تا {dateFa(accessEnd)}</p>}
           </div>
@@ -112,7 +105,7 @@ export function SubjectCatalogPage() {
                   {subject.available ? 'فروش تکی غیرفعال است' : 'فعلاً قابل خرید نیست'}
                 </Badge>}
             </>}
-            <Link className="text-link" to={'/courses/' + subject.subjectId}>فصل‌ها و درس‌نامه‌ها<ChevronLeft size={17} aria-hidden="true"/></Link>
+            <Link className="text-link" to={'/courses/' + subject.subjectId + '?sample=first#first-lesson-topic'}>نمونه رایگان<ChevronLeft size={17} aria-hidden="true"/></Link>
           </footer>
         </article>
       })}</div>

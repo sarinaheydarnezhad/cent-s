@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="600" viewBox="0 0 480 600" fill="none">
+  <defs>
+    <g id="arcade" stroke="#4D687A" stroke-width="2.5" stroke-linejoin="round">
+      <path d="M-78 0h156v39H-78z" fill="#F5F7F7"/>
+      <path d="M-65 35V18a9 9 0 0 1 18 0v17m8 0V18a9 9 0 0 1 18 0v17m8 0V18a9 9 0 0 1 18 0v17m8 0V18a9 9 0 0 1 18 0v17m8 0V18a9 9 0 0 1 18 0v17m8 0V18a9 9 0 0 1 18 0v17"/>
+      <path d="M-84 0H84v6H-84zm0 36H84v7H-84z" fill="#A5B5A1"/>
+    </g>
+  </defs>
+  <circle cx="245" cy="290" r="181" fill="#E0E4E6"/>
+  <circle cx="365" cy="133" r="27" fill="#A5B5A1"/>
+  <path d="M59 510c70-28 213-26 359 0" stroke="#A5B5A1" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="243" cy="522" rx="141" ry="13" fill="#A5B5A1"/>
+  <g transform="translate(218 485) rotate(9)" stroke="#4D687A" stroke-width="3" stroke-linejoin="round">
+    <path d="M-78-47H78V0H-78z" fill="#F5F7F7"/>
+    <path d="M-62-3v-22a12 12 0 0 1 24 0v22m26 0v-22a12 12 0 0 1 24 0v22m26 0v-22a12 12 0 0 1 24 0v22"/>
+    <use href="#arcade" y="-87"/>
+    <use href="#arcade" y="-130"/>
+    <use href="#arcade" y="-173"/>
+    <use href="#arcade" y="-216"/>
+    <use href="#arcade" y="-259"/>
+    <use href="#arcade" y="-302"/>
+    <path d="M-57-355H57v51H-57z" fill="#F5F7F7"/>
+    <path d="M-42-308v-25a10 10 0 0 1 20 0v25m12 0v-25a10 10 0 0 1 20 0v25m12 0v-25a10 10 0 0 1 20 0v25"/>
+    <path d="M-63-356H63v7H-63zm-21 52H84v7H-84zM-87 0H87v10H-87z" fill="#A5B5A1"/>
+    <path d="M-49-363H49v7H-49z" fill="#F5F7F7"/>
+  </g>
+  <g stroke="#4D687A" stroke-width="3" stroke-linecap="round">
+    <path d="M99 514v-52m0 29c-25-3-31-23-23-35 22 1 29 18 23 35m1-12c18-4 26-21 18-34-18 5-23 20-18 34" fill="#A5B5A1"/>
+    <path d="M379 515v-40m0 25c-19-2-26-16-20-26 17 1 23 14 20 26m1-8c15-4 19-16 13-25-14 3-18 14-13 25" fill="#A5B5A1"/>
+    <path d="m94 192 7-7 7 7m285 71 7-7 7 7"/>
+  </g>
+</svg>

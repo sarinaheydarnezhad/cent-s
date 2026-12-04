@@ -1,4 +1,5 @@
 import { IdentitySettings } from '../components/IdentitySettings'
+import { AppearanceControl } from '../components/AppearanceControl'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { BookOpen, Bookmark, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, CircleUserRound, CircleX, ClipboardList, Clock3, ReceiptText, ShoppingCart, Tag } from 'lucide-react'
@@ -151,6 +152,7 @@ export function AccountPage() {
   const remote = useRemote(cent.orders)
   return <div className="commerce-account student-profile">
     <StudentPageHeader title="حساب کاربری من" description={user?.name && <bdi>{user.name}</bdi>} icon={CircleUserRound}>
+      <AppearanceControl/>
       <Link className="button button-secondary" to="/student/content"><BookOpen size={18} aria-hidden="true"/>کتابخانهٔ من</Link>
       <Link className="button button-secondary" to="/student/mock-exams"><ClipboardList size={18} aria-hidden="true"/>آزمون‌های من</Link>
     </StudentPageHeader>

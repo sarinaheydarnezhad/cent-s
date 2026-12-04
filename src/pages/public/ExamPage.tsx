@@ -7,11 +7,10 @@ export function ExamPage() {
     <div className="container exam-guide-content">
       <section className="exam-guide-hero" aria-labelledby="exam-title">
         <div className="exam-guide-copy">
-          <span className="exam-guide-pill"><BookOpen size={20} aria-hidden="true"/> مسیر آمادگی <bdi lang="en">Itatest</bdi></span>
           <h1 id="exam-title">برای <bdi lang="en">CEnT-S</bdi>، قدم‌به‌قدم آماده شو.</h1>
           <p>از میان درس‌های منتشرشده انتخاب کن، فصل‌ها و مباحث رو ببین و آمادگی‌ات رو در هر موضوع ارزیابی کن.</p>
         </div>
-        <img className="exam-guide-art" src={`${import.meta.env.BASE_URL}images/exam-colosseum.webp`}
+        <img className="exam-guide-art" src={`${import.meta.env.BASE_URL}images/exam-colosseum-watercolor.png`}
           width={1774} height={887} fetchPriority="high" alt=""/>
       </section>
       <div className="exam-guide-panels">

@@ -1,19 +1,18 @@
-import { BookOpen, ChartNoAxesCombined, ClipboardCheck, Compass, GraduationCap, Layers3, NotebookPen } from 'lucide-react'
+import { ChartNoAxesCombined, ClipboardCheck, Compass, GraduationCap, Layers3, NotebookPen } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge, Card } from '../../components/UI'
+import './inspired-pages.css'
 
 export function HomePage() {
-  return <div className="public-home">
+  return <div className="public-home ita-home">
     <section className="public-hero" aria-labelledby="home-title">
       <div className="container public-hero-grid">
         <div className="public-hero-copy">
-          <Badge tone="learning">همراه آمادگی تو برای <bdi lang="en">CEnT-S</bdi></Badge>
-          <h1 id="home-title">سردرگم نمون،<br/><span className="public-headline-emphasis">هدفمند بخون.<img src={`${import.meta.env.BASE_URL}images/hero-underline.webp`} width="2109" height="704" alt="" aria-hidden="true"/></span></h1>
+          <h1 id="home-title">بدون سردرگمی،<br/><span className="public-headline-emphasis">به سمت آزمون‌های بین‌المللی</span></h1>
           <p>از شناخت مباحثی که به مرور نیاز دارن تا مطالعه و تمرین، ایتاتست کمکت می‌کنه قدم بعدی آمادگی‌ات رو روشن‌تر ببینی.</p>
-          <div className="public-actions"><Link className="button button-primary button-large" to="/diagnostic/intro">شروع ارزیابی سطح</Link><Link className="button button-secondary button-large" to="/exam">آشنایی با مسیر آمادگی</Link></div>
-          <p className="public-hero-note">ارزیابی موضوعی · درس‌نامه و تمرین · پیگیری پیشرفت</p>
+          <div className="public-actions"><Link className="button button-primary button-large ita-assessment-start" to="/diagnostic/intro">شروع ارزیابی سطح</Link><Link className="button button-secondary button-large public-motion-static public-hover-feedback" to="/exam">آشنایی با مسیر آمادگی</Link></div>
         </div>
-        <div className="public-hero-art"><img className="public-colosseum" src={`${import.meta.env.BASE_URL}images/hero-colosseum.webp`} width="1536" height="1024" fetchPriority="high" alt=""/><div className="public-art-caption"><BookOpen size={18} aria-hidden="true"/><span><bdi lang="en">CEnT-S</bdi> در دسترسه؛ <bdi lang="en">IMAT</bdi> و <bdi lang="en">SAT</bdi> هنوز در برنامه آینده‌ان.</span></div></div>
+        <div className="public-hero-art"><img className="public-colosseum" src={`${import.meta.env.BASE_URL}images/hero-colosseum.webp`} width="1536" height="1024" fetchPriority="high" alt=""/></div>
       </div>
       <div className="container public-benefits">
         <article><ClipboardCheck aria-hidden="true"/><div><h2>شروع از شناخت خودت</h2><p>عملکردت رو در درس و مبحث انتخابی ببین.</p></div></article>
@@ -22,11 +21,11 @@ export function HomePage() {
       </div>
     </section>
     <section className="public-section container public-exams" aria-labelledby="exams-title">
-      <div className="public-section-heading"><span className="eyebrow">یک شروع مشخص</span><h2 id="exams-title">برای کدوم آزمون آماده می‌شی؟</h2><p>مسیر آمادگی فعلی ایتاتست برای <bdi lang="en">CEnT-S</bdi> در دسترسه.</p></div>
+      <div className="public-section-heading"><span className="eyebrow">آزمون‌ها</span><h2 id="exams-title">برای کدوم آزمون آماده می‌شی؟</h2><p>مسیر آمادگی فعلی ایتاتست برای <bdi lang="en">CEnT-S</bdi> در دسترسه.</p></div>
       <div className="public-exam-grid">
         <Card className="public-exam-card public-exam-available"><header><span className="public-exam-icon"><GraduationCap aria-hidden="true"/></span><Badge tone="learning">در دسترس</Badge></header><h3 lang="en" dir="ltr">CEnT-S</h3><p>درس‌ها، مباحث و منابع آمادگی رو ببین و موضوع ارزیابی‌ات رو انتخاب کن.</p><Link className="button button-primary" to="/exam">دیدن مسیر <bdi lang="en">CEnT-S</bdi></Link></Card>
-        <Card className="public-exam-card"><header><span className="public-exam-icon"><GraduationCap aria-hidden="true"/></span><Badge>در برنامه آینده</Badge></header><h3 lang="en" dir="ltr">IMAT</h3><p>این مسیر هنوز در دسترس نیست. در حال حاضر امکان ثبت‌نام یا شروع آمادگی برای این آزمون وجود نداره.</p></Card>
-        <Card className="public-exam-card"><header><span className="public-exam-icon"><GraduationCap aria-hidden="true"/></span><Badge>در برنامه آینده</Badge></header><h3 lang="en" dir="ltr">SAT</h3><p>این مسیر هنوز در دسترس نیست. در حال حاضر امکان ثبت‌نام یا شروع آمادگی برای این آزمون وجود نداره.</p></Card>
+        <Card className="public-exam-card"><header><span className="public-exam-icon"><GraduationCap aria-hidden="true"/></span><Badge>به زودی</Badge></header><h3 lang="en" dir="ltr">IMAT</h3><p>آزمون ورودی پزشکی</p></Card>
+        <Card className="public-exam-card"><header><span className="public-exam-icon"><GraduationCap aria-hidden="true"/></span><Badge>به زودی</Badge></header><h3 lang="en" dir="ltr">SAT</h3><p>آزمون <bdi lang="en">SAT</bdi></p></Card>
       </div>
     </section>
     <section className="container public-path-section" aria-labelledby="path-title">

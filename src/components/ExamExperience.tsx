@@ -4,7 +4,6 @@ import { Check, Clock3, ListChecks } from 'lucide-react'
 import type { Curriculum, ExamAttempt } from '../services/cent'
 import type { AnswerMap } from '../types'
 import { LoadState } from './CentUI'
-import { AppearanceControl } from './AppearanceControl'
 import { AssessmentHero, AssessmentSkeleton, TopicLabel } from './AssessmentUI'
 import { Badge, Notice, ProgressBar } from './UI'
 
@@ -23,7 +22,7 @@ export function ExamExperience({ kind, returnToStudy, catalog, course, setCourse
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { if (question) heading.current?.focus({ preventScroll: true }) }, [question])
   return <div className={`container cent-exam assessment-page${attempt ? ' assessment-active' : ''}`}>
-    <div className="assessment-topline"><Link className="back-link" to={returnToStudy || '/student'}>{returnToStudy ? 'بازگشت به مطالعه' : 'بازگشت به پنل'}</Link>{kind === 'diagnostic' && <AppearanceControl/>}</div>
+    <div className="assessment-topline"><Link className="back-link" to={returnToStudy || '/student'}>{returnToStudy ? 'بازگشت به مطالعه' : 'بازگشت به پنل'}</Link></div>
     {!attempt ? <><AssessmentHero icon={ListChecks} title={title} description="درس و مبحثت رو انتخاب کن؛ بعد از ثبت پاسخ‌ها، نتیجه و پیشنهاد ادامه رو می‌بینی."/>
       {error && <Notice tone="error" live="assertive">{error}</Notice>}
       <section className="card assessment-setup"><div><h2>با آرامش شروع کن</h2><div className="assessment-config"><label className="cent-section-select">درس<select aria-label="انتخاب درس" value={course} onChange={e => { setCourse(e.target.value); setTopic(''); configurationChanged() }}><option value="">همه درس‌ها</option>{availableCourses?.map(c => <option key={c.code} value={c.code}>{c.title}</option>)}</select></label><label className="cent-section-select">مبحث<select aria-label="انتخاب مبحث" value={topic} onChange={e => { setTopic(e.target.value); configurationChanged() }}><option value="">همه مباحث</option>{availableTopics?.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label></div>

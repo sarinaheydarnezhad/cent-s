@@ -7,7 +7,7 @@ import { durationLabel, payablePrice, subjectsApi, toman, type CartSelection } f
 import { cartHash, cartKey, cartQuoteKey, updateCourseCart } from '../state/courseCart'
 import { useCommerceAccess } from '../services/useCommerceAccess'
 import { useRemote } from './CentUI'
-import { CommerceLoading, OnlineAccessNotice } from './CommerceUI'
+import { CommerceLoading } from './CommerceUI'
 import { PlanPrice } from './CoursePurchaseOptions'
 import { Dialog } from './Dialog'
 import { Button, Notice } from './UI'
@@ -81,6 +81,5 @@ export function CourseCartDialog({ cart, onClose }: { cart: CartSelection[]; onC
       </li>)}</ul>}
     {canCheckout && <p><strong>{status.data?.payments === 'NO_PAYMENT' ? 'مبلغ پرداخت · ' + toman(0) : 'جمع سبد خرید · ' + toman(total)}</strong></p>}
     {error && <Notice tone="error" live="assertive">{error}</Notice>}
-    <OnlineAccessNotice/>
   </Dialog>
 }

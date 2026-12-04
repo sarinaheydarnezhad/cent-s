@@ -1,0 +1,26 @@
+{
+  "tool": "Built-in image_gen",
+  "styleReference": "public/images/admin-colosseum.webp",
+  "assets": [
+    {
+      "path": "public/images/student-banner-florence.png",
+      "prompt": "Create a single transparent architectural banner illustration of Florence Cathedral, Brunelleschi's terracotta dome and the elegant slender Giotto bell tower, recognizably Italian. Style reference is the attached Colosseum: match its fine graphite pencil hatching, delicate academic architectural engraving, soft pale sage and blue-gray watercolor washes, limestone cream, restrained muted colors. Horizontal 3:1 canvas. Landmark grouped on the LEFT half, small ground wash and light landscaping extending right, rightmost quarter almost empty and transparent. Entire building visible, no clipped spires. Suitable as low-contrast decoration behind a student dashboard page header. No text, letters, labels, frame, solid sky or background. Real transparent background, soft edges. This is a polished hand-drawn pencil-and-watercolor illustration, not a photograph or flat vector."
+    },
+    {
+      "path": "public/images/student-banner-venice.png",
+      "prompt": "Create a single transparent architectural banner illustration of Venice Rialto Bridge over a narrow canal, two Venetian palazzi and one small gondola, recognizably Italian. Style reference is the attached Colosseum: match its fine graphite pencil hatching, delicate academic architectural engraving, soft pale sage and blue-gray watercolor washes, limestone cream, restrained muted colors. Horizontal 3:1 canvas. Landmark grouped on the LEFT half, small ground wash and light landscaping extending right, rightmost quarter almost empty and transparent. Entire building visible, no clipped spires. Suitable as low-contrast decoration behind a student dashboard page header. No text, letters, labels, frame, solid sky or background. Real transparent background, soft edges. This is a polished hand-drawn pencil-and-watercolor illustration, not a photograph or flat vector."
+    },
+    {
+      "path": "public/images/student-banner-pantheon.png",
+      "prompt": "Create a single transparent architectural banner illustration of the Roman Pantheon, its classical columned portico and low round dome, recognizably Italian. Style reference is the attached Colosseum: match its fine graphite pencil hatching, delicate academic architectural engraving, soft pale sage and blue-gray watercolor washes, limestone cream, restrained muted colors. Horizontal 3:1 canvas. Landmark grouped on the LEFT half, small ground wash and light landscaping extending right, rightmost quarter almost empty and transparent. Entire building visible, no clipped spires. Suitable as low-contrast decoration behind a student dashboard page header. No text, letters, labels, frame, solid sky or background. Real transparent background, soft edges. This is a polished hand-drawn pencil-and-watercolor illustration, not a photograph or flat vector."
+    },
+    {
+      "path": "public/images/student-banner-milan.png",
+      "prompt": "Create a single transparent architectural banner illustration of Milan Duomo cathedral, delicate Gothic spires and ornate marble facade, recognizably Italian. Style reference is the attached Colosseum: match its fine graphite pencil hatching, delicate academic architectural engraving, soft pale sage and blue-gray watercolor washes, limestone cream, restrained muted colors. Horizontal 3:1 canvas. Landmark grouped on the LEFT half, small ground wash and light landscaping extending right, rightmost quarter almost empty and transparent. Entire building visible, no clipped spires. Suitable as low-contrast decoration behind a student dashboard page header. No text, letters, labels, frame, solid sky or background. Real transparent background, soft edges. This is a polished hand-drawn pencil-and-watercolor illustration, not a photograph or flat vector."
+    },
+    {
+      "path": "public/images/student-banner-castel.png",
+      "prompt": "Create a single transparent architectural banner illustration of Rome Castel Sant'Angelo, cylindrical stone fortress with a small stretch of Ponte Sant'Angelo and riverbank, recognizably Italian. Style reference is the attached Colosseum: match its fine graphite pencil hatching, delicate academic architectural engraving, soft pale sage and blue-gray watercolor washes, limestone cream, restrained muted colors. Horizontal 3:1 canvas. Landmark grouped on the LEFT half, small ground wash and light landscaping extending right, rightmost quarter almost empty and transparent. Entire building visible, no clipped spires. Suitable as low-contrast decoration behind a student dashboard page header. No text, letters, labels, frame, solid sky or background. Real transparent background, soft edges. This is a polished hand-drawn pencil-and-watercolor illustration, not a photograph or flat vector."
+    }
+  ]
+}

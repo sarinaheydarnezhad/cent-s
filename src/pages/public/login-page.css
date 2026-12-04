@@ -1,0 +1,165 @@
+/* Login-only styling: the sign-up button keeps the shared button-secondary design. */
+.ita-login.public-auth.auth-page {
+  --login-ink:#29343C;
+  --login-primary:#4D687A;
+  --login-accent-ink:#4D687A;
+  --login-tint:#e6ece4;
+  position:relative;
+  isolation:isolate;
+  grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+  gap:clamp(28px,5vw,80px);
+  max-width:none;
+  min-height:calc(100svh - 68px);
+  margin:0;
+  padding:24px max(32px,calc((100vw - 1440px)/2));
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  overflow:hidden;
+  background:radial-gradient(ellipse at 42% 0%,#e0e8ec 0%,transparent 51%),#F5F7F7;
+}
+.ita-login::before,.ita-login::after {
+  content:'';
+  position:absolute;
+  z-index:-1;
+  pointer-events:none;
+  border-radius:50%;
+  background:#e0e8ec;
+}
+.ita-login::before { width:95%; height:480px; top:-350px; right:22%; transform:rotate(-18deg); }
+.ita-login::after { width:120%; height:280px; bottom:-235px; right:-10%; transform:rotate(-5deg); }
+.ita-login.public-auth .auth-visual {
+  position:relative;
+  display:block;
+  padding:16px 12px 180px;
+  border-radius:0;
+  background:transparent;
+  color:var(--login-ink);
+  overflow:visible;
+}
+.ita-login .auth-visual::before { display:none; }
+.ita-login .auth-visual-content { max-width:540px; margin-inline-start:auto; }
+.ita-login.public-auth .auth-visual h2 {
+  font-size:clamp(2.1rem,3.4vw,3rem);
+  line-height:1.5;
+  font-weight:800;
+  margin:0 0 20px;
+  color:var(--login-primary);
+  text-wrap:initial;
+  letter-spacing:-.045em;
+}
+.ita-login .auth-visual h2 span { position:relative; }
+.ita-login .auth-visual h2 span::after {
+  content:'';
+  position:absolute;
+  width:90%;
+  height:12px;
+  bottom:-8px;
+  right:4%;
+  border-top:4px solid var(--login-primary);
+  border-radius:50%;
+  transform:rotate(-3deg);
+}
+.ita-login.public-auth .auth-visual p { color:#4D687A; font-size:1rem; line-height:1.9; max-width:410px; margin:0; }
+.ita-login .login-benefits { display:grid; gap:10px; padding:0; margin:22px 0 0; list-style:none; max-width:360px; }
+.ita-login .login-benefits li { display:flex; align-items:center; gap:15px; border-radius:22px; background:linear-gradient(270deg,var(--login-tint),#edf1ec90); font-size:.94rem; font-weight:700; }
+.ita-login .login-benefits li>span { display:grid; place-items:center; flex:none; width:50px; height:50px; background:#A5B5A1; color:#29343C; border-radius:18px; }
+.ita-login .login-benefits svg { width:25px; height:25px; stroke-width:1.8; }
+.ita-login .login-illustration { position:absolute; width:clamp(340px,38vw,560px); max-width:none; bottom:-12px; left:-55px; z-index:0; pointer-events:none; }
+.ita-login.public-auth .auth-panel { padding:0; background:transparent; border-radius:0; align-items:start; }
+.ita-login.public-auth .auth-card {
+  width:100%;
+  max-width:530px;
+  padding:24px 32px 22px;
+  background:var(--color-surface);
+  border:1px solid var(--color-divider);
+  border-radius:34px;
+  box-shadow:0 12px 36px #193d2d12,0 2px 6px #193d2d05;
+  text-align:center;
+}
+.ita-login.public-auth .auth-card h1 { display:table; margin:2px auto 10px; color:var(--login-accent-ink); font-size:2rem; line-height:1.5; font-weight:800; }
+.ita-login .public-auth-description { font-size:.94rem; line-height:1.8; margin:0 0 16px; }
+.ita-login .cent-form { text-align:start; }
+.ita-login.public-auth .cent-form { gap:12px; }
+.ita-login .ui-field-label { margin-bottom:6px; }
+.ita-login .ui-field-label label { font-size:.94rem; font-weight:700; }
+.ita-login .ui-input { min-height:50px; border-color:var(--login-primary); border-radius:11px; background:color-mix(in srgb,var(--color-surface-subtle) 60%,var(--color-surface)); }
+.ita-login .ui-input:focus { border-color:var(--login-accent-ink); outline:2px solid color-mix(in srgb,var(--login-primary) 40%,transparent); outline-offset:2px; }
+.ita-login .login-phone-field .ui-field-error { position:relative; padding:8px 12px; margin-top:1px; border:1px solid var(--color-error); border-radius:9px; background:var(--color-error-surface); color:var(--color-error); font-size:.8rem; line-height:1.8; }
+.ita-login .login-phone-field .ui-field-error::before { content:''; position:absolute; top:-5px; right:18px; width:8px; height:8px; border-top:1px solid var(--color-error); border-left:1px solid var(--color-error); background:var(--color-error-surface); transform:rotate(45deg); }
+.ita-login .login-password-field { position:relative; }
+.ita-login .ui-input-shell { position:relative; }
+.ita-login .ui-input-icon { position:absolute; top:50%; transform:translateY(-50%); display:grid; place-items:center; width:24px; height:24px; color:var(--color-text-secondary); pointer-events:none; }
+.ita-login .ui-input-icon svg { width:21px; height:21px; stroke-width:1.8; }
+.ita-login .ui-input-icon-right .ui-input-icon { right:15px; }
+.ita-login .cent-form .ui-input-icon-right input { padding-right:50px; }
+.ita-login .ui-input-icon-left .ui-input-icon { left:15px; }
+.ita-login .cent-form .ui-input-icon-left input { padding-left:50px; }
+.ita-login .cent-form .login-password-field input { padding-right:54px; padding-left:50px; }
+.ita-login .login-password-toggle { position:absolute; bottom:3px; right:5px; display:grid; place-items:center; width:44px; height:44px; padding:10px; border:0; border-radius:8px; background:transparent; color:var(--color-text-secondary); cursor:pointer; }
+.ita-login .login-password-toggle:hover { color:var(--login-accent-ink); background:var(--login-tint); }
+.ita-login .login-password-toggle:disabled { cursor:not-allowed; opacity:.5; }
+.ita-login .login-password-toggle svg { width:21px; height:21px; }
+.ita-login .cent-form>.button-primary { min-height:50px; margin-top:5px; border-radius:11px; font-size:1rem; }
+.ita-login .cent-form>.button-primary:not(:disabled) { background:var(--login-primary); color:#fff; }
+.ita-login .cent-form>.button-primary:not(:disabled):hover { background:#3c5363; }
+.ita-login.public-auth .auth-recovery-link { display:inline-flex; margin:7px auto 0; min-height:40px; color:var(--login-accent-ink); font-size:.875rem; text-decoration:underline; text-underline-offset:5px; }
+.ita-login .login-section-divider { border:0; border-top:1px solid var(--color-divider); margin:9px 0 12px; }
+.ita-login .login-section-divider+.auth-mode-footer { margin-top:0; }
+.ita-login .auth-mode-footer { justify-content:space-between; gap:14px; background:color-mix(in srgb,var(--login-tint) 48%,var(--color-surface)); padding:12px 14px; margin-top:12px; border:0; border-radius:17px; text-align:start; }
+.ita-login .login-register-copy { display:flex; align-items:center; gap:12px; }
+.ita-login .login-register-copy>svg { flex:none; width:38px; height:38px; padding:7px; color:var(--login-accent-ink); background:var(--login-tint); border-radius:12px; }
+.ita-login .login-register-copy strong { display:block; font-size:.94rem; }
+.ita-login .login-register-copy small { display:block; color:var(--color-text-secondary); font-size:.78rem; margin-top:2px; }
+.ita-login.public-auth .auth-security { justify-content:center; gap:8px; margin:12px 0 0; font-size:.78rem; line-height:1.9; text-align:start; }
+.ita-login .auth-security svg { flex:none; }
+.ita-login .login-policy-text { color:var(--login-accent-ink); font-weight:600; }
+:root[data-theme='dark'] .ita-login.public-auth.auth-page { --login-ink:#F5F7F7; --login-accent-ink:#b8cbd7; --login-tint:#3b4e47; background:radial-gradient(ellipse at 42% 0%,#344652,transparent 58%),#29343C; }
+:root[data-theme='dark'] .ita-login.public-auth .auth-visual h2 { color:var(--login-accent-ink); }
+:root[data-theme='dark'] .ita-login::before,:root[data-theme='dark'] .ita-login::after { background:#344652; }
+:root[data-theme='dark'] .ita-login .login-benefits li>span { color:#29343C; }
+:root[data-theme='dark'] .ita-login .login-benefits li { background:linear-gradient(270deg,var(--login-tint),#2c3c3280); }
+:root[data-theme='dark'] .ita-login.public-auth .auth-visual p { color:#b6c8bd; }
+@media(max-width:1100px) {
+  .ita-login.public-auth.auth-page { gap:24px; padding:24px; }
+  .ita-login.public-auth .auth-card { padding:24px; }
+  .ita-login.public-auth .auth-visual { padding-inline:0; }
+  .ita-login .login-register-copy>svg { display:none; }
+  .ita-login .login-illustration { left:-20px; }
+}
+@media(max-width:800px) {
+  .ita-login.public-auth.auth-page { grid-template-columns:minmax(0,1fr); min-height:calc(100svh - 60px); width:100%; gap:0; padding:20px; }
+  .ita-login.public-auth .auth-visual { display:none; }
+  .ita-login.public-auth .auth-panel { width:100%; }
+  .ita-login.public-auth .auth-card { max-width:490px; }
+  .ita-login .login-register-copy>svg { display:block; }
+}
+@media(min-width:801px) and (max-height:820px) {
+  .ita-login .login-illustration { width:clamp(320px,32vw,460px); }
+}
+@media(max-width:420px) {
+  .ita-login.public-auth.auth-page { padding:16px 12px; }
+  .ita-login.public-auth .auth-card { padding:20px; border-radius:25px; }
+  .ita-login.public-auth .auth-card h1 { font-size:1.8rem; }
+  .ita-login .login-register-copy>svg { display:none; }
+  .ita-login .auth-mode-footer { gap:10px; padding:12px; }
+}
+@media(max-width:420px) and (max-height:740px) {
+  .ita-login.public-auth.auth-page { padding-block:12px; }
+  .ita-login.public-auth .auth-card { padding:16px; }
+  .ita-login.public-auth .auth-card h1 { font-size:1.65rem; margin-bottom:10px; }
+  .ita-login .public-auth-description { font-size:.875rem; line-height:1.7; margin-bottom:12px; }
+  .ita-login .ui-field { gap:4px; }
+  .ita-login .ui-field-label { margin-bottom:2px; }
+  .ita-login .auth-mode-footer { padding:8px 10px; }
+  .ita-login.public-auth .auth-security { margin-top:8px; }
+}
+
+@keyframes login-phone-error-shake {
+  0%, 100% { transform:translateX(0); }
+  20%, 60% { transform:translateX(-4px); }
+  40%, 80% { transform:translateX(4px); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .ita-login .login-phone-field .ui-field-error { animation:login-phone-error-shake 320ms ease-out; }
+}

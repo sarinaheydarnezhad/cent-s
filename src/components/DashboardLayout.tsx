@@ -77,7 +77,7 @@ export function DashboardLayout({ mode }: { mode: 'student' | 'admin' }) {
       <header className="dashboard-topbar">
         <button ref={trigger} type="button" aria-label="نمایش منو" aria-expanded={open} aria-controls="dashboard-navigation" className="icon-button mobile-only" onClick={() => setOpen(true)}><Menu aria-hidden="true"/></button>
         {mode === 'student' ? <div className="student-current-page"><HeadingIcon size={18} aria-hidden="true"/><strong>{heading}</strong></div> : <div><strong>پنل مدیریت ایتاتست</strong><small>آموزش، محتوا و خریدهای ایتاتست</small></div>}
-        <AppearanceControl />
+        {mode === 'admin' && <AppearanceControl />}
         {mode === 'student' ? <StudentAccountMenu name={user?.name ?? ''} signOut={signOut}/> : <div className="avatar">{user?.name?.slice(0, 1)}</div>}
       </header>
       <main id={mode === 'student' ? 'student-main' : undefined} tabIndex={mode === 'student' ? -1 : undefined} className="dashboard-content"><Outlet /></main>

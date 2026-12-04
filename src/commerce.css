@@ -1,6 +1,8 @@
 /* Commerce composition uses the approved semantic palette and theme owner. */
 .commerce-page { padding-block: 28px 48px; }
 .commerce-page, .commerce-account { display: grid; gap: 24px; min-width: 0; }
+.student-profile .appearance-toggle { width:44px; height:44px; border-radius:var(--radius-pill); box-shadow:var(--shadow-small); }
+.student-profile .appearance-toggle svg { width:20px; height:20px; }
 .commerce-page p, .commerce-account p { color: var(--color-text-secondary); line-height: 1.9; }
 .commerce-page h1, .commerce-page h2, .commerce-page h3, .commerce-account h2, .commerce-account h3 { margin: 0; }
 .commerce-page h1 { font-size: var(--type-page); }

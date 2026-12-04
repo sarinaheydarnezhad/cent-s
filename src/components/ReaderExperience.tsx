@@ -5,7 +5,6 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronLeft, Info, Maximize2, MessageSquare, Minimize2, Minus, PencilLine, Plus, Save, Trash2, X } from 'lucide-react'
 import type { SourceSection, StudyData, StudyNote } from '../services/cent'
 import { LoadState } from './CentUI'
-import { AppearanceControl } from './AppearanceControl'
 import { Skeleton } from './UI'
 import { NoteSaveFeedback, ReadingPosition } from './ReadingUI'
 import { numberFa } from '../services/commerce'
@@ -103,7 +102,6 @@ export function ReaderExperience(props: Props) {
         {pilot && <small className="pilot-header-trace" dir="ltr">{sourceSections[page - 1].watermark || data?.watermark}</small>}
       </div>
       <div className="reading-header-actions">
-        <AppearanceControl/>
         <button ref={notesToggle} className="button button-secondary button-small" aria-expanded={notesOpen} aria-controls="reading-notes-panel" onClick={() => notesOpen ? closeNotes() : openNotes()} aria-label="یادداشت‌ها">
           <MessageSquare size={18} aria-hidden="true"/><span>یادداشت‌ها</span>
         </button>

@@ -1,3 +1,4 @@
+import { loadPurchasedMastery } from '../services/student-learning'
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Atom, BookOpen, BrainCircuit, Calculator, ChevronLeft, ClipboardCheck, Clock3, Dna, FileText, FlaskConical, Info, MessageSquare, Route, Target } from 'lucide-react'
@@ -21,7 +22,7 @@ function BookCover({ small = false }: { small?: boolean }) {
 
 export function StudentDashboard() {
   const library = useRemote(cent.library)
-  const mastery = useRemote(cent.mastery)
+  const mastery = useRemote(loadPurchasedMastery)
   const curriculum = useRemote(cent.curriculum)
   const assessment = useRemote(latestAssessment)
   const { user } = useAppState()
@@ -50,7 +51,7 @@ export function StudentDashboard() {
         <Link className="button button-primary student-welcome-action" to="/student/preparation">آمادگی برای <bdi lang="en">CEnT-S</bdi><ArrowLeft size={17} aria-hidden="true"/></Link>
       </div>
       <div className="student-welcome-image">
-        <img className="student-welcome-art" src={import.meta.env.BASE_URL + 'images/student-dashboard-colosseum.webp'} width="1200" height="400" alt="" fetchPriority="high"/>
+        <img className="student-welcome-art" src={import.meta.env.BASE_URL + 'images/student-dashboard-pisa.png'} width="2160" height="720" alt="" fetchPriority="high"/>
       </div>
     </section>
 
@@ -119,10 +120,10 @@ export function StudentDashboard() {
         <p className="student-caption">پیشرفت هر درس از پاسخ‌های ثبت‌شده در تمرین و آزمون برآورد می‌شه.</p>
         {mastery.error ? <LoadState {...mastery} retry={mastery.reload}/> : mastery.busy && <Skeleton label="در حال دریافت مسیر یادگیری…" lines={4}/>}
         {mastery.data && !mastery.error && !mastery.busy && <>
-          {mastery.data.courses.length === 0 ? <EmptyState title="هنوز پیشرفتی در دسترس نیست" description="بعد از سنجش مباحث، پیشرفت درس‌ها رو اینجا می‌بینی." action={<Link className="text-link" to="/diagnostic/test">شروع ارزیابی سطح</Link>}/> : <div className="student-course-progress">{mastery.data.courses.map(course => {
+          {mastery.data.courses.length === 0 ? <EmptyState title="هنوز درسی نخریده‌ای" description="بعد از خرید، مسیر یادگیری درس‌هات رو اینجا می‌بینی." action={<Link className="text-link" to="/package">دیدن درس‌ها</Link>}/> : <div className="student-course-progress">{mastery.data.courses.map(course => {
             const Icon = subjectIcons[course.code] || BookOpen
             return <div key={course.code} className={course.assessedTopics ? 'student-course assessed' : 'student-course unassessed'}>
-              <div className="student-progress-label"><span className="student-subject-icon"><Icon aria-hidden="true"/></span><Link to={`/courses/${course.code}`}>{course.title}</Link></div>
+              <div className="student-progress-label"><span className="student-subject-icon"><Icon aria-hidden="true"/></span><Link to={`/student/preparation#course-${encodeURIComponent(course.code)}`}>{course.title}</Link></div>
               <Badge tone={course.assessedTopics ? 'learning' : 'neutral'}>{course.assessedTopics ? `${course.confirmedProgressPercentage}٪` : 'سنجیده نشده'}</Badge>
               <ProgressBar tone="learning" label={`پیشرفت ${course.title}`} value={course.confirmedProgressPercentage} valueText={course.assessedTopics ? `${course.confirmedProgressPercentage} درصد؛ ${course.assessedTopics} از ${course.totalTopics} مبحث سنجیده شده` : 'هنوز سنجیده نشده'}/>
               <small>{course.assessedTopics} از {course.totalTopics} مبحث سنجیده شده</small>
