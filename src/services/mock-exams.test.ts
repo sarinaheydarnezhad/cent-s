@@ -61,11 +61,38 @@ describe('server-authoritative mock recovery', () => {
     expect(session.snapshot().state?.status).toBe('EXPIRED')
     expect(session.snapshot().content).toBeNull()
   })
-  it('uses the atomic active-content state when a deadline passes between GETs', async () => {
+  it('clears an uncertain answer when the server confirms the final deadline has closed the test', async () => {
+    const f = fixture(); const session = f.create(); await session.refresh()
+    f.api.command.mockRejectedValueOnce(new TypeError('network lost after send'))
+    await session.send('answer', 'q', 'a')
+    expect(session.snapshot().pending).not.toBeNull()
+    f.state.status = 'EXPIRED'; f.state.activeSection = null; f.state.activeSectionId = null
+    await session.refresh()
+    expect(session.snapshot()).toMatchObject({ state: { status: 'EXPIRED' }, content: null, pending: null, error: '' })
+    expect(f.create().snapshot().pending).toBeNull()
+    expect(f.api.command).toHaveBeenCalledTimes(1)
+  })
+  it('unlocks the next section after the server deadline even if the previous answer receipt was lost', async () => {
+    const f = fixture(); const session = f.create(); await session.refresh()
+    f.api.command.mockRejectedValueOnce(new TypeError('network lost after send'))
+    await session.send('answer', 'q', 'a')
+    expect(session.snapshot().pending).not.toBeNull()
+    f.state.revision = 2
+    f.state.activeSectionId = 'math'
+    f.state.activeSection = { ...f.state.activeSection!, sectionId: 'math', sectionKey: 'math', subjectId: 'math', order: 2 }
+    f.content.sectionId = 'math'
+    f.content.revision = 2
+    await session.refresh()
+    expect(session.snapshot()).toMatchObject({ state: { activeSectionId: 'math' }, content: { sectionId: 'math' }, pending: null, error: '' })
+    expect(f.create().snapshot().pending).toBeNull()
+    expect(f.api.command).toHaveBeenCalledTimes(1)
+  })
+  it('takes the next section and its questions from the same atomic response', async () => {
     const f = fixture(); f.content.revision = 2
     f.content.activeSection = { ...f.state, revision: 2 }
     const session = f.create(); await session.refresh()
     expect(session.snapshot().state?.revision).toBe(2)
+    expect(f.api.state).not.toHaveBeenCalled()
     expect(session.snapshot().error).toBe('')
   })
   it('sends explicit irreversible confirmation and persists completion commands', async () => {

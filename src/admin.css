@@ -390,6 +390,7 @@
 .admin-setting-value { display: grid; gap: 4px; }
 .admin-setting-value span { color: var(--color-text-secondary); font-size: .8rem; }
 .admin-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-block-start: 14px; }
+.admin-exam-review-actions { padding-block-end: 16px; }
 .ui-dialog:has(.admin-exam-editor, .admin-exam-preview) { width: min(740px, calc(100% - 24px)); max-width: none; }
 .ui-dialog[open]:has(.admin-exam-editor) {
   display: grid;

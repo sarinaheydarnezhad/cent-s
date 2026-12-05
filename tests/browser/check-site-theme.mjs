@@ -60,7 +60,7 @@ const routes = {
     ['/student/results', '.panel-page-heading'], ['/student/profile', '.student-profile-panel'],
     ['/student/results/preview', '.panel-page-heading'], ['/student/practice', '.panel-page-heading'], ['/diagnostic/test', '.panel-page-heading'],
     ['/student/study/math-doc', '.cent-source-text h2'],
-    ['/student/simulators', '.panel-page-heading'], ['/student/mock-exams', '.panel-page-heading'],
+    ['/student/simulators', '.student-exam-picker h1'], ['/student/mock-exams', '.student-exam-picker h1'],
     ['/package', '.subject-course-card'], ['/courses/math', '.course-detail-hero'],
     ['/checkout?quote=preview', '.subject-checkout-payment'], ['/checkout/development?order=preview', '.panel-page-heading'],
     ['/checkout/success?order=preview', '.commerce-result-card'],

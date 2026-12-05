@@ -1,49 +1,43 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ClipboardCheck, ListChecks } from 'lucide-react'
+import { ChartNoAxesColumn, ChevronLeft, ChevronRight, ClipboardCheck, CreditCard, FileText, Flag, FlaskConical, ListChecks, LogOut, MessageSquareCheck, Play, ShoppingCart, TicketCheck } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { LoadState, useRemote } from '../components/CentUI'
-import { AssessmentHero } from '../components/AssessmentUI'
+import { SubjectIcon } from '../components/AssessmentUI'
+import { Dialog } from '../components/Dialog'
 import { Badge, Button, Card, Notice } from '../components/UI'
-import { examKinds, mockExams, mockStartIdentity, mockStorage, MockSession, terminalMock, type MockConfiguration, type MockContent, type MockCounts, type MockReview, type MockState } from '../services/mock-exams'
+import { examKinds, mockExams, mockStorage, MockSession, terminalMock, type MockContent, type MockCounts, type MockReview, type MockSection, type MockState } from '../services/mock-exams'
 import { cent, courseTitle, dateFa, type CourseDirectory } from '../services/cent'
 import { toman } from '../services/subjects'
+import { ExamAgreement, ExamLanguages, ExamWorkspace, examPreference, examSubject, examTime, saveExamPreference, useExamCountdown, useExamLanguage, type ExamText, type ExamLanguage } from './MockExamFlow'
+
+const examNumber = new Intl.NumberFormat('fa-IR')
 
 export function MockExamsPage() {
   const paymentStatus = useRemote(cent.status)
   const noPayment = paymentStatus.data?.payments === 'NO_PAYMENT'
   const versions = useRemote(mockExams.versions)
   const courses = useRemote(cent.courses)
-  const [configuration, setConfiguration] = useState<MockConfiguration | null>(null)
-  const [access, setAccess] = useState<Awaited<ReturnType<typeof mockExams.access>> | null>(null)
+  const [selectedId, setSelectedId] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [consent, setConsent] = useState(false)
-  const { user } = useAppState()
   const navigate = useNavigate()
   const visible = versions.data?.versions.filter(v => v.availableForNewStarts) ?? []
+  const selected = visible.find(version => version.examVersionId === selectedId) ?? visible[0]
+  const examId = selected?.examVersionId
+  const getDetails = useCallback(async () => {
+    if (!examId) return null
+    const configuration = await mockExams.configuration(examId)
+    const access = (configuration.priceRial ?? 0) > 0 ? await mockExams.access(examId) : null
+    return { configuration, access }
+  }, [examId])
+  const details = useRemote(getDetails)
+  const current = details.data?.configuration.examVersionId === examId ? details.data : null
+  const { configuration, access } = current ?? {}
   const paid = (configuration?.priceRial ?? 0) > 0
-  async function configure(id: string) {
-    setBusy(true); setError(''); setConfiguration(null); setConsent(false); setAccess(null)
-    try {
-      const selected = await mockExams.configuration(id)
-      if ((selected.priceRial ?? 0) > 0) setAccess(await mockExams.access(id))
-      setConfiguration(selected)
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'دریافت شرایط آزمون ممکن نشد.') }
-    finally { setBusy(false) }
-  }
-  async function start() {
-    if (!configuration || !consent || !user || busy || (paid && !access?.orderId)) return
-    setBusy(true); setError('')
-    try {
-      const identity = paid ? null : mockStartIdentity(user.id, configuration, mockStorage)
-      const state = await mockExams.start(identity?.input ?? {
-        requestId: access!.orderId!, examVersionId: configuration.examVersionId, configurationRevision: configuration.configurationRevision,
-      })
-      if (identity) mockStorage.removeItem(identity.key)
-      navigate(`/student/mock-exams/${state.attemptId}`)
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'شروع آزمون تأیید نشد. دوباره تلاش کنید.') }
-    finally { setBusy(false) }
+  function selectExam(id: string) {
+    if (busy || id === examId) return
+    setSelectedId(id); setError('')
   }
   async function checkout() {
     if (!configuration || busy) return
@@ -57,34 +51,56 @@ export function MockExamsPage() {
       setBusy(false)
     }
   }
-  return <div className="assessment-page"><AssessmentHero icon={ClipboardCheck} title="آزمون‌های من" description="بخش‌ها، زمان‌بندی و شرایط شرکت در هر آزمون را پیش از شروع ببینید."/>
-    <LoadState {...versions} retry={versions.reload}/>
-    {error && <Notice tone="error" live="assertive">{error}</Notice>}
-    <Card className="assessment-panel"><h2>انتخاب آزمون</h2>
+  return <div className="assessment-page student-my-exams">
+    <Card className="assessment-panel student-exam-picker">
+      <h1 className="student-exam-title"><span className="student-exam-icon"><ClipboardCheck aria-hidden="true"/></span>انتخاب آزمون</h1>
+      <LoadState {...versions} retry={versions.reload}/>
       {visible.length > 0 && <div className="student-exam-options">{visible.map(v => <button type="button" className="student-exam-option" key={v.examVersionId}
         disabled={busy} aria-label={v.label} aria-describedby={`exam-version-${v.examVersionId}-badges`}
-        aria-pressed={configuration?.examVersionId === v.examVersionId} onClick={() => void configure(v.examVersionId)}>
-        <ListChecks size={21} aria-hidden="true"/>
-        <strong>{v.label}</strong>
+        aria-pressed={examId === v.examVersionId} onClick={() => selectExam(v.examVersionId)}>
+        <span className="student-exam-option-name"><ListChecks size={22} aria-hidden="true"/><strong dir="auto">{v.label}</strong></span>
         <span className="student-exam-badges" id={`exam-version-${v.examVersionId}-badges`}>
-          <Badge tone="neutral">{examKinds[v.kind ?? 'simulator']}</Badge>
-          {v.subscriptionOnly ? <Badge>مشمول اشتراک</Badge> : (v.priceRial ?? 0) > 0 ? <Badge>خرید تک‌آزمون</Badge> : v.kind && <Badge>رایگان</Badge>}
+          <Badge tone="neutral"><FlaskConical size={16} aria-hidden="true"/>{examKinds[v.kind ?? 'simulator']}</Badge>
+          {v.subscriptionOnly ? <Badge><TicketCheck size={16} aria-hidden="true"/>مشمول اشتراک</Badge> :
+            (v.priceRial ?? 0) > 0 ? <Badge><ShoppingCart size={16} aria-hidden="true"/>خرید تک‌آزمون</Badge> : v.kind && <Badge>رایگان</Badge>}
         </span>
       </button>)}</div>}
       {versions.data && visible.length === 0 && <p>آزمونی برای شروع در دسترس نیست. تلاش‌های قبلی را در تاریخچه ببینید.</p>}
-      {configuration && <section className="student-exam-configuration" aria-label="شرایط آزمون"><h3>{configuration.label}</h3><ol>{configuration.sections.map(s => <li key={s.sectionKey}>{courseTitle(courses.data, s.subjectId)}: {s.questionCount} سؤال · {s.durationSeconds / 60} دقیقه</li>)}</ol>
-        <ul><li>هر سؤال یک پاسخ صحیح دارد.</li><li>هر بخش زمان مستقل دارد؛ بازگشت به بخش بسته‌شده و انتقال زمان باقی‌مانده ممکن نیست.</li><li>با پایان زمان، سرور بخش بعدی را آغاز می‌کند؛ بستن مرورگر یا قطع ارتباط زمان را متوقف نمی‌کند.</li><li>برای هر پاسخ منتظر تأیید ذخیره بمانید. پاسخ تأییدنشده را دوباره ثبت کنید.</li><li>صحیح: ۱+؛ نادرست: ۰٫۲۵−؛ بدون پاسخ: صفر. کلید و توضیح پس از پایان کل آزمون نمایش داده می‌شوند.</li></ul>
-        {!configuration.availableForNewStarts && <Notice tone="warning">شروع این نسخه تا تأیید محتوا، دسترسی و آماده‌سازی سرویس فعال نیست.</Notice>}
-        {paid && (noPayment ? <p>ثبت یک بار شرکت بدون پرداخت</p> :
-          <p>هزینه هر تلاش{' '}{configuration.discountPriceRial && <><del>{toman(configuration.priceRial!)}</del>{' '}</>}
-            <strong>{toman(configuration.discountPriceRial ?? configuration.priceRial!)}</strong></p>)}
-        {access?.activeAttemptId ? <Link className="button button-primary" to={`/student/mock-exams/${access.activeAttemptId}`}>ادامه آزمون</Link>
-          : paid && !access?.orderId ? <Button loading={busy} onClick={() => void checkout()}>{noPayment ? 'ثبت یک بار شرکت' : 'خرید یک بار شرکت'}</Button>
-          : <>
-            {paid && <Notice>یک بار شرکت در آزمون در دسترس است.</Notice>}
-            <label><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)}/> شرایط زمان‌بندی را خوانده‌ام.</label>
-            <p><Button disabled={busy || !consent || !configuration.availableForNewStarts} loading={busy} onClick={() => void start()}>شروع آزمون</Button></p>
-          </>}
+      {examId && !configuration && <LoadState busy={details.busy} error={details.error} retry={details.reload}/>}
+      {configuration && <section className="student-exam-configuration" aria-label="شرایط آزمون">
+        <div className="student-exam-detail">
+          <h2 className="student-exam-title"><span className="student-exam-icon"><FileText aria-hidden="true"/></span><span dir="auto">{configuration.label}</span></h2>
+          <ol className="student-exam-sections" role="list">
+            {configuration.sections.map((s, index) => <li key={s.sectionKey}>
+              <SubjectIcon code={s.subjectId}/>
+              <div>
+                <strong>{examNumber.format(index + 1)}. {courseTitle(courses.data, s.subjectId)}</strong>
+                <span>{examNumber.format(s.questionCount)} سؤال · {examNumber.format(s.durationSeconds / 60)} دقیقه</span>
+              </div>
+            </li>)}
+          </ol>
+          <ul className="student-exam-rules">
+            <li>هر سؤال یک پاسخ صحیح دارد.</li>
+            <li>هر بخش زمان مستقل دارد؛ بازگشت به بخش بسته‌شده و انتقال زمان باقی‌مانده ممکن نیست.</li>
+            <li>با پایان زمان، بخش بعدی آغاز می‌شود. بستن مرورگر یا قطع ارتباط زمان را متوقف نمی‌کند.</li>
+            <li>برای هر پاسخ منتظر تأیید ذخیره بمانید. پاسخ تأییدنشده را دوباره ثبت کنید.</li>
+            <li>پاسخ صحیح {examNumber.format(Number(configuration.scoring.correct))}، نادرست {examNumber.format(Number(configuration.scoring.incorrect))} و بدون پاسخ {examNumber.format(Number(configuration.scoring.unanswered))} امتیاز دارد. کلید و توضیح پس از پایان آزمون نمایش داده می‌شوند.</li>
+          </ul>
+          <div className="student-exam-entry">
+            {error && <Notice tone="error" live="assertive">{error}</Notice>}
+            {!configuration.availableForNewStarts && <Notice tone="warning">شروع این نسخه تا تأیید محتوا، دسترسی و آماده‌سازی سرویس فعال نیست.</Notice>}
+            {paid && (noPayment ? <p>ثبت یک بار شرکت بدون پرداخت</p> :
+              <p>هزینه هر تلاش{' '}{configuration.discountPriceRial && <><del>{toman(configuration.priceRial!)}</del>{' '}</>}
+                <strong>{toman(configuration.discountPriceRial ?? configuration.priceRial!)}</strong></p>)}
+            {access?.activeAttemptId ? <Link className="button button-primary" to={`/student/mock-exams/${access.activeAttemptId}`}>ادامه آزمون</Link>
+              : paid && !access?.orderId ? <Button loading={busy} onClick={() => void checkout()}><CreditCard size={19} aria-hidden="true"/>{noPayment ? 'ثبت یک بار شرکت' : 'خرید یک بار شرکت'}</Button>
+              : <>
+                {paid && <Notice>یک بار شرکت در آزمون در دسترس است.</Notice>}
+                {configuration.availableForNewStarts && <Link className="button button-primary" to={`/student/mock-exams/before/${encodeURIComponent(configuration.examVersionId)}`}><Play size={18} aria-hidden="true"/>شروع آزمون</Link>}
+              </>}
+          </div>
+        </div>
+        <div className="student-exam-art" aria-hidden="true"><div className="student-exam-illustration"/></div>
       </section>}
     </Card><MockHistory/>
   </div>
@@ -115,21 +131,22 @@ export function MockHistory() {
 export function MockAttemptPage() {
   const { id = '' } = useParams()
   const { user } = useAppState()
-  // Remount for every account/attempt, so no prior account's content flashes.
   return user ? <MockAttempt key={`${user.id}:${id}`} owner={user.id} id={id}/> : null
 }
+
 function MockAttempt({ owner, id }: { owner: string; id: string }) {
   const courses = useRemote(cent.courses)
+  const { language, t, changeLanguage } = useExamLanguage()
   const controller = useMemo(() => new MockSession(owner, id, mockStorage), [owner, id])
   const view = useSyncExternalStore(controller.subscribe, controller.snapshot)
-  const [selection, setSelection] = useState({ sectionId: '', index: 0 })
-  const [remaining, setRemaining] = useState(0)
+  const [, tick] = useState(0)
   const [online, setOnline] = useState(navigator.onLine)
-  const [confirmSection, setConfirmSection] = useState<string | null>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
+  const [leaving, setLeaving] = useState(false)
+  const large = examPreference('cent:exam-large-text') === 'true'
+  const navigate = useNavigate()
   useEffect(() => {
     void controller.refresh()
-    const timer = window.setInterval(() => { setRemaining(controller.remaining()); if (controller.remaining() === 0) void controller.refresh() }, 1000)
+    const timer = window.setInterval(() => tick(value => value + 1), 250)
     const poll = window.setInterval(() => void controller.refresh(), 5000)
     const reconnect = () => { setOnline(navigator.onLine); void controller.refresh() }
     const offline = () => setOnline(false)
@@ -138,48 +155,161 @@ function MockAttempt({ owner, id }: { owner: string; id: string }) {
     return () => { clearInterval(timer); clearInterval(poll); window.removeEventListener('online', reconnect); window.removeEventListener('offline', offline); window.removeEventListener('focus', reconnect); document.removeEventListener('visibilitychange', visible) }
   }, [controller])
   const state = view.state
+  const remaining = controller.remaining()
   const section = state?.activeSection
-  const questionIndex = selection.sectionId === state?.activeSectionId ? Math.min(selection.index, Math.max(0, (view.content?.questions.length || 1) - 1)) : 0
-  const setIndex = (index: number) => setSelection({ sectionId: state?.activeSectionId || '', index })
-  useEffect(() => { heading.current?.focus({ preventScroll: true }) }, [questionIndex, section?.sectionId])
-  if (state && terminalMock(state) && !view.pending) return <Navigate to={`/student/mock-exams/${id}/result`} replace/>
+  const expiredSectionId = remaining === 0 ? section?.sectionId : undefined
+  useEffect(() => {
+    if (!expiredSectionId || !online) return
+    void controller.refresh()
+    // Retry promptly if a request is still in flight or the server has yet to advance.
+    const retry = window.setInterval(() => void controller.refresh(), 1000)
+    return () => window.clearInterval(retry)
+  }, [controller, expiredSectionId, online])
   const blocked = view.busy || !!view.pending || !online || remaining === 0 || !!view.error
-  return <div className="assessment-page cent-exam"><AssessmentHero icon={ClipboardCheck} title="آزمون جامع" description="زمان و پاسخ‌های تأییدشده از سرور دریافت می‌شوند."/>
-    {!online && <Notice tone="warning" live="assertive">ارتباط قطع است. زمان آزمون ادامه دارد. پس از اتصال دوباره وضعیت سرور دریافت می‌شود.</Notice>}
-    {view.error && <Notice tone="error" live="assertive">{view.error}</Notice>}
-    {view.pending && <Notice tone="warning">یک درخواست منتظر تأیید است. تا دریافت تأیید، پاسخ تازه یا تغییر بخش ممکن نیست. <Button variant="secondary" disabled={view.busy || !online} onClick={() => void controller.retry()}>تلاش مجدد برای ثبت</Button></Notice>}
-    <p role="status" aria-live="polite">{view.acknowledgment}</p>
-    <Button variant="secondary" disabled={view.busy} onClick={() => void controller.refresh()}>همگام‌سازی با سرور</Button>
-    {!state && <LoadState busy={view.busy} error="" retry={() => void controller.refresh()}/>}
-    {section && <><section className="card assessment-panel"><div className="student-exam-section-heading"><h2>{courseTitle(courses.data, section.subjectId)}</h2>
-      <p className="assessment-timer" role="timer" aria-label="زمان باقی‌مانده بخش" dir="ltr">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</p></div>
-      {remaining === 0 && <Notice tone="warning">در حال دریافت وضعیت پایان زمان از سرور…</Notice>}
-      <ol>{state.sections.map(s => <li key={s.sectionId}>{courseTitle(courses.data, s.subjectId)} · {s.state === 'ACTIVE' ? 'بخش فعال' : s.state === 'PENDING' ? 'شروع نشده' : s.order < section.order ? 'بسته‌شده' : 'شروع نشده'}</li>)}</ol>
+  if (state && terminalMock(state)) return <Navigate to={`/student/mock-exams/${id}/result`} replace/>
+
+  return <ExamWorkspace lang={language} className={`exam-attempt${large ? ' exam-large-text' : ''}`}>
+    <header className="exam-attempt-header">
+      <div className="exam-attempt-title"><ClipboardCheck aria-hidden="true"/><h1>{section ? examSubject(courses.data, section.subjectId, language) : state?.label || t.sections}</h1></div>
+      {section && <div className="exam-clock" role="timer" aria-label={t.remaining}><span>{t.remaining}</span><strong>{examTime(remaining)}</strong></div>}
+      <div className="exam-header-actions">
+        <ExamLanguages lang={language} change={changeLanguage}/>
+        <Button variant="secondary" onClick={() => setLeaving(true)}><LogOut size={18} aria-hidden="true"/>{t.exit}</Button>
+      </div>
+    </header>
+    {(!online || view.error || view.pending || section && !remaining) && <div className="exam-attempt-feedback">
+      {!online && <Notice tone="warning" live="assertive">{t.offline}</Notice>}
+      {view.error && <Notice tone="error" live="assertive">{view.error}</Notice>}
+      {view.pending ? <Notice tone="warning">{t.pending} <Button variant="secondary" disabled={view.busy || !online} onClick={() => void controller.retry()}>{t.retry}</Button></Notice>
+        : (view.error || section && !remaining) && <Button variant="secondary" disabled={view.busy || !online} onClick={() => void controller.refresh()}>{remaining ? t.refresh : t.waiting}</Button>}
+    </div>}
+    <span className="sr-only" role="status">{view.acknowledgment}</span>
+    {!section && !view.error && <LoadState busy={view.busy || !state} error="" retry={() => void controller.refresh()}/>}
+    {state && section && <MockActiveSection key={section.sectionId} state={state} section={section} content={view.content} owner={owner}
+      courses={courses.data} language={language} t={t} remaining={remaining} blocked={blocked} controller={controller}/>}
+    {leaving && <Dialog open title={t.leave} onClose={() => setLeaving(false)}
+      actions={<><Button variant="secondary" onClick={() => setLeaving(false)}>{t.cancel}</Button><Button onClick={() => navigate('/student/mock-exams', { replace: true })}>{t.exit}</Button></>}>
+      <p>{t.continues}</p>
+    </Dialog>}
+  </ExamWorkspace>
+}
+
+function MockActiveSection({ state, section, content, owner, courses, language, t, remaining, blocked, controller }: {
+  state: MockState; section: MockSection; content: MockContent | null; owner: string; courses: CourseDirectory | null
+  language: ExamLanguage; t: ExamText; remaining: number; blocked: boolean; controller: MockSession
+}) {
+  const storageKey = `cent:mock-position:${owner}:${state.attemptId}`
+  const [selected, setSelected] = useState(() => {
+    const saved = examPreference(storageKey)
+    return saved?.startsWith(section.sectionId + ':') ? saved.slice(section.sectionId.length + 1) : null
+  })
+  const [confirming, setConfirming] = useState(false)
+  const [hasMore, setHasMore] = useState(false)
+  const rail = useRef<HTMLElement>(null)
+  const activeSection = useRef<HTMLLIElement>(null)
+  const pane = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const questions = content?.questions ?? []
+  const found = selected ? questions.findIndex(question => question.questionId === selected) : -1
+  const index = found >= 0 ? found : Math.max(0, questions.findIndex(question => question.selectedOptionId === null))
+  const questionId = questions[index]?.questionId
+  const final = section.order === state.sections.length
+  const unanswered = questions.filter(question => question.selectedOptionId === null).length
+  const updateScroll = useCallback(() => {
+    const element = pane.current
+    setHasMore(!!element && element.scrollHeight - element.scrollTop - element.clientHeight > 2)
+  }, [])
+
+  useEffect(() => {
+    const sidebar = rail.current
+    const row = activeSection.current
+    if (!sidebar || !row) return
+    const offset = row.getBoundingClientRect().top - sidebar.getBoundingClientRect().top
+    if (offset >= sidebar.clientHeight || offset + row.offsetHeight > sidebar.clientHeight) sidebar.scrollTop += offset
+  }, [questions.length])
+
+  useEffect(() => {
+    const element = pane.current
+    if (!element || !questionId) return
+    element.scrollTop = 0
+    heading.current?.focus({ preventScroll: true })
+    const observer = new ResizeObserver(updateScroll)
+    observer.observe(element)
+    if (body.current) observer.observe(body.current)
+    return () => observer.disconnect()
+  }, [questionId, updateScroll])
+
+  function goTo(next: number) {
+    const question = questions[next]
+    if (!question) return
+    setSelected(question.questionId)
+    saveExamPreference(storageKey, `${section.sectionId}:${question.questionId}`)
+  }
+
+  return <div className="exam-attempt-layout">
+    <aside ref={rail} className="exam-section-rail" aria-label={t.sections}>
+      <h2>{t.sections}</h2>
+      <ol className="exam-section-list">{state.sections.map(item => {
+        const active = item.sectionId === section.sectionId
+        const status = active ? 'active' : item.order < section.order ? 'closed' : 'upcoming'
+        return <li key={item.sectionId} ref={active ? activeSection : undefined} data-state={status} aria-current={active ? 'step' : undefined}>
+          <div className="exam-section-name"><strong>{examSubject(courses, item.subjectId, language)}</strong><span>{active ? t.current : status === 'closed' ? t.completed : t.upcoming}</span></div>
+          {active && <div className="exam-section-controls">
+            <nav className="exam-question-grid" aria-label={t.question}>
+              {questions.map((question, position) => <Button key={question.questionId} variant={index === position ? 'primary' : 'secondary'}
+                data-saved={question.selectedOptionId !== null} aria-current={index === position ? 'step' : undefined}
+                aria-label={`${t.question} ${position + 1}: ${question.selectedOptionId === null ? t.unmarked : t.answered}`}
+                onClick={() => goTo(position)}>{position + 1}</Button>)}
+            </nav>
+            <Button className={final ? 'exam-submit' : 'exam-end-section'} variant={final ? 'primary' : 'secondary'}
+              disabled={blocked || !questions.length} onClick={() => setConfirming(true)}>{final ? t.submit : t.end}{final && <Flag size={19} aria-hidden="true"/>}</Button>
+          </div>}
+        </li>
+      })}</ol>
+    </aside>
+    <section className="exam-question-panel" aria-label={t.question}>
+      <header className="exam-question-toolbar">
+        <Button variant="secondary" disabled={index === 0} onClick={() => goTo(index - 1)} aria-label={t.previous}><ChevronLeft aria-hidden="true"/></Button>
+        <span>{t.question} <strong>{questionId ? String(index + 1).padStart(2, '0') : '—'}</strong> / {section.questionCount}</span>
+        <Button variant="secondary" disabled={index >= questions.length - 1} onClick={() => goTo(index + 1)} aria-label={t.following}><ChevronRight aria-hidden="true"/></Button>
+      </header>
+      <div ref={pane} className="exam-question-scroll" tabIndex={0} aria-label={t.question} onScroll={updateScroll}>
+        <div ref={body}>{content && questionId ? <MockQuestionView content={content} index={index} blocked={blocked} heading={heading} labels={t}
+          answer={option => { setSelected(questionId); saveExamPreference(storageKey, `${section.sectionId}:${questionId}`); void controller.send('answer', questionId, option) }}/>
+          : <LoadState busy={!content} error="" retry={() => void controller.refresh()}/>}</div>
+      </div>
+      {hasMore && <div className="exam-scroll-hint">{t.scroll}</div>}
     </section>
-      {view.content && <><MockQuestionView content={view.content} index={questionIndex} blocked={blocked} heading={heading} answer={option => void controller.send('answer', view.content!.questions[questionIndex].questionId, option)}/>
-        <nav aria-label="پیمایش سؤال‌های بخش فعال" className="question-dots">{view.content.questions.map((q, i) => <Button variant={questionIndex === i ? 'primary' : 'secondary'} key={q.questionId} aria-current={questionIndex === i ? 'step' : undefined} aria-label={`سؤال ${i + 1}؛ ${q.selectedOptionId === null ? 'بدون پاسخ' : 'پاسخ ذخیره‌شده'}`} onClick={() => setIndex(i)}>{i + 1}{q.selectedOptionId !== null ? ' ✓' : ''}</Button>)}</nav>
-        <div className="assessment-exam-actions"><Button variant="secondary" disabled={questionIndex === 0} onClick={() => setIndex(questionIndex - 1)}>سؤال قبلی</Button><Button variant="secondary" disabled={questionIndex >= view.content.questions.length - 1} onClick={() => setIndex(questionIndex + 1)}>سؤال بعدی</Button></div>
-      </>}
-      <Button disabled={blocked || !view.content} onClick={() => setConfirmSection(section.sectionId)}>{section.order === state.sections.length ? 'پایان آزمون' : 'پایان این بخش و ادامه'}</Button>
-      {confirmSection === section.sectionId && <SectionConfirmation blocked={blocked} unanswered={view.content?.questions.filter(q => q.selectedOptionId === null).length ?? 0} cancel={() => setConfirmSection(null)} confirm={() => { setConfirmSection(null); setIndex(0); void controller.send(section.order === state.sections.length ? 'complete' : 'advance') }}/>}
-    </>}
-    {state && terminalMock(state) && view.pending && <Link to={`/student/mock-exams/${id}/result`}>مشاهده نتیجه سرور</Link>}
+    {confirming && <SectionConfirmation t={t} final={final} remaining={remaining} blocked={blocked} unanswered={unanswered}
+      cancel={() => setConfirming(false)} confirm={() => { setConfirming(false); void controller.send(final ? 'complete' : 'advance') }}/>}
   </div>
 }
 
-function SectionConfirmation({ blocked, unanswered, cancel, confirm }: { blocked: boolean; unanswered: number; cancel: () => void; confirm: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const element = dialog.current; element?.showModal(); return () => element?.close() }, [])
-  return <dialog ref={dialog} className="card assessment-panel" aria-labelledby="confirm-section-title" onCancel={cancel}><h2 id="confirm-section-title">بسته‌شدن قطعی بخش را تأیید می‌کنید؟</h2><p>بازگشت و انتقال زمان باقی‌مانده ممکن نیست. پاسخ‌های بدون پاسخ: {unanswered}</p><Button variant="destructive" disabled={blocked} onClick={confirm}>تأیید و بستن بخش</Button><Button variant="secondary" autoFocus onClick={cancel}>ادامه پاسخ‌دادن</Button></dialog>
+function SectionConfirmation({ t, final, remaining, blocked, unanswered, cancel, confirm }: {
+  t: ExamText; final: boolean; remaining: number; blocked: boolean; unanswered: number; cancel: () => void; confirm: () => void
+}) {
+  const [checks, setChecks] = useState([false, false, false])
+  const labels = [final ? t.submitCheck : t.sectionCheck, t.forfeit, `${t.unanswered}: ${unanswered}`]
+  return <Dialog open title={final ? t.submitTitle : t.end} titleIcon={<MessageSquareCheck aria-hidden="true"/>} onClose={cancel}
+    actions={<><Button variant="secondary" onClick={cancel}>{t.cancel}</Button><Button className={final ? 'exam-submit' : undefined}
+      disabled={blocked || checks.some(value => !value)} onClick={confirm}>{t.confirm}</Button></>}>
+    <div className="exam-confirm-checks">{labels.map((label, index) => <ExamAgreement key={index} checked={checks[index]}
+      onChange={() => setChecks(values => values.map((value, position) => index === position ? !value : value))}>{label}</ExamAgreement>)}</div>
+    <p className="exam-modal-time"><strong>{t.running}</strong> <span role="timer">{examTime(remaining)}</span></p>
+  </Dialog>
 }
 
-export function MockQuestionView({ content, index, blocked, answer, heading }: { content: MockContent; index: number; blocked: boolean; answer: (option: string | null) => void; heading?: React.RefObject<HTMLHeadingElement | null> }) {
+export function MockQuestionView({ content, index, blocked, answer, heading, labels }: {
+  content: MockContent; index: number; blocked: boolean; answer: (option: string | null) => void
+  heading?: React.RefObject<HTMLHeadingElement | null>; labels?: Pick<ExamText, 'answers' | 'clear'>
+}) {
   const q = content.questions[index]
   if (!q) return <Notice tone="error">سؤال دریافت نشد؛ همگام‌سازی را دوباره انجام دهید.</Notice>
   const passage = q.passageSnapshotId ? content.passages.find(p => p.passageSnapshotId === q.passageSnapshotId) : null
   if ((q.passageSnapshotId && !passage) || q.media || passage?.media || (content.bankExam ? q.options.length < 2 : q.options.length !== 5) || new Set(q.options.map(o => o.id)).size !== q.options.length) return <Notice tone="error">متن یا رسانه لازم برای این سؤال دریافت نشده است. دوباره همگام‌سازی کنید.</Notice>
-  return <Card className="assessment-question"><p>سؤال {index + 1} از {content.questions.length}</p>{passage && <section lang="en" dir="ltr" aria-label="متن مرتبط با سؤال">{passage.text.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</section>}
-    <h2 ref={heading} tabIndex={-1} dir="auto">{q.stem}</h2>{q.figureSvg && <QuestionFigure svg={q.figureSvg}/>}<div className="options-list" role="group" aria-label="گزینه‌های پاسخ" lang="en" dir="ltr">{q.options.map((o, i) => <button type="button" key={o.id} className={`option ${q.selectedOptionId === o.id ? 'selected' : ''}`} aria-pressed={q.selectedOptionId === o.id} disabled={blocked} onClick={() => answer(o.id)}><span>{String.fromCharCode(65 + i)}</span>{o.text}</button>)}</div><Button variant="secondary" disabled={blocked || q.selectedOptionId === null} onClick={() => answer(null)}>پاک‌کردن پاسخ</Button>
+  return <Card className="assessment-question">{!labels && <p>سؤال {index + 1} از {content.questions.length}</p>}{passage && <section className="exam-question-passage" lang="en" dir="ltr" aria-label={labels ? 'Reading passage' : 'متن مرتبط با سؤال'}>{passage.text.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</section>}
+    <h2 ref={heading} tabIndex={-1} dir="auto">{q.stem}</h2>{q.figureSvg && <QuestionFigure svg={q.figureSvg}/>}<div className="options-list" role="group" aria-label={labels?.answers ?? 'گزینه‌های پاسخ'} lang="en" dir="ltr">{q.options.map((o, i) => <button type="button" key={o.id} className={`option ${q.selectedOptionId === o.id ? 'selected' : ''}`} aria-pressed={q.selectedOptionId === o.id} disabled={blocked} onClick={() => answer(o.id)}><span>{String.fromCharCode(65 + i)}</span><bdi>{o.text}</bdi></button>)}</div><Button variant="secondary" disabled={blocked || q.selectedOptionId === null} onClick={() => answer(null)}>{labels?.clear ?? 'پاک‌کردن پاسخ'}</Button>
   </Card>
 }
 
@@ -189,20 +319,50 @@ function QuestionFigure({ svg }: { svg: string }) {
 
 export function MockResultPage() {
   const { id = '' } = useParams()
+  return <MockResult key={id} id={id}/>
+}
+
+function MockResult({ id }: { id: string }) {
   const courses = useRemote(cent.courses)
+  const { language, t, changeLanguage } = useExamLanguage()
   const fetchResult = useCallback(() => mockExams.result(id), [id])
   const result = useRemote(fetchResult)
+  const [showReview, setShowReview] = useState(false)
+  const remaining = useExamCountdown(300)
   const fetchReview = useCallback(async () => {
+    if (!showReview) return null
     const state = await mockExams.state(id)
     if (!terminalMock(state)) throw new Error('مرور پاسخ‌ها پس از پایان آزمون در دسترس است.')
     return mockExams.review(id)
-  }, [id])
+  }, [id, showReview])
   const review = useRemote(fetchReview)
-  return <div className="assessment-page"><AssessmentHero icon={ClipboardCheck} title="نتیجه آزمون جامع" description="نمره خام Itatest؛ این نمره تراز یا نمره نرمال‌شده رسمی CISIA نیست."><Link className="button button-secondary" to="/student/mock-exams">آزمون‌ها و تاریخچه</Link></AssessmentHero>
-    <LoadState {...result} retry={result.reload}/>
-    {result.data && <><Card className="assessment-panel"><h2>{result.data.status === 'EXPIRED' ? 'پایان زمان آزمون' : 'آزمون پایان یافت'}</h2><MockMetrics counts={result.data}/><p>صحیح ۱+، نادرست ۰٫۲۵−، بدون پاسخ صفر. فرم‌های تمرینی کالیبره نشده‌اند.</p></Card><section className="card assessment-panel"><h2>عملکرد هر درس</h2>{result.data.sections.map(s => <article className="assessment-breakdown" key={s.sectionId}><h3>{courseTitle(courses.data, s.subjectId)}</h3><MockMetrics counts={s.counts}/></article>)}</section></>}
-    <section className="card assessment-panel"><h2>مرور سؤال‌ها و توضیح پاسخ</h2><LoadState {...review} retry={review.reload}/>{review.data && <MockReviewView review={review.data} courses={courses.data}/>}</section>
-  </div>
+  if (!remaining) return <Navigate to="/student/mock-exams" replace/>
+  const cells = (counts: MockCounts) => <><td>{counts.correctCount}</td><td>{counts.incorrectCount}</td><td>{counts.unansweredCount}</td><td>{counts.rawScore ?? '—'}</td></>
+  return <ExamWorkspace lang={language}>
+    <article className="exam-sheet exam-results">
+      <header className="exam-sheet-header">
+        <div className="exam-attempt-title"><ChartNoAxesColumn aria-hidden="true"/><h1>{showReview ? t.review : t.results}</h1></div>
+        <ExamLanguages lang={language} change={changeLanguage}/>
+      </header>
+      {showReview ? <section className="exam-result-review" dir="rtl" lang="fa"><LoadState {...review} retry={review.reload}/>
+        {review.data && <MockReviewView review={review.data} courses={courses.data}/>}</section> : <>
+        <LoadState {...result} retry={result.reload}/>
+        {result.data?.status === 'EXPIRED' && <Notice tone="info">{t.timeExpired}</Notice>}
+        {result.data && <div className="exam-results-table"><table>
+          <thead><tr><th scope="col">{t.sections}</th><th scope="col">{t.correct}</th><th scope="col">{t.incorrect}</th><th scope="col">{t.unmarked}</th><th scope="col">{t.score}</th></tr></thead>
+          <tbody>{result.data.sections.map(section => <tr key={section.sectionId}>
+            <th scope="row"><i aria-hidden="true"/>{examSubject(courses.data, section.subjectId, language)}</th>{cells(section.counts)}
+          </tr>)}</tbody>
+          <tfoot><tr><th scope="row">{t.total}</th>{cells(result.data)}</tr></tfoot>
+        </table></div>}
+      </>}
+      <footer className="exam-results-footer">
+        <div><time role="timer">{examTime(remaining)}</time><p>{t.resultClose}</p></div>
+        <div className="exam-header-actions"><Link className="button button-secondary" to="/student/mock-exams" replace>{t.exit}</Link>
+          <Button disabled={!result.data} onClick={() => setShowReview(value => !value)}>{showReview ? t.back : t.next}<ChevronRight size={18} aria-hidden="true"/></Button></div>
+      </footer>
+    </article>
+  </ExamWorkspace>
 }
 export function MockMetrics({ counts }: { counts: MockCounts }) {
   return <dl className="assessment-metrics"><div><dt>نمره خام</dt><dd dir="ltr">{counts.rawScore ?? '—'} / {counts.maximumRawScore}</dd></div><div><dt>صحیح</dt><dd>{counts.correctCount}</dd></div><div><dt>نادرست</dt><dd>{counts.incorrectCount}</dd></div><div><dt>بدون پاسخ</dt><dd>{counts.unansweredCount}</dd></div><div><dt>دقت در پاسخ‌های ثبت‌شده</dt><dd>{counts.accuracy.displayPercent === null ? '—' : `${counts.accuracy.displayPercent}٪`}</dd></div><div><dt>میزان پاسخ‌گویی</dt><dd>{counts.completionRate.displayPercent === null ? '—' : `${counts.completionRate.displayPercent}٪`}</dd></div></dl>

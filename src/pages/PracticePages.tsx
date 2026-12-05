@@ -7,7 +7,7 @@ import type { AnswerMap } from '../types'
 import { studyReturnPath } from '../services/study-return'
 import { ExamExperience } from '../components/ExamExperience'
 import { ReviewedAssessmentPicker } from '../components/ReviewedAssessmentPicker'
-export { CentResultPage, CentSimulatorsPage } from './AssessmentResults'
+export { CentResultPage } from './AssessmentResults'
 export { PersonalResults as CentResultsPage } from './PersonalResults'
 
 export { StudentDashboard as CentDashboard } from './StudentDashboard'

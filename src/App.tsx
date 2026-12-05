@@ -15,7 +15,8 @@ import { LearningProgress } from './pages/LearningProgress'
 import { ReadinessPage } from './pages/ReadinessPage'
 import { CourseDetails } from './pages/CourseCatalog'
 import { MockAttemptPage, MockExamsPage, MockResultPage } from './pages/MockExams'
-import { CentDashboard, CentExamPage, CentResultPage, CentResultsPage, CentSimulatorsPage } from './pages/PracticePages'
+import { MockBeforePage, MockResumeRedirect } from './pages/MockExamFlow'
+import { CentDashboard, CentExamPage, CentResultPage, CentResultsPage } from './pages/PracticePages'
 import { AdminLayout } from './pages/admin/AdminLayout'
 import { ContentPreview } from './pages/admin/ContentPreview'
 import { AdminOverviewPage, AdminUsersPage, AdminContentPage, AdminOrdersPage, AdminSubscriptionsPage, AdminProductsPage, AdminReportsPage, AdminRolesPage, AdminSettingsPage } from './pages/admin/AdminPages'
@@ -23,7 +24,7 @@ import { AdminAssessmentReviewPage, AdminAssessmentsPage } from './pages/admin/A
 import { AdminQuestionsPage } from './pages/admin/AdminQuestionsPage'
 
 export default function App() {
-  return <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}><Routes>
+  return <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}><MockResumeRedirect/><Routes>
     <Route element={<PublicLayout/>}>
       <Route path="/" element={<HomePage/>}/><Route path="/exam" element={<ExamPage/>}/>
       <Route path="/courses/:code" element={<CourseDetails/>}/>
@@ -34,12 +35,15 @@ export default function App() {
     </Route>
     <Route path="/diagnostic/test" element={<div className="student-space student-exam-workspace"><CentExamPage/></div>}/>
     <Route element={<ProtectedRoute role="STUDENT"/>}>
+      <Route path="/student/mock-exams/before/:versionId" element={<MockBeforePage/>}/>
+      <Route path="/student/mock-exams/:id" element={<MockAttemptPage/>}/>
+      <Route path="/student/mock-exams/:id/result" element={<MockResultPage/>}/>
       <Route path="/student" element={<DashboardLayout mode="student"/>}>
         <Route index element={<CentDashboard/>}/><Route path="preparation" element={<ReadinessPage/>}/>
         <Route path="results" element={<CentResultsPage/>}/><Route path="results/:id" element={<CentResultPage/>}/>
         <Route path="analysis" element={<LearningProgress/>}/><Route path="practice" element={<CentExamPage kind="practice"/>}/><Route path="content" element={<LibraryPage/>}/>
-        <Route path="notes" element={<NotesPage/>}/><Route path="simulators" element={<CentSimulatorsPage/>}/>
-        <Route path="mock-exams" element={<MockExamsPage/>}/><Route path="mock-exams/:id" element={<MockAttemptPage/>}/><Route path="mock-exams/:id/result" element={<MockResultPage/>}/>
+        <Route path="notes" element={<NotesPage/>}/><Route path="simulators" element={<Navigate to="/student/mock-exams" replace/>}/>
+        <Route path="mock-exams" element={<MockExamsPage/>}/>
         <Route path="simulators/test" element={<CentExamPage kind="simulator"/>}/><Route path="simulators/result" element={<Navigate to="/student/results" replace/>}/>
         <Route path="profile" element={<AccountPage/>}/>
       </Route>

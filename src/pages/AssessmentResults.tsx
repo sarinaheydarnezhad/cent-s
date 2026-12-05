@@ -1,10 +1,9 @@
 import { useCallback } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChartNoAxesCombined, CheckCircle2, Clock3, ClipboardCheck, CircleMinus, ListChecks } from 'lucide-react'
+import { ChartNoAxesCombined, CheckCircle2, Clock3, CircleMinus } from 'lucide-react'
 import { cent, dateFa, type ExamOutcome } from '../services/cent'
-import { useAppState } from '../state/AppState'
 import { LoadState, useRemote } from '../components/CentUI'
-import { Badge, Card, ProgressBar } from '../components/UI'
+import { Card, ProgressBar } from '../components/UI'
 import { AssessmentGuidance, AssessmentHero, AssessmentSkeleton, ResultRing, SubjectIcon, TopicLabel } from '../components/AssessmentUI'
 import { studyReturnPath } from '../services/study-return'
 import { PracticeReview } from '../components/PracticeReview'
@@ -27,26 +26,5 @@ export function CentResultPage() {
         {Object.entries(outcome.result.byTopic).map(([topic, result]) => <div className="assessment-breakdown" key={topic}><div className="assessment-value-label"><b><TopicLabel value={topic} curriculum={curriculum.data}/></b><strong>{result.percentage}٪</strong></div><p>{result.correct} پاسخ صحیح از {result.total} سؤال</p><ProgressBar tone="action" label="درصد پاسخ صحیح در مبحث" value={result.percentage}/></div>)}
       </section><section className="card assessment-panel"><h2>مرور پاسخ‌ها</h2><p className="assessment-muted">هر سؤال رو باز کن تا پاسخ صحیح و توضیحش رو ببینی.</p><PracticeReview outcome={outcome}/></section></div>
     </>}
-  </div>
-}
-
-export function CentSimulatorsPage() {
-  const { hasPackage } = useAppState()
-  return <div className="assessment-page simulator-page">
-    <AssessmentHero icon={ClipboardCheck} title="آزمون‌های شبیه‌ساز" description="بعد از مطالعه، با سؤال‌های ترکیبی درس‌ها خودت رو دوباره بسنج."/>
-    <div className="student-simulator-options">
-      <section className="card assessment-panel student-simulator-option">
-        <span className="student-page-icon"><ClipboardCheck aria-hidden="true"/></span>
-        <h2>آزمون جامع با قالب رسمی</h2>
-        <p>شش بخش، ۶۵ سؤال و ۱۴۰ دقیقه با زمان مستقل هر بخش.</p>
-        <Link className="button button-primary" to="/student/mock-exams">آزمون جامع و ادامه تلاش‌های قبلی<ArrowLeft size={17} aria-hidden="true"/></Link>
-      </section>
-      <section className="card assessment-panel student-simulator-option assessment-simulator">
-        <div className="assessment-section-title"><span className="student-page-icon"><ListChecks aria-hidden="true"/></span><Badge tone={hasPackage ? 'learning' : 'neutral'}>{hasPackage ? 'اشتراک فعال' : 'نیازمند اشتراک فعال'}</Badge></div>
-        <h2>مرور ترکیبی درس‌ها — قالب قبلی</h2>
-        <p>درس و مبحث را انتخاب کن. حداکثر ۶۰ دقیقه زمان داری و تعداد سؤال‌ها بعد از آماده‌شدن آزمون مشخص می‌شه.</p>
-        <Link className="button button-secondary" to={hasPackage ? '/student/simulators/test' : '/package'}>{hasPackage ? 'شروع شبیه‌ساز' : 'انتخاب اشتراک مطالعه'}<ArrowLeft size={17} aria-hidden="true"/></Link>
-      </section>
-    </div>
   </div>
 }

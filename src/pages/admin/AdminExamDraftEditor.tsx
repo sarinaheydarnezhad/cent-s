@@ -206,6 +206,7 @@ export function AdminExamDraftEditor({ initial, existing, referenceExam = existi
           const chosen = questions.filter(q => q.subjectId === section.subjectId)
           const title = sectionName(directory.data, section)
           return <section className="admin-review-section" key={section.subjectId}>
+            <ReviewSectionHeader section={section} title={title} selected={chosen.length} editing/>
             <div className="admin-review-bank">
               <Button variant="secondary" fullWidth disabled={busy || bank !== section.subjectId && chosen.length >= section.questionCount}
                 aria-expanded={bank === section.subjectId} onClick={() => setBank(bank === section.subjectId ? null : section.subjectId)}>
@@ -223,7 +224,7 @@ export function AdminExamDraftEditor({ initial, existing, referenceExam = existi
                   <a className="button button-secondary" href={`${import.meta.env.BASE_URL}templates/question-bank-sample.xlsx`} download>
                     <Download size={17} aria-hidden="true"/>دانلود فایل نمونه
                   </a>
-                  <p>سطرهای نمونه در برگه <bdi>Questions</bdi> را با {number(Math.max(0, section.questionCount - chosen.length))} سؤال این بخش جایگزین کنید. سلول‌های <bdi>subject</bdi> و <bdi>kind</bdi> خالی از تنظیمات آزمون پر می‌شوند. اگر بخش مبحث مشخصی دارد، می‌توانید ستون‌های مبحث را هم خالی بگذارید.</p>
+                  <p>سطرهای نمونه در برگه <bdi>Questions</bdi> را با {number(Math.max(0, section.questionCount - chosen.length))} سؤال این بخش جایگزین کنید. سلول‌های <bdi>subject</bdi> و <bdi>kind</bdi> خالی از تنظیمات آزمون پر می‌شوند. ستون‌های <bdi>topic</bdi> و <bdi>topic_id</bdi> اختیاری‌اند. اگر هر دو خالی باشند، مبحث تعیین‌شده برای بخش اعمال می‌شود.</p>
                   <label>فایل اکسل بخش {title}<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy}
                     onChange={event => {
                       const file = event.target.files?.[0]
@@ -241,13 +242,12 @@ export function AdminExamDraftEditor({ initial, existing, referenceExam = existi
                 </>}
               </div>}
             </div>
-            <ReviewSectionHeader section={section} title={title} selected={chosen.length} editing/>
             {chosen.length > 0 && <ol className="admin-exam-preview-questions" role="list">{chosen.map(q => <li key={q.id}>
-              {inline ? <PreviewQuestion question={q}/> : <span dir="auto">{q.text}</span>}
               <div className="admin-actions">
                 {inline && <AdminIconButton action="edit" label="ویرایش سؤال و پاسخ‌ها" disabled={busy} onClick={() => setEditing(q)}/>}
                 <AdminIconButton action="delete" label="حذف سؤال از بخش" disabled={busy} onClick={() => setQuestions(items => items.filter(item => item.id !== q.id))}/>
               </div>
+              {inline ? <PreviewQuestion question={q}/> : <span dir="auto">{q.text}</span>}
             </li>)}</ol>}
           </section>
         })}

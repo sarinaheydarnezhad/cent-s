@@ -169,7 +169,7 @@ export function AdminQuestionsPage() {
           {question.topicId && !directory.data?.topics?.some(topic => topic.id === question.topicId) &&
             <option value={question.topicId}>{question.topic}</option>}
         </select></label>}
-        {!question.topicId && <label>موضوع<input required maxLength={500} readOnly={readonly} value={question.topic} onChange={e => setQuestion({ ...question, topic: e.target.value })}/></label>}
+        {!question.topicId && <label>موضوع (اختیاری)<input maxLength={500} readOnly={readonly} value={question.topic} onChange={e => setQuestion({ ...question, topic: e.target.value })}/></label>}
         <label>سختی<select disabled={readonly} value={question.difficulty} onChange={e => setQuestion({ ...question, difficulty: e.target.value as AdminQuestion['difficulty'] })}>
           <option value="easy">آسان</option><option value="medium">متوسط</option><option value="hard">سخت</option>
         </select></label>
@@ -232,7 +232,7 @@ function QuestionImportDialog({ courses, close, imported }: { courses: { code: s
       <a className="button button-secondary" href={`${import.meta.env.BASE_URL}templates/question-bank-sample.xlsx`} download>
         <Download size={17} aria-hidden="true"/>دانلود فایل نمونه
       </a>
-      <p>هر سطر برگه <bdi>Questions</bdi> یک سؤال است. سطرهای نمونه را با سؤال‌های خودتان جایگزین کنید. حداکثر ۵۰۰ سؤال در هر فایل.</p>
+      <p>هر سطر برگه <bdi>Questions</bdi> یک سؤال است. سطرهای نمونه را با سؤال‌های خودتان جایگزین کنید. ستون‌های <bdi>topic</bdi> و <bdi>topic_id</bdi> اختیاری‌اند. حداکثر ۵۰۰ سؤال در هر فایل.</p>
       {courses.length > 0 && <details><summary>کدهای درس برای ستون <bdi>subject</bdi></summary>
         <ul>{courses.map(course => <li key={course.code}>{course.title} · <code>{course.code}</code></li>)}</ul></details>}
       <label>فایل اکسل<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required disabled={busy}

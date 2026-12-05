@@ -28,8 +28,7 @@ try {
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto(root + '/student/simulators')
-  await page.getByRole('link', { name: 'شروع شبیه‌ساز', exact: true }).click()
+  await page.goto(root + '/student/simulators/test')
   await page.getByLabel('انتخاب درس').selectOption('math')
   await page.getByLabel('انتخاب مبحث').selectOption(topic.id)
   await page.getByLabel('انتخاب درس').selectOption('physics')

@@ -11,7 +11,7 @@ const studentItems = [
   ['/student/preparation', 'آمادگی من', BookOpen],
   ['/student/content', 'کتابخانه من', Layers3],
   ['/student/notes', 'یادداشت‌های من', NotebookPen],
-  ['/student/simulators', 'آزمون‌های شبیه‌ساز', ClipboardCheck],
+  ['/student/mock-exams', 'آزمون‌های شبیه‌ساز', ClipboardCheck],
   ['/student/results', 'نتایج من', BarChart3],
   ['/student/analysis', 'تحلیل شخصی', BrainCircuit],
   ['/student/profile', 'پروفایل', CircleUserRound],
@@ -65,7 +65,7 @@ export function DashboardLayout({ mode }: { mode: 'student' | 'admin' }) {
       <nav className="side-nav" aria-label={mode === 'admin' ? 'ناوبری مدیریت' : 'ناوبری یادگیری'}>
         {items.map(([path, label, Icon], index) => <NavLink key={path} to={path} end={path === `/${mode}`}
           className={({ isActive }) => [
-            (isActive || mode === 'student' && (isMockExam && path === '/student/simulators' || isPractice && path === '/student/preparation')) && 'active',
+            (isActive || mode === 'student' && isPractice && path === '/student/preparation') && 'active',
             mode === 'student' && (index === 4 || index === 7) && 'student-nav-divider',
           ].filter(Boolean).join(' ')}
           onClick={() => { if (open) close() }}><Icon size={19} aria-hidden="true"/><span>{label}</span>{mode === 'admin' && <ChevronLeft className="side-arrow" size={15} aria-hidden="true"/>}</NavLink>)}

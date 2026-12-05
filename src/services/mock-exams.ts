@@ -28,6 +28,7 @@ export const mockExams = {
   access: (id: string) => request<{ activeAttemptId: string | null; orderId: string | null }>(`/assessment/exam-versions/${encodeURIComponent(id)}/access`),
   checkout: (id: string) => request<CheckoutResponse>(`/assessment/exam-versions/${encodeURIComponent(id)}/checkout`, { method: 'POST' }),
   start: (input: { requestId: string; examVersionId: string; configurationRevision: string }) => request<MockState>(root + '/', { method: 'POST', body: JSON.stringify(input) }),
+  resume: () => request<{ attemptId: string | null }>(root + '/resume'),
   state: (id: string) => request<MockState>(`${root}/${id}`),
   content: (id: string) => request<MockContent>(`${root}/${id}/active-section`),
   command: (id: string, command: PendingCommand) => request<MockAcknowledgment>(`${root}/${id}/${command.action === 'answer' ? 'answers' : command.action}`, { method: command.action === 'answer' ? 'PUT' : 'POST', body: JSON.stringify(command.input) }),
@@ -63,17 +64,27 @@ export class MockSession {
   remaining() { return this.value.state ? mockRemaining(this.value.state, this.now() - this.anchor) : 0 }
   private accept(state: MockState, content: MockContent | null = null) {
     this.anchor = this.now()
+    const finished = terminalMock(state)
+    const pending = this.value.pending
+    const sectionClosed = pending && state.activeSectionId && pending.input.sectionId !== state.activeSectionId
+    if (finished || sectionClosed) {
+      // The server has closed this command's section. Its saved answers are authoritative.
+      if (pending) {
+        try { this.storage.removeItem(this.storageKey) } catch { /* Local storage cannot reopen the section. */ }
+      }
+      this.update({ state, content: finished ? null : content, pending: null, error: '' })
+      return
+    }
     this.update({ state, content })
   }
   private async read() {
-    let state = await this.api.state(this.id)
-    if (terminalMock(state)) { this.accept(state); return }
     const content = await this.api.content(this.id)
-    // active-section is an atomic projection of the latest server state. Another
-    // tab or the deadline worker can advance between the two GET requests.
-    if (content.activeSection) state = content.activeSection
-    else if (!content.sectionId) { this.accept(await this.api.state(this.id)); return }
-    if (state.attemptId !== this.id || content.attemptId !== this.id || content.sectionId !== state.activeSectionId || content.revision !== state.revision) throw new Error('وضعیت بخش تغییر کرد؛ دوباره همگام‌سازی کنید.')
+    // The active response contains its own snapshot and reconciles the deadline.
+    // A closed exam has no active snapshot, so read its terminal state separately.
+    const state = content.activeSection ?? await this.api.state(this.id)
+    if (state.attemptId !== this.id || content.attemptId !== this.id) throw new Error('وضعیت بخش تغییر کرد؛ دوباره همگام‌سازی کنید.')
+    if (terminalMock(state)) { this.accept(state); return }
+    if (content.sectionId !== state.activeSectionId || content.revision !== state.revision) throw new Error('وضعیت بخش تغییر کرد؛ دوباره همگام‌سازی کنید.')
     this.accept(state, content)
   }
   async refresh() {
@@ -101,7 +112,8 @@ export class MockSession {
       const response = await this.api.command(this.id, pending)
       if (!response.receipt.accepted || response.receipt.commandId !== pending.input.commandId) throw new Error('Invalid receipt')
       this.storage.removeItem(this.storageKey)
-      this.accept(response.currentState)
+      const currentContent = this.value.content
+      this.accept(response.currentState, response.currentState.activeSectionId === currentContent?.sectionId ? currentContent : null)
       this.update({ pending: null, acknowledgment: pending.action === 'answer' ? 'پاسخ در سرور ذخیره شد.' : 'بخش با تأیید سرور بسته شد.' })
       try { await this.read() } catch { this.update({ error: 'درخواست ثبت شد؛ دریافت وضعیت تازه ممکن نشد. دوباره همگام‌سازی کنید.' }) }
     } catch (e) {

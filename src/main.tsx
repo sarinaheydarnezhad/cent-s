@@ -20,6 +20,7 @@ import './course-catalog.css'
 import './admin.css'
 import './student-profile.css'
 import './student-space.css'
+import './mock-exam-workspace.css'
 
 
 createRoot(document.getElementById('root')!).render(<StrictMode><AppStateProvider><App/></AppStateProvider></StrictMode>)

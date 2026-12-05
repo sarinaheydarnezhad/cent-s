@@ -177,15 +177,15 @@ try {
     await page.getByText('تحلیلت با اولین پاسخ‌ها شکل می‌گیره', { exact: true }).waitFor()
     assert.equal(await page.getByRole('heading', { name: /پیشرفت تأییدشده 0/ }).count(), 0)
     await page.goto(root + '/student/simulators'); await settle(page)
-    assert.ok((await page.locator('.assessment-simulator').innerText()).includes('نیازمند اشتراک فعال'))
-    assert.ok((await page.getByRole('link', { name: 'انتخاب اشتراک مطالعه' }).getAttribute('href')).endsWith('/package'))
+    await page.waitForURL('**/student/mock-exams')
+    await page.getByRole('heading', { name: 'انتخاب آزمون', exact: true }).waitFor()
     await page.goto(root + '/student/simulators/test'); await settle(page)
     await page.getByRole('button', { name: 'شروع آزمون', exact: true }).click()
     await page.getByRole('alert').waitFor()
     assert.equal(await page.locator('.sim-question').count(), 0)
     await context.close()
   }
-  checks.push('First-time/account isolation, unassessed differs from zero, actual restricted simulator link and server denial retained')
+  checks.push('First-time/account isolation, unassessed differs from zero, old simulator landing route redirects, and direct legacy simulator access remains restricted')
 
   {
     const { context, page } = await contextFor(learner.token, 'light', 390)

@@ -106,13 +106,13 @@ export function AdminAssessmentReviewPage() {
         referenceExam={assessment.draft.template ? assessment.version : undefined}
         revisionDraft={!assessment.draft.template || assessment.version.status !== 'DRAFT'}
         close={() => { changeMode(false); remote.reload() }} saved={saved}/> : assessment.draft ? <>
-        <section className="admin-panel"><ExamDraftPreview draft={assessment.draft}/></section>
-        <div className="admin-actions">
-          {assessment.version.status !== 'ARCHIVED' && <Button onClick={() => changeMode(true)}>ویرایش سؤال‌ها و پاسخ‌ها</Button>}
-          {assessment.version.status === 'PUBLISHED' && <Button variant="secondary" onClick={() => setOperation('archive')}>بایگانی آزمون</Button>}
-        </div>
         {assessment.version.status === 'DRAFT' && assessment.draft.template && <ExamPricing key={id} version={assessment.version} published={remote.reload}/>}
         {assessment.version.status !== 'DRAFT' && <p>{accessLabel(assessment.draft)}</p>}
+        {assessment.version.status !== 'ARCHIVED' && <div className="admin-actions admin-exam-review-actions">
+          <Button onClick={() => changeMode(true)}>ویرایش سؤال‌ها و پاسخ‌ها</Button>
+          {assessment.version.status === 'PUBLISHED' && <Button variant="secondary" onClick={() => setOperation('archive')}>بایگانی آزمون</Button>}
+        </div>}
+        <section className="admin-panel"><ExamDraftPreview draft={assessment.draft}/></section>
       </> : <section className="admin-panel">
         <OfficialVersion detail={assessment} setOperation={setOperation} reload={remote.reload}/>
       </section>}
@@ -202,8 +202,8 @@ function OfficialVersion({ detail, setOperation, reload }: { detail: AssessmentD
         <p>{courseTitle(courses.data, question.subjectId)} · {question.difficulty}</p>
         {sections.length > 0 && <p>{sections.map(item => `${item.sectionKey}: ${item.status}`).join(' · ')}</p>}
         {passage && <p dir="auto">{passage.text}</p>}
-        <PreviewQuestions questions={[preview]}/>
         {version.status !== 'ARCHIVED' && <Button variant="secondary" onClick={() => setEditing(preview)}>ویرایش سؤال</Button>}
+        <PreviewQuestions questions={[preview]}/>
       </section>
     })}
     {editing && <ExamQuestionEdit question={editing} examId={version.id} revision={version.revision} fixedOptionCount={5}
