@@ -19,8 +19,11 @@ export function CentExamPage({ kind = 'diagnostic' }: { kind?: 'diagnostic' | 's
   const returnToStudy = studyReturnPath(params.get('returnTo'))
   const catalog = useRemote(cent.curriculum)
   const [course, setCourse] = useState(params.get('course') || '')
-  const [topic, setTopic] = useState(params.get('topic') || '')
-  const storageKey = `cent:exam:${user?.id}:${kind}:${course}:${topic}${assessment ? ':' + assessment : ''}`
+  const [topics, setTopics] = useState(() => {
+    const topic = params.get('topic')
+    return topic ? [topic] : []
+  })
+  const storageKey = `cent:exam:${user?.id}:${kind}:${course}:${[...topics].sort().join(',')}${assessment ? ':' + assessment : ''}`
   const [attempt, setAttempt] = useState<ExamAttempt | null>(null)
   const [answers, setAnswers] = useState<AnswerMap>({})
   const [index, setIndex] = useState(0)
@@ -50,7 +53,7 @@ export function CentExamPage({ kind = 'diagnostic' }: { kind?: 'diagnostic' | 's
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }}/>
   async function start() {
     setBusy(true); setError('')
-    try { setAttempt(assessment ? await cent.startReviewedAssessment(assessment, requestId.current) : await cent.startExam(kind, requestId.current, course || undefined, topic || undefined)); setIndex(0); setAnswers({}) }
+    try { setAttempt(assessment ? await cent.startReviewedAssessment(assessment, requestId.current) : await cent.startExam(kind, requestId.current, course || undefined, topics.length > 1 ? topics : topics[0])); setIndex(0); setAnswers({}) }
     catch (e) { setError(e instanceof Error ? e.message : 'آزمون آماده نشد.') } finally { setBusy(false) }
   }
   async function submit() {
@@ -63,5 +66,5 @@ export function CentExamPage({ kind = 'diagnostic' }: { kind?: 'diagnostic' | 's
       navigate(`/student/results/${attempt.id}${returnToStudy ? `?returnTo=${encodeURIComponent(returnToStudy)}` : ''}`)
     } catch (e) { setError(e instanceof Error ? e.message : 'ثبت نتیجه انجام نشد؛ پاسخ‌هایت حفظ شده‌اند.'); setBusy(false) }
   }
-  return <>{kind === 'practice' && !attempt && !assessment && <ReviewedAssessmentPicker/>}<ExamExperience kind={kind} returnToStudy={returnToStudy} catalog={catalog} course={course} setCourse={setCourse} topic={topic} setTopic={setTopic} configurationChanged={() => { requestId.current = crypto.randomUUID() }} attempt={attempt} answers={answers} setAnswers={setAnswers} index={index} setIndex={setIndex} busy={busy} error={error} remaining={remaining} start={start} submit={submit} restart={() => { sessionStorage.removeItem(storageKey); requestId.current = crypto.randomUUID(); setAttempt(null) }}/></>
+  return <>{kind === 'practice' && !attempt && !assessment && <ReviewedAssessmentPicker/>}<ExamExperience kind={kind} returnToStudy={returnToStudy} catalog={catalog} course={course} setCourse={setCourse} topics={topics} setTopics={setTopics} configurationChanged={() => { requestId.current = crypto.randomUUID() }} attempt={attempt} answers={answers} setAnswers={setAnswers} index={index} setIndex={setIndex} busy={busy} error={error} remaining={remaining} start={start} submit={submit} restart={() => { sessionStorage.removeItem(storageKey); requestId.current = crypto.randomUUID(); setAttempt(null) }}/></>
 }

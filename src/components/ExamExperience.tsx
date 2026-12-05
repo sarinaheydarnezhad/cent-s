@@ -7,13 +7,14 @@ import { LoadState } from './CentUI'
 import { AssessmentHero, AssessmentSkeleton, TopicLabel } from './AssessmentUI'
 import { Badge, Notice, ProgressBar } from './UI'
 
-export function ExamExperience({ kind, returnToStudy, catalog, course, setCourse, topic, setTopic, configurationChanged, attempt, answers, setAnswers, index, setIndex, busy, error, remaining, start, submit, restart }: {
+export function ExamExperience({ kind, returnToStudy, catalog, course, setCourse, topics, setTopics, configurationChanged, attempt, answers, setAnswers, index, setIndex, busy, error, remaining, start, submit, restart }: {
   kind: 'diagnostic' | 'practice' | 'simulator'; returnToStudy: string | null; catalog: { data: Curriculum | null; busy: boolean; error: string; reload: () => void };
-  course: string; setCourse: Dispatch<SetStateAction<string>>; topic: string; setTopic: Dispatch<SetStateAction<string>>; configurationChanged: () => void;
+  course: string; setCourse: Dispatch<SetStateAction<string>>; topics: string[]; setTopics: Dispatch<SetStateAction<string[]>>; configurationChanged: () => void;
   attempt: ExamAttempt | null; answers: AnswerMap; setAnswers: Dispatch<SetStateAction<AnswerMap>>; index: number; setIndex: Dispatch<SetStateAction<number>>;
   busy: boolean; error: string; remaining: number; start: () => void; submit: () => void; restart: () => void;
 }) {
-  const title = kind === 'diagnostic' ? 'آزمون تعیین سطح' : kind === 'practice' ? 'تمرین مبحث' : 'آزمون شبیه‌ساز'
+  const isDiagnostic = kind === 'diagnostic'
+  const title = isDiagnostic ? 'آزمون تعیین سطح' : kind === 'practice' ? 'تمرین مبحث' : 'آزمون شبیه‌ساز'
   const question = attempt?.questions[index]
   const passage = question?.passageId ? attempt?.passages?.find(p => p.id === question.passageId) : null
   const missingPassage = Boolean(question?.passageId && !passage)
@@ -25,7 +26,46 @@ export function ExamExperience({ kind, returnToStudy, catalog, course, setCourse
     <div className="assessment-topline"><Link className="back-link" to={returnToStudy || '/student'}>{returnToStudy ? 'بازگشت به مطالعه' : 'بازگشت به پنل'}</Link></div>
     {!attempt ? <><AssessmentHero icon={ListChecks} title={title} description="درس و مبحثت رو انتخاب کن؛ بعد از ثبت پاسخ‌ها، نتیجه و پیشنهاد ادامه رو می‌بینی."/>
       {error && <Notice tone="error" live="assertive">{error}</Notice>}
-      <section className="card assessment-setup"><div><h2>با آرامش شروع کن</h2><div className="assessment-config"><label className="cent-section-select">درس<select aria-label="انتخاب درس" value={course} onChange={e => { setCourse(e.target.value); setTopic(''); configurationChanged() }}><option value="">همه درس‌ها</option>{availableCourses?.map(c => <option key={c.code} value={c.code}>{c.title}</option>)}</select></label><label className="cent-section-select">مبحث<select aria-label="انتخاب مبحث" value={topic} onChange={e => { setTopic(e.target.value); configurationChanged() }}><option value="">همه مباحث</option>{availableTopics?.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label></div>
+      <section className="card assessment-setup"><div><h2>با آرامش شروع کن</h2>
+        <div className="assessment-config">
+          <label className="cent-section-select">درس
+            <select aria-label="انتخاب درس" value={course} disabled={busy} onChange={e => { setCourse(e.target.value); setTopics([]); configurationChanged() }}>
+              <option value="">همه درس‌ها</option>
+              {availableCourses?.map(c => <option key={c.code} value={c.code}>{c.title}</option>)}
+            </select>
+          </label>
+          {isDiagnostic ? <div className="cent-section-select">
+            <span>مبحث</span>
+            <details className="assessment-topic-picker">
+              <summary>{topics.length ? `${topics.length.toLocaleString('fa-IR')} مبحث انتخاب شده` : 'همه مباحث'}</summary>
+              <div className="assessment-topic-options">
+                <button className="button button-ghost" type="button" disabled={busy || !topics.length} onClick={() => { setTopics([]); configurationChanged() }}>همه مباحث</button>
+                {availableCourses?.map(c => {
+                  const courseTopics = availableTopics?.filter(t => t.courseCode === c.code)
+                  if (!courseTopics?.length) return null
+                  return <fieldset key={c.code} disabled={busy}>
+                    <legend>{c.title}</legend>
+                    {courseTopics.map(t => <label key={t.id}>
+                      <input type="checkbox" value={t.id} checked={topics.includes(t.id)} onChange={e => {
+                        const checked = e.target.checked
+                        setTopics(previous => checked ? [...previous, t.id] : previous.filter(id => id !== t.id))
+                        configurationChanged()
+                      }}/>{t.title}
+                    </label>)}
+                  </fieldset>
+                })}
+              </div>
+            </details>
+          </div> : <label className="cent-section-select">مبحث
+            <select aria-label="انتخاب مبحث" value={topics[0] ?? ''} disabled={busy} onChange={e => {
+              setTopics(e.target.value ? [e.target.value] : [])
+              configurationChanged()
+            }}>
+              <option value="">همه مباحث</option>
+              {availableTopics?.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+            </select>
+          </label>}
+        </div>
         {catalog.busy ? <AssessmentSkeleton label="در حال دریافت گزینه‌های آزمون…"/> : <LoadState {...catalog} retry={catalog.reload}/>}
         <button className="button button-primary" disabled={busy} aria-busy={busy} onClick={start}>{busy ? 'در حال آماده‌سازی…' : 'شروع آزمون'}</button>
       </div><aside className="assessment-instructions"><h3>پیش از شروع</h3><p><Clock3 aria-hidden="true"/> برای هر تلاش، حداکثر ۶۰ دقیقه زمان داری.</p><p><ListChecks aria-hidden="true"/> تعداد سؤال‌ها بعد از آماده شدن آزمون مشخص می‌شه.</p><p>می‌تونی بین سؤال‌ها جابه‌جا بشی یا پاسخت رو پاک کنی. نتیجه بعد از ثبت پاسخ‌ها نمایش داده می‌شه.</p><p>پاسخ‌ها تا زمان ثبت، در همین مرورگر حفظ می‌شن.</p>{kind === 'simulator' && <p>شبیه‌ساز به اشتراک فعال نیاز داره.</p>}</aside></section></> : question && <>

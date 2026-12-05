@@ -6,7 +6,7 @@ import { ConfirmationDialog } from '../../components/Dialog'
 import { Button, EmptyState, Notice } from '../../components/UI'
 import { admin, statusLabel, type AdminAssessment } from '../../services/admin'
 import { cent, centRequest, courseTitle } from '../../services/cent'
-import { examKinds } from '../../services/mock-exams'
+import { examKinds, type ExamKind } from '../../services/mock-exams'
 import { AdminExamDraftEditor, ExamDraftPreview, ExamTemplatesDialog, ExamQuestionEdit, PreviewQuestions, type DraftQuestion, type ExamDraft } from './AdminExamDraftEditor'
 import { AdminRecordActions } from './AdminRecordActions'
 import { AdminIconLink, AdminPageHeader, AdminTable } from './AdminUI'
@@ -29,21 +29,25 @@ export function AdminAssessmentsPage() {
   const [page, setPage] = useState(0)
   const load = useCallback(() => centRequest<AdminAssessment[]>(`/admin/assessments?offset=${page * pageSize}&limit=${pageSize + 1}`), [page])
   const remote = useRemote(load)
-  const [selection, setSelection] = useState<'create' | 'templates' | null>(null)
+  const [selection, setSelection] = useState<ExamKind | 'templates' | null>(null)
   const navigate = useNavigate()
   const rows = remote.data?.slice(0, pageSize) ?? []
   const more = (remote.data?.length ?? 0) > pageSize
 
   return <>
     <AdminPageHeader title="نسخه‌های آزمون" description="ساختار هر کاربرد را تنظیم کنید و آزمون را از بانک سؤال بسازید."
-      action={<div className="admin-actions"><Button variant="secondary" onClick={() => setSelection('templates')}>ساختار آزمون‌ها</Button><Button onClick={() => setSelection('create')}><Plus size={17} aria-hidden="true"/>افزودن آزمون</Button></div>}/>
+      action={<div className="admin-actions">
+        <Button variant="secondary" onClick={() => setSelection('templates')}>ساختار آزمون‌ها</Button>
+        <Button variant="secondary" onClick={() => setSelection('diagnostic')}><Plus size={17} aria-hidden="true"/>افزودن آزمون تعیین سطح</Button>
+        <Button onClick={() => setSelection('simulator')}><Plus size={17} aria-hidden="true"/>افزودن آزمون</Button>
+      </div>}/>
     <LoadState {...remote} retry={remote.reload}/>
     {remote.data && (rows.length ? <AdminTable label="نسخه‌های آزمون">
       <thead><tr><th>نسخه</th><th>وضعیت</th><th>شروع جدید</th><th>پیکربندی</th><th className="admin-action-cell">اقدامات</th></tr></thead>
       <tbody>{rows.map(row => {
         const encoded = encodeURIComponent(row.id)
         return <tr key={row.id}>
-          <td>{row.label && <div>{row.label}</div>}<bdi>{row.id}</bdi></td>
+          <td><bdi>{row.label || 'آزمون بدون عنوان'}</bdi></td>
           <td>{statusLabel(row.status)}</td>
           <td>{row.availableForNewStarts ? 'فعال' : 'بسته'}</td>
           <td>{row.custom ? (row.kind ? examKinds[row.kind] : 'پیش‌نویس قدیمی') : <bdi>{row.configurationRevision}</bdi>}</td>
@@ -51,9 +55,9 @@ export function AdminAssessmentsPage() {
             <AdminIconLink label="بررسی آزمون" to={`/admin/assessments/${encoded}`}/>
             {row.custom && (row.status === 'DRAFT' || row.status === 'PUBLISHED') &&
               <Link className="button button-secondary" to={`/admin/assessments/${encoded}?edit=1`}>ویرایش</Link>}
-            {(!row.custom || row.status === 'DRAFT') && <AdminRecordActions label={row.label || row.id}
+            {(!row.custom || row.status === 'DRAFT') && <AdminRecordActions label={row.label || 'آزمون بدون عنوان'}
               path={row.custom ? `/admin/assessment-drafts/${encoded}` : `/admin/exam-versions/${encoded}`}
-              fields={!row.custom && row.status === 'DRAFT' ? [{ name: 'title', label: 'عنوان آزمون', value: row.label || row.id, maxLength: 120 }] : undefined}
+              fields={!row.custom && row.status === 'DRAFT' ? [{ name: 'title', label: 'عنوان آزمون', value: row.label || '', maxLength: 120 }] : undefined}
               afterChange={remote.reload}/>}
           </div></td>
         </tr>
@@ -65,7 +69,8 @@ export function AdminAssessmentsPage() {
     </nav>}
 
     {selection === 'templates' && <ExamTemplatesDialog close={() => setSelection(null)}/>}
-    {selection === 'create' && <AdminExamDraftEditor close={() => setSelection(null)} saved={id => navigate(`/admin/assessments/${encodeURIComponent(id)}`)}/>}
+    {(selection === 'simulator' || selection === 'diagnostic') &&
+      <AdminExamDraftEditor initialKind={selection} close={() => setSelection(null)} saved={id => navigate(`/admin/assessments/${encodeURIComponent(id)}`)}/>}
   </>
 }
 

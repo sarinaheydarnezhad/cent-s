@@ -28,7 +28,7 @@ export function CourseCartDialog({ cart, onClose }: { cart: CartSelection[]; onC
     const course = selection.isPackage ? null : subjects.find(item => item.subjectId === selection.id)
     const pack = selection.isPackage ? remote.data?.packages?.find(item => item.id === selection.id) : null
     const item = course ?? pack
-    const available = course?.available || pack?.active && pack.subjectIds.every(id =>
+    const available = course?.available || pack?.active && pack.examsAvailable !== false && pack.subjectIds.every(id =>
       subjects.some(subject => subject.subjectId === id && subject.available))
     const subjectIds = selection.isPackage ? pack?.subjectIds ?? [] : [selection.id]
     const alreadyOwned = subjectIds.some(id =>

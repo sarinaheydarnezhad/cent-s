@@ -46,7 +46,7 @@ export function SubjectCatalogPage() {
     hasCoursePurchase(library, subject.subjectId, subject.trainingId, now)).map(subject => subject.subjectId))
   const packages = (remote.data?.packages ?? []).filter(pack => pack.active).map(pack => ({
     ...pack,
-    purchasable: pack.plans.length > 0 && pack.subjectIds.every(id => subjects.some(subject => subject.subjectId === id && subject.available)),
+    purchasable: pack.plans.length > 0 && pack.examsAvailable !== false && pack.subjectIds.every(id => subjects.some(subject => subject.subjectId === id && subject.available)),
   }))
   const focus = params.get('subjects')
   useEffect(() => {
@@ -66,11 +66,12 @@ export function SubjectCatalogPage() {
         return <article className="subject-course-card" key={pack.id}>
           <header className="subject-course-heading"><h3>{pack.title}</h3></header>
           <div className="subject-course-content"><ul>{pack.subjectIds.map(id =>
-            <li key={id}>{subjects.find(subject => subject.subjectId === id)?.title ?? id}</li>)}</ul></div>
+            <li key={id}>{subjects.find(subject => subject.subjectId === id)?.title ?? id}</li>)}
+            {pack.examTitles?.map((title, index) => <li key={pack.examVersionIds?.[index] ?? index}>{title} · یک بار شرکت در آزمون</li>)}</ul></div>
           <footer className="subject-course-footer">
             {pack.plans.length > 0 && <CoursePurchaseOptions title={pack.title} plans={pack.plans} disabled={!pack.purchasable || containsOwnedCourse || checkingAccess}
               onAdd={months => add({ id: pack.id, months, isPackage: true }, pack.title, pack.subjectIds)}/>}
-            {!pack.purchasable && <Badge tone="warning">{pack.plans.length ? 'درس‌های بسته هنوز آماده نیست' : 'قیمت بسته هنوز تعیین نشده است'}</Badge>}
+            {!pack.purchasable && <Badge tone="warning">{pack.plans.length ? 'محتوای بسته هنوز آماده نیست' : 'قیمت بسته هنوز تعیین نشده است'}</Badge>}
             {containsOwnedCourse && <Badge tone="warning">به یکی از درس‌های این بسته از قبل دسترسی داری.</Badge>}
           </footer>
         </article>

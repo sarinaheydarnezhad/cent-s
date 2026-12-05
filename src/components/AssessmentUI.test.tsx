@@ -3,14 +3,46 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { ExamExperience } from './ExamExperience'
 import { AssessmentGuidance, ResultRing } from './AssessmentUI'
+import type { Curriculum } from '../services/cent'
 import type { AIAnalysis } from '../types'
 
 const noop = () => {}
 const attempt = { id: 'attempt', kind: 'practice', expiresAt: '2030-01-01', questions: [{ id: 'question', subject: 'math', topic: 'جبر', difficulty: 'easy' as const, text: 'x² = 4', options: ['x = 2', 'x = 4'] }] }
 function exam(answers: Record<string, number | null>, remaining = 120, busy = false) {
-  return renderToStaticMarkup(<MemoryRouter><ExamExperience kind="practice" returnToStudy={null} catalog={{ data: null, busy: false, error: '', reload: noop }} course="math" setCourse={noop} topic="" setTopic={noop} configurationChanged={noop} attempt={attempt} answers={answers} setAnswers={noop} index={0} setIndex={noop} busy={busy} error="" remaining={remaining} start={noop} submit={noop} restart={noop}/></MemoryRouter>)
+  return renderToStaticMarkup(<MemoryRouter><ExamExperience kind="practice" returnToStudy={null} catalog={{ data: null, busy: false, error: '', reload: noop }} course="math" setCourse={noop} topics={[]} setTopics={noop} configurationChanged={noop} attempt={attempt} answers={answers} setAnswers={noop} index={0} setIndex={noop} busy={busy} error="" remaining={remaining} start={noop} submit={noop} restart={noop}/></MemoryRouter>)
 }
 describe('assessment presentation boundaries', () => {
+  it('uses non-selectable course headings in the placement topic picker and respects course links', () => {
+    const data: Curriculum = {
+      courses: [
+        { code: 'math', title: 'ریاضی', trainingId: 'math' },
+        { code: 'physics', title: 'فیزیک', trainingId: 'physics' },
+      ],
+      topics: [
+        { id: 'algebra', chapterId: 'math', courseCode: 'math', title: 'جبر', questionCount: 2 },
+        { id: 'motion', chapterId: 'physics', courseCode: 'physics', title: 'حرکت', questionCount: 2 },
+      ],
+      chapters: [],
+      documents: [],
+    }
+    const setup = (course: string, topics: string[] = []) => renderToStaticMarkup(<MemoryRouter><ExamExperience
+      kind="diagnostic" returnToStudy={null} catalog={{ data, busy: false, error: '', reload: noop }}
+      course={course} setCourse={noop} topics={topics} setTopics={noop} configurationChanged={noop}
+      attempt={null} answers={{}} setAnswers={noop} index={0} setIndex={noop}
+      busy={false} error="" remaining={120} start={noop} submit={noop} restart={noop}
+    /></MemoryRouter>)
+
+    const allCourses = setup('')
+    expect(allCourses).toContain('<summary>همه مباحث</summary>')
+    expect(allCourses).toMatch(/<legend>ریاضی<\/legend><label><input[^>]*value="algebra"[^>]*\/>جبر/)
+    expect(allCourses).toMatch(/<legend>فیزیک<\/legend><label><input[^>]*value="motion"[^>]*\/>حرکت/)
+    expect(allCourses).toContain('aria-label="انتخاب درس"')
+    expect(setup('math')).not.toContain('value="motion"')
+    const selected = setup('', ['algebra', 'motion'])
+    expect(selected).toContain('<summary>۲ مبحث انتخاب شده</summary>')
+    expect(selected.match(/checked=""/g)).toHaveLength(2)
+  })
+
   it('makes selection accessible without presenting it as correct', () => {
     const html = exam({ question: 1 })
     expect(html).toContain('aria-pressed="true"')

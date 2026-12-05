@@ -307,4 +307,4 @@ export function AdminSettingsPage() {
     </div>}
   </>
 }
-export function AdminProductsPage() { return <><AdminPageHeader title="محصولات" description="قیمت و مدت دسترسی دوره‌ها و بسته‌های آموزشی را مدیریت کنید."/><SubjectOffersAdmin/></> }
+export function AdminProductsPage() { return <><AdminPageHeader title="محصولات" description="دوره‌ها، تست‌های شبیه‌ساز و بسته‌های آموزشی را مدیریت کنید."/><SubjectOffersAdmin/></> }

@@ -166,7 +166,7 @@ function MockBefore({ id }: { id: string }) {
   const navigate = useNavigate()
   const load = useCallback(async () => {
     const configuration = await mockExams.configuration(id)
-    const access = (configuration.priceRial ?? 0) > 0 ? await mockExams.access(id) : null
+    const access = configuration.packageOnly || (configuration.priceRial ?? 0) > 0 ? await mockExams.access(id) : null
     return { configuration, access }
   }, [id])
   const remote = useRemote(load)
@@ -179,16 +179,17 @@ function MockBefore({ id }: { id: string }) {
   const [error, setError] = useState('')
   const configuration = remote.data?.configuration
   const access = remote.data?.access
-  const canStart = configuration?.availableForNewStarts && (!access || access.orderId)
+  const attemptCredit = access?.packageAttemptId || access?.orderId
+  const canStart = configuration?.availableForNewStarts && (!access || !!attemptCredit)
   if (access?.activeAttemptId) return <Navigate to={`/student/mock-exams/${access.activeAttemptId}`} replace/>
 
   async function start() {
     if (busy || !user || !configuration || !canStart || !agreed || remaining) return
     setBusy(true); setError('')
     try {
-      const identity = access?.orderId ? null : mockStartIdentity(user.id, configuration, mockStorage)
+      const identity = attemptCredit ? null : mockStartIdentity(user.id, configuration, mockStorage)
       const state = await mockExams.start(identity?.input ?? {
-        requestId: access!.orderId!, examVersionId: configuration.examVersionId, configurationRevision: configuration.configurationRevision,
+        requestId: attemptCredit!, examVersionId: configuration.examVersionId, configurationRevision: configuration.configurationRevision,
       })
       if (identity) mockStorage.removeItem(identity.key)
       navigate(`/student/mock-exams/${state.attemptId}`, { replace: true })

@@ -6,7 +6,7 @@ import type { ExamAttempt } from '../services/cent'
 
 const noop = () => {}
 function render(attempt: ExamAttempt) {
-  return renderToStaticMarkup(<MemoryRouter><ExamExperience kind="practice" returnToStudy={null} catalog={{ data: null, busy: false, error: '', reload: noop }} course="reading" setCourse={noop} topic="" setTopic={noop} configurationChanged={noop} attempt={attempt} answers={{}} setAnswers={noop} index={0} setIndex={noop} busy={false} error="" remaining={300} start={noop} submit={noop} restart={noop}/></MemoryRouter>)
+  return renderToStaticMarkup(<MemoryRouter><ExamExperience kind="practice" returnToStudy={null} catalog={{ data: null, busy: false, error: '', reload: noop }} course="reading" setCourse={noop} topics={[]} setTopics={noop} configurationChanged={noop} attempt={attempt} answers={{}} setAnswers={noop} index={0} setIndex={noop} busy={false} error="" remaining={300} start={noop} submit={noop} restart={noop}/></MemoryRouter>)
 }
 const attempt: ExamAttempt = { id: 'attempt', kind: 'practice', expiresAt: '2027-01-01', contentContract: 'passage-v1', passages: [{ id: 'passage', text: 'A shared original text.\n\nIts second paragraph.' }], questions: [{ id: 'q', subject: 'reading', topic: 'Inference', difficulty: 'medium', text: 'Which inference is supported?', options: ['One', 'Two', 'Three', 'Four', 'Five'], passageId: 'passage' }] }
 

@@ -123,10 +123,12 @@ export const cent = {
   deleteNote: (note: StudyNote) => centRequest<void>(`/notes/${note.id}?revision=${note.revision}`, { method: 'DELETE' }),
   progress: (id: string, page: number) => centRequest<StudyProgress>(`/documents/${id}/progress`, { method: 'PUT', body: JSON.stringify({ page }) }),
   verify: (id: string) => post<{ paid: boolean }>(`/me/orders/${id}/verify`, {}),
-  startExam: async (kind: string, requestId: string, course?: string, topicId?: string) => {
+  startExam: async (kind: string, requestId: string, course?: string, topicSelection?: string | string[]) => {
+    const topicId = typeof topicSelection === 'string' ? topicSelection : undefined
+    const topicIds = Array.isArray(topicSelection) ? topicSelection : undefined
     const curriculum = kind === 'practice' ? await loadCurriculum() : null
     const passageAware = curriculum?.topics.some(t => (!course || t.courseCode === course) && (!topicId || t.id === topicId) && t.contentContract === 'passage-v1')
-    return post<ExamAttempt>('/attempts/', { kind, requestId, course, topicId, ...(passageAware ? { contentContract: 'passage-v1' } : {}) })
+    return post<ExamAttempt>('/attempts/', { kind, requestId, course, topicId, topicIds, ...(passageAware ? { contentContract: 'passage-v1' } : {}) })
   },
   submitExam: (id: string, answers: Record<string, number | null>) => post<ExamOutcome>(`/attempts/${id}/submit`, { answers }),
   reviewedAssessments: () => centRequest<{ id: string; subject: string; title: string; durationMinutes: number; questionCount: number }[]>('/reviewed-assessments/'),

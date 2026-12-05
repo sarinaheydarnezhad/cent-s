@@ -98,8 +98,9 @@ export function ExamDraftPreview({ draft }: { draft: ExamDraft }) {
   </div>
 }
 
-export function AdminExamDraftEditor({ initial, existing, referenceExam = existing, revisionDraft = false, inline = false, close, saved }: {
+export function AdminExamDraftEditor({ initial, initialKind = 'simulator', existing, referenceExam = existing, revisionDraft = false, inline = false, close, saved }: {
   initial?: ExamDraft
+  initialKind?: ExamKind
   existing?: { id: string; revision: number }
   referenceExam?: { id: string; revision: number }
   revisionDraft?: boolean
@@ -111,7 +112,7 @@ export function AdminExamDraftEditor({ initial, existing, referenceExam = existi
   const [requestId] = useState(() => crypto.randomUUID())
   const templates = useRemote(loadTemplates)
   const directory = useRemote(cent.coursesWithTopics)
-  const [kind, setKind] = useState<ExamKind>(initial?.template?.kind ?? 'simulator')
+  const [kind, setKind] = useState<ExamKind>(initial?.template?.kind ?? initialKind)
   const [label, setLabel] = useState(initial?.label ?? '')
   const [revision, setRevision] = useState(referenceExam?.revision)
   const [linked, setLinked] = useState(() => new Set(initial?.questions.map(q => q.bankQuestionId)))

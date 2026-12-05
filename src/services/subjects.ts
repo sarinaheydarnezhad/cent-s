@@ -2,7 +2,7 @@ import { centRequest, type CheckoutResponse, type PurchaseOrder, type Training }
 
 export interface ContentCounts { chapters: number; topics: number; lessons: number; exercises: number; questions: number }
 export interface SalePlan { months: number; priceRial: number; salePriceRial: number | null }
-export interface StorePackage { id: string; title: string; subjectIds: string[]; plans: SalePlan[]; active: boolean }
+export interface StorePackage { id: string; title: string; subjectIds: string[]; plans: SalePlan[]; active: boolean; examVersionIds?: string[]; examTitles?: string[]; examsAvailable?: boolean }
 export interface CartSelection { id: string; months: number; isPackage: boolean }
 export interface CartItem { selection: CartSelection; title: string; subjectIds: string[]; plan: SalePlan }
 export interface Subject { subjectId: string; title: string; englishTitle: string; description: string; trainingId: string | null; priceRial: number; available: boolean; status: string; published: ContentCounts; reviewed: ContentCounts; draft: ContentCounts; plans: SalePlan[] }

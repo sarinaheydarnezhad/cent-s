@@ -59,6 +59,7 @@ export function useAddToCourseCart(packages: StorePackage[]) {
   const notify = useOutletContext<CartFeedback>()
   return (selection: CartSelection, title: string, subjectIds: string[]) => {
     let warning = ''
+    const examIds = selection.isPackage ? packages.find(pack => pack.id === selection.id)?.examVersionIds ?? [] : []
     updateCourseCart(cart => {
       const key = cartKey(selection)
       if (cart.some(item => cartKey(item) === key)) {
@@ -71,6 +72,11 @@ export function useAddToCourseCart(packages: StorePackage[]) {
       })
       if (conflict) {
         warning = 'یکی از درس‌های این گزینه در سبد خرید است. ابتدا گزینهٔ قبلی را حذف کن.'
+        return cart
+      }
+      if (examIds.length > 0 && cart.some(item => item.isPackage && packages
+        .find(pack => pack.id === item.id && pack.active)?.examVersionIds?.some(id => examIds.includes(id)))) {
+        warning = 'یکی از آزمون‌های این بسته از قبل در سبد خرید است.'
         return cart
       }
       return [...cart, selection]

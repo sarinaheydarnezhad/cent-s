@@ -28,13 +28,14 @@ export function MockExamsPage() {
   const getDetails = useCallback(async () => {
     if (!examId) return null
     const configuration = await mockExams.configuration(examId)
-    const access = (configuration.priceRial ?? 0) > 0 ? await mockExams.access(examId) : null
+    const access = configuration.packageOnly || (configuration.priceRial ?? 0) > 0 ? await mockExams.access(examId) : null
     return { configuration, access }
   }, [examId])
   const details = useRemote(getDetails)
   const current = details.data?.configuration.examVersionId === examId ? details.data : null
   const { configuration, access } = current ?? {}
   const paid = (configuration?.priceRial ?? 0) > 0
+  const attemptCredit = access?.packageAttemptId || access?.orderId
   function selectExam(id: string) {
     if (busy || id === examId) return
     setSelectedId(id); setError('')
@@ -61,7 +62,8 @@ export function MockExamsPage() {
         <span className="student-exam-option-name"><ListChecks size={22} aria-hidden="true"/><strong dir="auto">{v.label}</strong></span>
         <span className="student-exam-badges" id={`exam-version-${v.examVersionId}-badges`}>
           <Badge tone="neutral"><FlaskConical size={16} aria-hidden="true"/>{examKinds[v.kind ?? 'simulator']}</Badge>
-          {v.subscriptionOnly ? <Badge><TicketCheck size={16} aria-hidden="true"/>مشمول اشتراک</Badge> :
+          {v.packageOnly ? <Badge><TicketCheck size={16} aria-hidden="true"/>در بسته آموزشی</Badge> :
+            v.subscriptionOnly ? <Badge><TicketCheck size={16} aria-hidden="true"/>مشمول اشتراک</Badge> :
             (v.priceRial ?? 0) > 0 ? <Badge><ShoppingCart size={16} aria-hidden="true"/>خرید تک‌آزمون</Badge> : v.kind && <Badge>رایگان</Badge>}
         </span>
       </button>)}</div>}
@@ -93,9 +95,12 @@ export function MockExamsPage() {
               <p>هزینه هر تلاش{' '}{configuration.discountPriceRial && <><del>{toman(configuration.priceRial!)}</del>{' '}</>}
                 <strong>{toman(configuration.discountPriceRial ?? configuration.priceRial!)}</strong></p>)}
             {access?.activeAttemptId ? <Link className="button button-primary" to={`/student/mock-exams/${access.activeAttemptId}`}>ادامه آزمون</Link>
-              : paid && !access?.orderId ? <Button loading={busy} onClick={() => void checkout()}><CreditCard size={19} aria-hidden="true"/>{noPayment ? 'ثبت یک بار شرکت' : 'خرید یک بار شرکت'}</Button>
+              : configuration.packageOnly && !attemptCredit ? <Link className="button button-primary" to="/package#store-packages">مشاهده بسته‌های آموزشی</Link>
+              : paid && !attemptCredit ? access?.canPurchase === false
+                ? <Notice tone="warning">فروش تک‌آزمون در دسترس نیست.</Notice>
+                : <Button loading={busy} onClick={() => void checkout()}><CreditCard size={19} aria-hidden="true"/>{noPayment ? 'ثبت یک بار شرکت' : 'خرید یک بار شرکت'}</Button>
               : <>
-                {paid && <Notice>یک بار شرکت در آزمون در دسترس است.</Notice>}
+                {attemptCredit && <Notice>{access?.packageAttemptId ? 'یک بار شرکت از بستهٔ آموزشی در دسترس است.' : 'یک بار شرکت در آزمون در دسترس است.'}</Notice>}
                 {configuration.availableForNewStarts && <Link className="button button-primary" to={`/student/mock-exams/before/${encodeURIComponent(configuration.examVersionId)}`}><Play size={18} aria-hidden="true"/>شروع آزمون</Link>}
               </>}
           </div>
