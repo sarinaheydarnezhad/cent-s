@@ -89,12 +89,10 @@
 .assessment-setup { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: var(--space-8); }
 .assessment-config { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-4); margin-bottom: var(--space-4); }
 .assessment-config select { width: 100%; min-width: 0; }
-.assessment-topic-picker { border: 1px solid var(--color-border-interactive); border-radius: var(--radius-control); background: var(--color-input); color: var(--color-text); }
-.assessment-topic-picker summary { cursor: pointer; padding: var(--space-3); min-height: var(--control-height); }
-.assessment-topic-options { max-height: 18rem; overflow: auto; padding: 0 var(--space-3) var(--space-3); }
-.assessment-topic-options fieldset { border: 0; min-width: 0; margin: var(--space-2) 0 0; padding: 0; }
-.assessment-topic-options legend { font-weight: var(--weight-semibold); }
-.assessment-topic-options label { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); cursor: pointer; }
+.assessment-course-picker { grid-column: 1 / -1; min-inline-size: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--color-border-interactive); border-radius: var(--radius-control); }
+.assessment-course-picker legend { padding-inline: var(--space-2); font-weight: var(--weight-semibold); }
+.assessment-course-options { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-3); }
+.assessment-course-options label { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); cursor: pointer; }
 .assessment-instructions { padding: var(--space-4) var(--space-6); background: var(--color-learning-surface); color: var(--color-learning-text); border-radius: var(--radius-card); }
 .assessment-instructions p { font-size: var(--type-label); }
 .assessment-instructions svg { width: 18px; height: 18px; vertical-align: middle; margin-inline-end: var(--space-1); }

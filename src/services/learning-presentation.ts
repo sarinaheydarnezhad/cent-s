@@ -2,7 +2,7 @@ import type { Curriculum } from './cent'
 
 export function assessmentPath(curriculum: Curriculum | null, course: string, topic?: string) {
   const passageAware = curriculum?.topics.some(t => t.courseCode === course && (!topic || t.id === topic) && t.contentContract === 'passage-v1')
-  const base = passageAware ? '/student/practice' : '/diagnostic/test'
+  const base = topic || passageAware ? '/student/practice' : '/diagnostic/test'
   return `${base}?course=${encodeURIComponent(course)}${topic ? `&topic=${encodeURIComponent(topic)}` : ''}`
 }
 

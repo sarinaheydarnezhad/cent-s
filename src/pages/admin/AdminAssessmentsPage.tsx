@@ -7,13 +7,14 @@ import { Button, EmptyState, Notice } from '../../components/UI'
 import { admin, statusLabel, type AdminAssessment } from '../../services/admin'
 import { cent, centRequest, courseTitle } from '../../services/cent'
 import { examKinds, type ExamKind } from '../../services/mock-exams'
-import { AdminExamDraftEditor, ExamDraftPreview, ExamTemplatesDialog, ExamQuestionEdit, PreviewQuestions, type DraftQuestion, type ExamDraft } from './AdminExamDraftEditor'
+import { ActiveDiagnosticNotice, AdminExamDraftEditor, ExamDraftPreview, ExamTemplatesDialog, ExamQuestionEdit, PreviewQuestions, type ActiveDiagnostic, type DraftQuestion, type ExamDraft } from './AdminExamDraftEditor'
 import { AdminRecordActions } from './AdminRecordActions'
 import { AdminIconLink, AdminPageHeader, AdminTable } from './AdminUI'
 
 type AssessmentDetail = {
-  version: AdminAssessment & { definitionJson: string; revision: number }
+  version: AdminAssessment & { definitionJson: string; revision: number; packageOnly?: boolean }
   attempts: number
+  activeDiagnostic?: ActiveDiagnostic | null
   draft?: ExamDraft | null
   pool?: {
     questions: { questionId: string; questionRevisionId: string; subjectId: string; stem: string; options: { id: string; text: string }[]; correctOptionId: string; explanation: string; difficulty: string; passageRevisionId?: string | null; media?: string | null }[]
@@ -21,14 +22,17 @@ type AssessmentDetail = {
     eligibility: { questionRevisionId: string; sectionKey: string; status: string }[]
   } | null
 }
-type ExamOperation = 'publish' | 'archive'
+type ExamOperation = 'publish' | 'archive' | 'unarchive'
 const pageSize = 20
 const number = (value: number) => value.toLocaleString('fa-IR')
+const loadActiveDiagnostic = () => centRequest<{ active: ActiveDiagnostic | null }>('/admin/assessment-drafts/active-diagnostic')
 
 export function AdminAssessmentsPage() {
   const [page, setPage] = useState(0)
   const load = useCallback(() => centRequest<AdminAssessment[]>(`/admin/assessments?offset=${page * pageSize}&limit=${pageSize + 1}`), [page])
   const remote = useRemote(load)
+  const active = useRemote(loadActiveDiagnostic)
+  const activeDiagnostic = active.data?.active
   const [selection, setSelection] = useState<ExamKind | 'templates' | null>(null)
   const navigate = useNavigate()
   const rows = remote.data?.slice(0, pageSize) ?? []
@@ -38,10 +42,11 @@ export function AdminAssessmentsPage() {
     <AdminPageHeader title="نسخه‌های آزمون" description="ساختار هر کاربرد را تنظیم کنید و آزمون را از بانک سؤال بسازید."
       action={<div className="admin-actions">
         <Button variant="secondary" onClick={() => setSelection('templates')}>ساختار آزمون‌ها</Button>
-        <Button variant="secondary" onClick={() => setSelection('diagnostic')}><Plus size={17} aria-hidden="true"/>افزودن آزمون تعیین سطح</Button>
+        <Button variant="secondary" disabled={active.busy || !!activeDiagnostic} onClick={() => setSelection('diagnostic')}><Plus size={17} aria-hidden="true"/>افزودن آزمون تعیین سطح</Button>
         <Button onClick={() => setSelection('simulator')}><Plus size={17} aria-hidden="true"/>افزودن آزمون</Button>
       </div>}/>
     <LoadState {...remote} retry={remote.reload}/>
+    {activeDiagnostic && <ActiveDiagnosticNotice exam={activeDiagnostic}/>}
     {remote.data && (rows.length ? <AdminTable label="نسخه‌های آزمون">
       <thead><tr><th>نسخه</th><th>وضعیت</th><th>شروع جدید</th><th>پیکربندی</th><th className="admin-action-cell">اقدامات</th></tr></thead>
       <tbody>{rows.map(row => {
@@ -70,7 +75,7 @@ export function AdminAssessmentsPage() {
 
     {selection === 'templates' && <ExamTemplatesDialog close={() => setSelection(null)}/>}
     {(selection === 'simulator' || selection === 'diagnostic') &&
-      <AdminExamDraftEditor initialKind={selection} close={() => setSelection(null)} saved={id => navigate(`/admin/assessments/${encodeURIComponent(id)}`)}/>}
+      <AdminExamDraftEditor initialKind={selection} activeDiagnostic={activeDiagnostic} close={() => setSelection(null)} saved={id => navigate(`/admin/assessments/${encodeURIComponent(id)}`)}/>}
   </>
 }
 
@@ -84,6 +89,8 @@ export function AdminAssessmentReviewPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const assessment = remote.data?.version.id === id ? remote.data : null
+  const activeDiagnostic = assessment?.activeDiagnostic
+  const blockedPublication = assessment?.draft?.template?.kind === 'diagnostic' && activeDiagnostic?.id !== id ? activeDiagnostic : null
   const edit = params.get('edit') === '1' && !!assessment?.draft && assessment.version.status !== 'ARCHIVED'
   const changeMode = (editing: boolean) => setParams(editing ? { edit: '1' } : {})
   function saved(savedId: string) {
@@ -107,23 +114,32 @@ export function AdminAssessmentReviewPage() {
     {assessment && <>
       <p>{statusLabel(assessment.version.status)} · {number(assessment.attempts)} تلاش ثبت‌شده · {assessment.version.availableForNewStarts ? 'آماده شروع' : 'شروع جدید بسته'}</p>
       {edit && assessment.draft ? <AdminExamDraftEditor key={id} inline initial={assessment.draft}
+        activeDiagnostic={activeDiagnostic}
         existing={assessment.draft.template && assessment.version.status === 'DRAFT' ? assessment.version : undefined}
         referenceExam={assessment.draft.template ? assessment.version : undefined}
         revisionDraft={!assessment.draft.template || assessment.version.status !== 'DRAFT'}
         close={() => { changeMode(false); remote.reload() }} saved={saved}/> : assessment.draft ? <>
-        {assessment.version.status === 'DRAFT' && assessment.draft.template && <ExamPricing key={id} version={assessment.version} published={remote.reload}/>}
-        {assessment.version.status !== 'DRAFT' && <p>{accessLabel(assessment.draft)}</p>}
+        {assessment.version.status === 'DRAFT' && assessment.draft.template && (blockedPublication
+          ? <ActiveDiagnosticNotice exam={blockedPublication}/>
+          : <ExamPricing key={id} version={assessment.version} published={remote.reload}/>)}
+        {assessment.version.status !== 'DRAFT' && <p>{assessment.version.packageOnly ? 'فقط در بسته‌های آموزشی' : accessLabel(assessment.draft)}</p>}
         {assessment.version.status !== 'ARCHIVED' && <div className="admin-actions admin-exam-review-actions">
           <Button onClick={() => changeMode(true)}>ویرایش سؤال‌ها و پاسخ‌ها</Button>
           {assessment.version.status === 'PUBLISHED' && <Button variant="secondary" onClick={() => setOperation('archive')}>بایگانی آزمون</Button>}
         </div>}
+        {assessment.version.status === 'ARCHIVED' && (assessment.version.kind ?? assessment.draft.template?.kind) === 'simulator' &&
+          <div className="admin-actions admin-exam-review-actions"><Button onClick={() => setOperation('unarchive')}>خروج از بایگانی</Button></div>}
         <section className="admin-panel"><ExamDraftPreview draft={assessment.draft}/></section>
       </> : <section className="admin-panel">
         <OfficialVersion detail={assessment} setOperation={setOperation} reload={remote.reload}/>
       </section>}
     </>}
-    <ConfirmationDialog open={!!operation} title="تأیید تغییر وضعیت آزمون" description="این اقدام بر امکان شروع آزمون جدید اثر دارد. تلاش‌ها و نتایج قبلی حفظ می‌شوند."
-      confirmLabel="تأیید و ارسال" busy={busy} onClose={() => setOperation(null)} onConfirm={() => void changeStatus()}/>
+    <ConfirmationDialog open={!!operation}
+      title={operation === 'unarchive' ? 'بازگرداندن آزمون از بایگانی' : 'تأیید تغییر وضعیت آزمون'}
+      description={operation === 'unarchive' ? 'داوطلبان با دسترسی قبلی آزمون می‌توانند تلاش جدیدی را شروع کنند. تلاش‌ها و نتایج قبلی حفظ می‌شوند.'
+        : 'این اقدام بر امکان شروع آزمون جدید اثر دارد. تلاش‌ها و نتایج قبلی حفظ می‌شوند.'}
+      confirmLabel={operation === 'unarchive' ? 'بازگرداندن آزمون' : 'تأیید و ارسال'}
+      busy={busy} onClose={() => setOperation(null)} onConfirm={() => void changeStatus()}/>
   </>
 }
 
@@ -217,6 +233,7 @@ function OfficialVersion({ detail, setOperation, reload }: { detail: AssessmentD
       {(version.status === 'DRAFT' || version.status === 'PUBLISHED' && !version.availableForNewStarts) &&
         <Button onClick={() => setOperation('publish')}>انتشار نسخه</Button>}
       {version.status !== 'ARCHIVED' && <Button variant="secondary" onClick={() => setOperation('archive')}>بایگانی نسخه</Button>}
+      {version.status === 'ARCHIVED' && <Button onClick={() => setOperation('unarchive')}>خروج از بایگانی</Button>}
     </div>
   </>
 }

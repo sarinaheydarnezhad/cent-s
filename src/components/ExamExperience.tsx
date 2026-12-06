@@ -1,15 +1,16 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Clock3, ListChecks } from 'lucide-react'
-import type { Curriculum, ExamAttempt } from '../services/cent'
+import { toman, type Curriculum, type ExamAttempt, type PlacementExam } from '../services/cent'
 import type { AnswerMap } from '../types'
 import { LoadState } from './CentUI'
 import { AssessmentHero, AssessmentSkeleton, TopicLabel } from './AssessmentUI'
-import { Badge, Notice, ProgressBar } from './UI'
+import { Badge, Button, Notice, ProgressBar } from './UI'
 
-export function ExamExperience({ kind, returnToStudy, catalog, course, setCourse, topics, setTopics, configurationChanged, attempt, answers, setAnswers, index, setIndex, busy, error, remaining, start, submit, restart }: {
+export function ExamExperience({ kind, returnToStudy, catalog, placement, courses, setCourses, topic, setTopic, attempt, answers, setAnswers, index, setIndex, busy, error, remaining, start, submit, restart }: {
   kind: 'diagnostic' | 'practice' | 'simulator'; returnToStudy: string | null; catalog: { data: Curriculum | null; busy: boolean; error: string; reload: () => void };
-  course: string; setCourse: Dispatch<SetStateAction<string>>; topics: string[]; setTopics: Dispatch<SetStateAction<string[]>>; configurationChanged: () => void;
+  placement?: { exam: PlacementExam | null | undefined; busy: boolean; error: string; reload: () => void; purchase: () => void };
+  courses: string[]; setCourses: (courses: string[]) => void; topic: string; setTopic: (topic: string) => void;
   attempt: ExamAttempt | null; answers: AnswerMap; setAnswers: Dispatch<SetStateAction<AnswerMap>>; index: number; setIndex: Dispatch<SetStateAction<number>>;
   busy: boolean; error: string; remaining: number; start: () => void; submit: () => void; restart: () => void;
 }) {
@@ -18,57 +19,68 @@ export function ExamExperience({ kind, returnToStudy, catalog, course, setCourse
   const question = attempt?.questions[index]
   const passage = question?.passageId ? attempt?.passages?.find(p => p.id === question.passageId) : null
   const missingPassage = Boolean(question?.passageId && !passage)
+  const placementExam = placement?.exam
+  const selectedSections = placementExam?.courses.filter(section => !courses.length || courses.includes(section.code))
+  const placementQuestionCount = selectedSections?.reduce((total, section) => total + section.questionCount, 0)
+  const placementMinutes = selectedSections?.reduce((total, section) => total + section.durationMinutes, 0)
   const availableCourses = catalog.data?.courses.filter(c => kind === 'practice' || c.supportsLegacyAssessment !== false)
-  const availableTopics = catalog.data?.topics.filter(t => (!course || t.courseCode === course) && (kind === 'practice' || t.contentContract !== 'passage-v1'))
+  const course = courses[0] ?? ''
+  const availableTopics = isDiagnostic ? [] : catalog.data?.topics.filter(t => (!course || t.courseCode === course) && (kind === 'practice' || t.contentContract !== 'passage-v1'))
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { if (question) heading.current?.focus({ preventScroll: true }) }, [question])
   return <div className={`container cent-exam assessment-page${attempt ? ' assessment-active' : ''}`}>
     <div className="assessment-topline"><Link className="back-link" to={returnToStudy || '/student'}>{returnToStudy ? 'بازگشت به مطالعه' : 'بازگشت به پنل'}</Link></div>
-    {!attempt ? <><AssessmentHero icon={ListChecks} title={title} description="درس و مبحثت رو انتخاب کن؛ بعد از ثبت پاسخ‌ها، نتیجه و پیشنهاد ادامه رو می‌بینی."/>
+    {!attempt ? <><AssessmentHero icon={ListChecks} title={title} description={isDiagnostic
+      ? 'درس‌هایی که می‌خوای بسنجی رو انتخاب کن؛ بعد از ثبت پاسخ‌ها، نتیجه و پیشنهاد ادامه رو می‌بینی.'
+      : 'درس و مبحثت رو انتخاب کن؛ بعد از ثبت پاسخ‌ها، نتیجه و پیشنهاد ادامه رو می‌بینی.'}/>
       {error && <Notice tone="error" live="assertive">{error}</Notice>}
-      <section className="card assessment-setup"><div><h2>با آرامش شروع کن</h2>
+      <section className="card assessment-setup"><div><h2>{placementExam?.title || 'با آرامش شروع کن'}</h2>
         <div className="assessment-config">
-          <label className="cent-section-select">درس
-            <select aria-label="انتخاب درس" value={course} disabled={busy} onChange={e => { setCourse(e.target.value); setTopics([]); configurationChanged() }}>
-              <option value="">همه درس‌ها</option>
-              {availableCourses?.map(c => <option key={c.code} value={c.code}>{c.title}</option>)}
-            </select>
-          </label>
-          {isDiagnostic ? <div className="cent-section-select">
-            <span>مبحث</span>
-            <details className="assessment-topic-picker">
-              <summary>{topics.length ? `${topics.length.toLocaleString('fa-IR')} مبحث انتخاب شده` : 'همه مباحث'}</summary>
-              <div className="assessment-topic-options">
-                <button className="button button-ghost" type="button" disabled={busy || !topics.length} onClick={() => { setTopics([]); configurationChanged() }}>همه مباحث</button>
-                {availableCourses?.map(c => {
-                  const courseTopics = availableTopics?.filter(t => t.courseCode === c.code)
-                  if (!courseTopics?.length) return null
-                  return <fieldset key={c.code} disabled={busy}>
-                    <legend>{c.title}</legend>
-                    {courseTopics.map(t => <label key={t.id}>
-                      <input type="checkbox" value={t.id} checked={topics.includes(t.id)} onChange={e => {
-                        const checked = e.target.checked
-                        setTopics(previous => checked ? [...previous, t.id] : previous.filter(id => id !== t.id))
-                        configurationChanged()
-                      }}/>{t.title}
-                    </label>)}
-                  </fieldset>
-                })}
-              </div>
-            </details>
-          </div> : <label className="cent-section-select">مبحث
-            <select aria-label="انتخاب مبحث" value={topics[0] ?? ''} disabled={busy} onChange={e => {
-              setTopics(e.target.value ? [e.target.value] : [])
-              configurationChanged()
-            }}>
-              <option value="">همه مباحث</option>
-              {availableTopics?.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
-            </select>
-          </label>}
+          {isDiagnostic ? placementExam && <fieldset className="assessment-course-picker" disabled={busy}>
+            <legend>درس‌ها</legend>
+            <Button size="small" variant={courses.length ? 'secondary' : 'primary'} aria-pressed={!courses.length}
+              onClick={() => setCourses([])}>همه درس‌ها</Button>
+            <div className="assessment-course-options">
+              {placementExam.courses.map(c => <label key={c.code}>
+                <input type="checkbox" value={c.code} checked={courses.includes(c.code)}
+                  onChange={e => setCourses(e.target.checked ? [...courses, c.code] : courses.filter(code => code !== c.code))}/>
+                {c.title}
+              </label>)}
+            </div>
+          </fieldset> : <>
+            <label className="cent-section-select">درس
+              <select aria-label="انتخاب درس" value={course} disabled={busy} onChange={e => setCourses(e.target.value ? [e.target.value] : [])}>
+                <option value="">همه درس‌ها</option>
+                {availableCourses?.map(c => <option key={c.code} value={c.code}>{c.title}</option>)}
+              </select>
+            </label>
+            <label className="cent-section-select">مبحث
+              <select aria-label="انتخاب مبحث" value={topic} disabled={busy} onChange={e => setTopic(e.target.value)}>
+                <option value="">همه مباحث</option>
+                {availableTopics?.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+              </select>
+            </label>
+          </>}
         </div>
-        {catalog.busy ? <AssessmentSkeleton label="در حال دریافت گزینه‌های آزمون…"/> : <LoadState {...catalog} retry={catalog.reload}/>}
-        <button className="button button-primary" disabled={busy} aria-busy={busy} onClick={start}>{busy ? 'در حال آماده‌سازی…' : 'شروع آزمون'}</button>
-      </div><aside className="assessment-instructions"><h3>پیش از شروع</h3><p><Clock3 aria-hidden="true"/> برای هر تلاش، حداکثر ۶۰ دقیقه زمان داری.</p><p><ListChecks aria-hidden="true"/> تعداد سؤال‌ها بعد از آماده شدن آزمون مشخص می‌شه.</p><p>می‌تونی بین سؤال‌ها جابه‌جا بشی یا پاسخت رو پاک کنی. نتیجه بعد از ثبت پاسخ‌ها نمایش داده می‌شه.</p><p>پاسخ‌ها تا زمان ثبت، در همین مرورگر حفظ می‌شن.</p>{kind === 'simulator' && <p>شبیه‌ساز به اشتراک فعال نیاز داره.</p>}</aside></section></> : question && <>
+        {isDiagnostic ? <>
+          {placement && <LoadState {...placement} retry={placement.reload}/>}
+          {placement?.exam === null && !placement.busy && !placement.error && <Notice>آزمون تعیین سطح فعالی منتشر نشده است.</Notice>}
+          {placementExam && (placementExam.canStart ? <Button loading={busy} onClick={start}>شروع آزمون</Button>
+            : placementExam.canPurchase ? <Button loading={busy} onClick={placement?.purchase}>خرید یک بار شرکت · {toman(placementExam.discountPriceRial ?? placementExam.priceRial)}</Button>
+            : <Notice>{placementExam.subscriptionOnly ? 'برای شروع این آزمون به اشتراک فعال نیاز داری.' : 'شروع آزمون در حال حاضر در دسترس نیست.'}</Notice>)}
+        </> : <>
+          {catalog.busy ? <AssessmentSkeleton label="در حال دریافت گزینه‌های آزمون…"/> : <LoadState {...catalog} retry={catalog.reload}/>}
+          <button className="button button-primary" disabled={busy} aria-busy={busy} onClick={start}>{busy ? 'در حال آماده‌سازی…' : 'شروع آزمون'}</button>
+        </>}
+      </div><aside className="assessment-instructions"><h3>پیش از شروع</h3>
+        {isDiagnostic ? placementExam && <>
+          <p><Clock3 aria-hidden="true"/> زمان آزمون در درس‌های انتخابی {placementMinutes?.toLocaleString('fa-IR')} دقیقه</p>
+          <p><ListChecks aria-hidden="true"/> تعداد سؤال‌های درس‌های انتخابی {placementQuestionCount?.toLocaleString('fa-IR')}</p>
+        </> : <>
+          <p><Clock3 aria-hidden="true"/> برای هر تلاش، حداکثر ۶۰ دقیقه زمان داری.</p>
+          <p><ListChecks aria-hidden="true"/> تعداد سؤال‌ها بعد از آماده شدن آزمون مشخص می‌شه.</p>
+        </>}
+        <p>می‌تونی بین سؤال‌ها جابه‌جا بشی یا پاسخت رو پاک کنی. نتیجه بعد از ثبت پاسخ‌ها نمایش داده می‌شه.</p><p>پاسخ‌ها تا زمان ثبت، در همین مرورگر حفظ می‌شن.</p>{kind === 'simulator' && <p>شبیه‌ساز به اشتراک فعال نیاز داره.</p>}</aside></section></> : question && <>
       <div className="assessment-session-head"><h1>{title}</h1><div className="cent-exam-status"><span>سؤال {index + 1} از {attempt.questions.length}</span><span className="assessment-timer" aria-label="زمان باقی‌مانده"><Clock3 size={18} aria-hidden="true"/><bdi dir="ltr">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</bdi></span></div></div>
       {error && <Notice tone="error" live="assertive">{error}</Notice>}
       <ProgressBar tone="action" label="پاسخ‌های آزمون" value={100 * Object.keys(answers).length / attempt.questions.length}/>

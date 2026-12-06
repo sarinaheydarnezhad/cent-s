@@ -1,5 +1,6 @@
 import { useCallback, useId, useState, type FormEvent } from 'react'
 import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, Circle, ClipboardList, Clock, Dna, Download, FileUp, FlaskConical, Layers, Plus } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { LoadState, useRemote } from '../../components/CentUI'
 import { Dialog } from '../../components/Dialog'
 import { Button, Notice } from '../../components/UI'
@@ -11,6 +12,13 @@ import { AdminIconButton } from './AdminUI'
 
 type Section = { subjectId: string; topic: string | null; topicId?: string | null; questionCount: number; durationMinutes: number }
 export type ExamTemplate = { kind: ExamKind; revision: number; sections: Section[] }
+export type ActiveDiagnostic = { id: string; title: string }
+
+export function ActiveDiagnosticNotice({ exam }: { exam: ActiveDiagnostic }) {
+  return <Notice tone="warning" action={<Link className="button button-secondary" to={`/admin/assessments/${encodeURIComponent(exam.id)}`}>باز کردن آزمون فعال</Link>}>
+    برای افزودن یا انتشار آزمون تعیین سطح جدید، ابتدا «{exam.title || 'آزمون تعیین سطح فعال'}» را بایگانی کنید.
+  </Notice>
+}
 export type DraftQuestion = {
   id: string
   bankQuestionId: string | null
@@ -98,13 +106,14 @@ export function ExamDraftPreview({ draft }: { draft: ExamDraft }) {
   </div>
 }
 
-export function AdminExamDraftEditor({ initial, initialKind = 'simulator', existing, referenceExam = existing, revisionDraft = false, inline = false, close, saved }: {
+export function AdminExamDraftEditor({ initial, initialKind = 'simulator', existing, referenceExam = existing, revisionDraft = false, inline = false, activeDiagnostic, close, saved }: {
   initial?: ExamDraft
   initialKind?: ExamKind
   existing?: { id: string; revision: number }
   referenceExam?: { id: string; revision: number }
   revisionDraft?: boolean
   inline?: boolean
+  activeDiagnostic?: ActiveDiagnostic | null
   close: () => void
   saved: (id: string) => void
 }) {
@@ -125,6 +134,7 @@ export function AdminExamDraftEditor({ initial, initialKind = 'simulator', exist
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<DraftQuestion | null>(null)
   const template = templates.data?.find(item => item.kind === kind)
+  const blockedDiagnostic = kind === 'diagnostic' && (!existing || initial?.template?.kind !== 'diagnostic') ? activeDiagnostic : null
   const input = {
     requestId, revision, label: label.trim(), kind, templateRevision: template?.revision,
     sections: template?.sections.map(section => ({
@@ -150,7 +160,7 @@ export function AdminExamDraftEditor({ initial, initialKind = 'simulator', exist
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!template || busy) return
+    if (!template || busy || blockedDiagnostic) return
     const incomplete = template.sections.flatMap((section, index) => {
       const chosen = input.sections?.[index].questionIds.length ?? 0
       if (workbooks[section.subjectId]) return []
@@ -194,16 +204,17 @@ export function AdminExamDraftEditor({ initial, initialKind = 'simulator', exist
   const editorTitle = preview ? 'پیش‌نمایش آزمون' : existing || revisionDraft ? 'ویرایش آزمون' : 'افزودن آزمون'
   const description = revisionDraft ? 'تغییر ساختار و انتخاب سؤال‌ها به‌صورت پیش‌نویس نسخه جدید ذخیره می‌شود. ویرایش یا جایگزینی یک سؤال ثبت‌شده همان‌جا اعمال می‌شود.' : undefined
   const actions = <><Button variant="secondary" disabled={busy} onClick={preview ? () => { setPreview(null); setError('') } : close}>{preview ? 'بازگشت به ویرایش' : 'انصراف'}</Button>
-    <Button form={formId} type="submit" loading={busy} disabled={!template}>{preview ? 'ذخیره و تنظیم قیمت' : 'تأیید و پیش‌نمایش'}</Button></>
+    <Button form={formId} type="submit" loading={busy} disabled={!template || !!blockedDiagnostic}>{preview ? 'ذخیره و تنظیم قیمت' : 'تأیید و پیش‌نمایش'}</Button></>
   const form = <>
     <form id={formId} className="cent-form admin-exam-editor" onSubmit={confirm}>
+      {blockedDiagnostic && <ActiveDiagnosticNotice exam={blockedDiagnostic}/>}
       {preview ? <ExamDraftPreview draft={preview}/> : <>
         <label>عنوان آزمون<input data-dialog-initial required maxLength={120} value={label} onChange={event => setLabel(event.target.value)}/></label>
         <label>کاربرد آزمون<select value={kind} onChange={event => {
           setKind(event.target.value as ExamKind); setQuestions([]); setBank(null); setExcelSection(null); setWorkbooks({}); setError('')
         }}>{Object.entries(examKinds).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
         <LoadState {...templates} retry={templates.reload}/>
-        {template?.sections.map(section => {
+        {(!blockedDiagnostic || inline) && template?.sections.map(section => {
           const chosen = questions.filter(q => q.subjectId === section.subjectId)
           const title = sectionName(directory.data, section)
           return <section className="admin-review-section" key={section.subjectId}>

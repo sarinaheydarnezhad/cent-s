@@ -76,7 +76,10 @@ export function PublicLayout() {
     {cartOpen && <CourseCartDialog cart={cart} onClose={() => toggleCart(false)}/>}
     <footer className="footer">
       <div className="container footer-grid">
-        <div className="public-footer-brand"><Brand light /><p>همراه تو برای شناخت مباحث، مطالعه و تمرین؛ یک قدم روشن‌تر در مسیر آمادگی آزمون.</p></div>
+        <div className="public-footer-brand">
+          <Brand light />
+          <div dangerouslySetInnerHTML={{ __html: "<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=8845965&Code=1M3UgispJORMwOBQYT2XdJQ5RNZyEhSQ'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=8845965&Code=1M3UgispJORMwOBQYT2XdJQ5RNZyEhSQ' alt='' style='cursor:pointer' code='1M3UgispJORMwOBQYT2XdJQ5RNZyEhSQ'></a>" }} />
+        </div>
         <nav aria-label="دسترسی‌های پایین صفحه"><h2>مسیر آمادگی</h2><Link to="/exam">راهنمای آزمون</Link><Link to="/diagnostic/intro">ارزیابی سطح</Link><Link to="/package">آموزش‌ها</Link></nav>
         <div className="public-footer-about"><h2>شفاف و روشن</h2><p>مسیر فعلی ایتاتست برای <bdi lang="en">CEnT-S</bdi> در دسترسه. اطلاعات رسمی آزمون رو از منبع برگزارکننده بررسی کن.</p><Link to={user ? (isAdminRole(user.role) ? '/admin' : '/student') : '/login'}>{user ? 'ورود به پنل' : 'ورود به حساب / ثبت‌نام'}</Link></div>
       </div>

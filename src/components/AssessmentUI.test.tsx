@@ -9,14 +9,15 @@ import type { AIAnalysis } from '../types'
 const noop = () => {}
 const attempt = { id: 'attempt', kind: 'practice', expiresAt: '2030-01-01', questions: [{ id: 'question', subject: 'math', topic: 'جبر', difficulty: 'easy' as const, text: 'x² = 4', options: ['x = 2', 'x = 4'] }] }
 function exam(answers: Record<string, number | null>, remaining = 120, busy = false) {
-  return renderToStaticMarkup(<MemoryRouter><ExamExperience kind="practice" returnToStudy={null} catalog={{ data: null, busy: false, error: '', reload: noop }} course="math" setCourse={noop} topics={[]} setTopics={noop} configurationChanged={noop} attempt={attempt} answers={answers} setAnswers={noop} index={0} setIndex={noop} busy={busy} error="" remaining={remaining} start={noop} submit={noop} restart={noop}/></MemoryRouter>)
+  return renderToStaticMarkup(<MemoryRouter><ExamExperience kind="practice" returnToStudy={null} catalog={{ data: null, busy: false, error: '', reload: noop }} courses={['math']} setCourses={noop} topic="" setTopic={noop} attempt={attempt} answers={answers} setAnswers={noop} index={0} setIndex={noop} busy={busy} error="" remaining={remaining} start={noop} submit={noop} restart={noop}/></MemoryRouter>)
 }
 describe('assessment presentation boundaries', () => {
-  it('uses non-selectable course headings in the placement topic picker and respects course links', () => {
+  it('offers multiple course checkboxes in placement and keeps topic selection in practice', () => {
     const data: Curriculum = {
       courses: [
         { code: 'math', title: 'ریاضی', trainingId: 'math' },
         { code: 'physics', title: 'فیزیک', trainingId: 'physics' },
+        { code: 'chemistry', title: 'شیمی', trainingId: 'chemistry' },
       ],
       topics: [
         { id: 'algebra', chapterId: 'math', courseCode: 'math', title: 'جبر', questionCount: 2 },
@@ -25,22 +26,28 @@ describe('assessment presentation boundaries', () => {
       chapters: [],
       documents: [],
     }
-    const setup = (course: string, topics: string[] = []) => renderToStaticMarkup(<MemoryRouter><ExamExperience
-      kind="diagnostic" returnToStudy={null} catalog={{ data, busy: false, error: '', reload: noop }}
-      course={course} setCourse={noop} topics={topics} setTopics={noop} configurationChanged={noop}
+    const setup = (kind: 'diagnostic' | 'practice', courses: string[]) => renderToStaticMarkup(<MemoryRouter><ExamExperience
+      kind={kind} returnToStudy={null} catalog={{ data, busy: false, error: '', reload: noop }}
+      placement={kind === 'diagnostic' ? { exam: { id: 'existing', title: 'Placement fixture',
+        courses: data.courses.slice(0, 2).map(course => ({ ...course, questionCount: 2, durationMinutes: 3 })),
+        priceRial: 0, discountPriceRial: null, requestId: null, canStart: true, canPurchase: false, subscriptionOnly: false },
+        busy: false, error: '', reload: noop, purchase: noop } : undefined}
+      courses={courses} setCourses={noop} topic="" setTopic={noop}
       attempt={null} answers={{}} setAnswers={noop} index={0} setIndex={noop}
       busy={false} error="" remaining={120} start={noop} submit={noop} restart={noop}
     /></MemoryRouter>)
 
-    const allCourses = setup('')
-    expect(allCourses).toContain('<summary>همه مباحث</summary>')
-    expect(allCourses).toMatch(/<legend>ریاضی<\/legend><label><input[^>]*value="algebra"[^>]*\/>جبر/)
-    expect(allCourses).toMatch(/<legend>فیزیک<\/legend><label><input[^>]*value="motion"[^>]*\/>حرکت/)
-    expect(allCourses).toContain('aria-label="انتخاب درس"')
-    expect(setup('math')).not.toContain('value="motion"')
-    const selected = setup('', ['algebra', 'motion'])
-    expect(selected).toContain('<summary>۲ مبحث انتخاب شده</summary>')
+    const allCourses = setup('diagnostic', [])
+    expect(allCourses).toContain('aria-pressed="true"')
+    expect(allCourses).toContain('همه درس‌ها')
+    expect(allCourses).toMatch(/<label><input[^>]*value="math"[^>]*\/>ریاضی/)
+    expect(allCourses).toMatch(/<label><input[^>]*value="physics"[^>]*\/>فیزیک/)
+    expect(allCourses).not.toContain('انتخاب مبحث')
+    expect(allCourses).not.toContain('value="chemistry"')
+    expect(allCourses).toContain('Placement fixture')
+    const selected = setup('diagnostic', ['math', 'physics'])
     expect(selected.match(/checked=""/g)).toHaveLength(2)
+    expect(setup('practice', ['math'])).toContain('aria-label="انتخاب مبحث"')
   })
 
   it('makes selection accessible without presenting it as correct', () => {

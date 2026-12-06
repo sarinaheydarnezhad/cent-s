@@ -12,6 +12,17 @@ export interface OriginalLessonFile { name: string; format: 'html' | 'pdf'; revi
 export interface StudyData { document: StudyDocument; sections: { title: string; startPage: number }[]; notes: StudyNote[]; progress: StudyProgress | null; watermark: string; originalFile?: OriginalLessonFile | null }
 export interface ExamQuestion { id: string; subject: string; topic: string; topicId?: string; sourceSectionId?: string; figureSvg?: string; passageId?: string | null; difficulty: 'easy' | 'medium' | 'hard'; text: string; options: string[] }
 export interface ExamAttempt { id: string; kind: string; expiresAt: string; questions: ExamQuestion[]; contentContract?: 'passage-v1' | null; passages?: { id: string; text: string }[] }
+export interface PlacementExam {
+  id: string
+  title: string
+  courses: { code: string; title: string; questionCount: number; durationMinutes: number }[]
+  priceRial: number
+  discountPriceRial: number | null
+  subscriptionOnly: boolean
+  canStart: boolean
+  canPurchase: boolean
+  requestId: string | null
+}
 export interface ExamOutcome { result: DiagnosticResult; analysis: AIAnalysis; contentContract?: 'passage-v1' | null; passages?: { id: string; text: string }[]; review: { id: string; topic: string; correctAnswer: number; explanation: string; text?: string; options?: string[]; passageId?: string | null; figureSvg?: string | null }[] }
 export interface CourseDirectory {
   courses: { code: string; title: string; englishTitle: string; sortOrder: number; active: boolean }[]
@@ -123,12 +134,13 @@ export const cent = {
   deleteNote: (note: StudyNote) => centRequest<void>(`/notes/${note.id}?revision=${note.revision}`, { method: 'DELETE' }),
   progress: (id: string, page: number) => centRequest<StudyProgress>(`/documents/${id}/progress`, { method: 'PUT', body: JSON.stringify({ page }) }),
   verify: (id: string) => post<{ paid: boolean }>(`/me/orders/${id}/verify`, {}),
-  startExam: async (kind: string, requestId: string, course?: string, topicSelection?: string | string[]) => {
-    const topicId = typeof topicSelection === 'string' ? topicSelection : undefined
-    const topicIds = Array.isArray(topicSelection) ? topicSelection : undefined
+  placementExam: () => centRequest<{ exam: PlacementExam | null }>('/placement-exam'),
+  startExam: async (kind: string, requestId: string, courseSelection?: string | string[], topicId?: string, versionId?: string) => {
+    const course = typeof courseSelection === 'string' ? courseSelection : undefined
+    const courses = Array.isArray(courseSelection) ? courseSelection : undefined
     const curriculum = kind === 'practice' ? await loadCurriculum() : null
     const passageAware = curriculum?.topics.some(t => (!course || t.courseCode === course) && (!topicId || t.id === topicId) && t.contentContract === 'passage-v1')
-    return post<ExamAttempt>('/attempts/', { kind, requestId, course, topicId, topicIds, ...(passageAware ? { contentContract: 'passage-v1' } : {}) })
+    return post<ExamAttempt>('/attempts/', { kind, requestId, course, courses, topicId, versionId, ...(passageAware ? { contentContract: 'passage-v1' } : {}) })
   },
   submitExam: (id: string, answers: Record<string, number | null>) => post<ExamOutcome>(`/attempts/${id}/submit`, { answers }),
   reviewedAssessments: () => centRequest<{ id: string; subject: string; title: string; durationMinutes: number; questionCount: number }[]>('/reviewed-assessments/'),

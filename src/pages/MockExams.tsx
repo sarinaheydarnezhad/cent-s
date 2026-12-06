@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ChartNoAxesColumn, ChevronLeft, ChevronRight, ClipboardCheck, CreditCard, FileText, Flag, FlaskConical, ListChecks, LogOut, MessageSquareCheck, Play, ShoppingCart, TicketCheck } from 'lucide-react'
+import { ChartNoAxesColumn, ChevronLeft, ChevronRight, ClipboardCheck, CreditCard, FileText, Flag, FlaskConical, ListChecks, Lock, LogOut, MessageSquareCheck, Play, ShoppingCart, TicketCheck } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { LoadState, useRemote } from '../components/CentUI'
 import { SubjectIcon } from '../components/AssessmentUI'
@@ -28,7 +28,8 @@ export function MockExamsPage() {
   const getDetails = useCallback(async () => {
     if (!examId) return null
     const configuration = await mockExams.configuration(examId)
-    const access = configuration.packageOnly || (configuration.priceRial ?? 0) > 0 ? await mockExams.access(examId) : null
+    const access = configuration.kind !== 'diagnostic' && (configuration.packageOnly || (configuration.priceRial ?? 0) > 0)
+      ? await mockExams.access(examId) : null
     return { configuration, access }
   }, [examId])
   const details = useRemote(getDetails)
@@ -94,7 +95,8 @@ export function MockExamsPage() {
             {paid && (noPayment ? <p>ثبت یک بار شرکت بدون پرداخت</p> :
               <p>هزینه هر تلاش{' '}{configuration.discountPriceRial && <><del>{toman(configuration.priceRial!)}</del>{' '}</>}
                 <strong>{toman(configuration.discountPriceRial ?? configuration.priceRial!)}</strong></p>)}
-            {access?.activeAttemptId ? <Link className="button button-primary" to={`/student/mock-exams/${access.activeAttemptId}`}>ادامه آزمون</Link>
+            {configuration.kind === 'diagnostic' ? <Link className="button button-primary" to="/diagnostic/test"><Play size={18} aria-hidden="true"/>انتخاب درس‌های تعیین سطح</Link>
+              : access?.activeAttemptId ? <Link className="button button-primary" to={`/student/mock-exams/${access.activeAttemptId}`}>ادامه آزمون</Link>
               : configuration.packageOnly && !attemptCredit ? <Link className="button button-primary" to="/package#store-packages">مشاهده بسته‌های آموزشی</Link>
               : paid && !attemptCredit ? access?.canPurchase === false
                 ? <Notice tone="warning">فروش تک‌آزمون در دسترس نیست.</Notice>
@@ -334,12 +336,9 @@ function MockResult({ id }: { id: string }) {
   const result = useRemote(fetchResult)
   const [showReview, setShowReview] = useState(false)
   const remaining = useExamCountdown(300)
-  const fetchReview = useCallback(async () => {
-    if (!showReview) return null
-    const state = await mockExams.state(id)
-    if (!terminalMock(state)) throw new Error('مرور پاسخ‌ها پس از پایان آزمون در دسترس است.')
-    return mockExams.review(id)
-  }, [id, showReview])
+  const canReview = result.data?.canReview === true
+  const reviewLocked = !!result.data && !canReview
+  const fetchReview = useCallback(async () => showReview && canReview ? mockExams.review(id) : null, [id, showReview, canReview])
   const review = useRemote(fetchReview)
   if (!remaining) return <Navigate to="/student/mock-exams" replace/>
   const cells = (counts: MockCounts) => <><td>{counts.correctCount}</td><td>{counts.incorrectCount}</td><td>{counts.unansweredCount}</td><td>{counts.rawScore ?? '—'}</td></>
@@ -360,11 +359,14 @@ function MockResult({ id }: { id: string }) {
           </tr>)}</tbody>
           <tfoot><tr><th scope="row">{t.total}</th>{cells(result.data)}</tr></tfoot>
         </table></div>}
+        {reviewLocked && <p id="exam-review-locked">{t.reviewLocked}</p>}
       </>}
       <footer className="exam-results-footer">
         <div><time role="timer">{examTime(remaining)}</time><p>{t.resultClose}</p></div>
         <div className="exam-header-actions"><Link className="button button-secondary" to="/student/mock-exams" replace>{t.exit}</Link>
-          <Button disabled={!result.data} onClick={() => setShowReview(value => !value)}>{showReview ? t.back : t.next}<ChevronRight size={18} aria-hidden="true"/></Button></div>
+          <Button disabled={!showReview && !canReview} aria-describedby={reviewLocked && !showReview ? 'exam-review-locked' : undefined}
+            onClick={() => setShowReview(value => !value)}>{showReview ? t.back : t.next}
+            {reviewLocked && !showReview ? <Lock size={16} aria-hidden="true"/> : <ChevronRight size={18} aria-hidden="true"/>}</Button></div>
       </footer>
     </article>
   </ExamWorkspace>

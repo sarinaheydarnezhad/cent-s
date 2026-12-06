@@ -29,9 +29,18 @@ describe('content contract selection', () => {
     await cent.mastery()
     expect(fetcher.mock.calls.at(-1)![0]).toBe('/api/cent/v1/me/mastery?syllabusRevisionId=syllabus%2Fr1')
   })
-  it('routes current topic assessments to Practice and keeps old links usable', () => {
+  it('sends the published placement version and selected courses', async () => {
+    const fetcher = mockFetch()
+    await cent.placementExam()
+    expect(fetcher.mock.calls[0][0]).toBe('/api/cent/v1/placement-exam')
+    await cent.startExam('diagnostic', 'request', ['math', 'physics'], undefined, 'custom-version')
+    expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({
+      kind: 'diagnostic', requestId: 'request', courses: ['math', 'physics'], versionId: 'custom-version',
+    })
+  })
+  it('routes topic assessments to Practice and course placement to the placement exam', () => {
     expect(assessmentPath(curriculum, 'reading', 'new')).toBe('/student/practice?course=reading&topic=new')
-    expect(assessmentPath(curriculum, 'math', 'old')).toBe('/diagnostic/test?course=math&topic=old')
-    expect(assessmentPath(null, 'math', 'old')).toBe('/diagnostic/test?course=math&topic=old')
+    expect(assessmentPath(curriculum, 'math', 'old')).toBe('/student/practice?course=math&topic=old')
+    expect(assessmentPath(null, 'math')).toBe('/diagnostic/test?course=math')
   })
 })

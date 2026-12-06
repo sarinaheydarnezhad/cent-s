@@ -13,7 +13,7 @@ const translations = {
     before: 'Before the test', guide: 'Read the instructions and try the controls before you begin.', demo: 'Launch Demo',
     during: 'During the test', resources: 'Put away outside resources and electronic devices.',
     quiet: 'Work quietly and independently.', timing: 'Each section is timed separately. Complete it before moving on.',
-    after: 'After you submit, you can see your results and review your answers.',
+    after: 'After you submit, you can see your results. Paid attempts also include answer review.',
     start: 'Start the test', wait: 'Waiting time', attention: 'Attention',
     confidential: 'The contents of this Itatest exam are confidential.',
     noCopy: 'Do not copy, record, or share the exam questions.',
@@ -33,12 +33,13 @@ const translations = {
     results: 'Test results', correct: 'Correct', incorrect: 'Incorrect', score: 'Raw score', total: 'Total',
     timeExpired: 'Time expired. Your test ended automatically.',
     resultClose: 'This page will return to your exams when the timer runs out.', review: 'Answer review', back: 'Back to results',
+    reviewLocked: 'Answer review is available for paid attempts.',
   },
   it: {
     before: 'Prima del test', guide: 'Leggi le istruzioni e prova i comandi prima di iniziare.', demo: 'Avvia la demo',
     during: 'Durante il test', resources: 'Metti da parte materiali esterni e dispositivi elettronici.',
     quiet: 'Lavora in silenzio e in autonomia.', timing: 'Ogni sezione ha un tempo separato. Completala prima di proseguire.',
-    after: 'Dopo la consegna puoi vedere i risultati e rivedere le risposte.',
+    after: 'Dopo la consegna puoi vedere i risultati. I tentativi a pagamento includono anche la revisione delle risposte.',
     start: 'Inizia il test', wait: 'Tempo di attesa', attention: 'Attenzione',
     confidential: 'Il contenuto di questo test Itatest è riservato.',
     noCopy: 'Non copiare, registrare o condividere le domande del test.',
@@ -58,6 +59,7 @@ const translations = {
     results: 'Risultati del test', correct: 'Corrette', incorrect: 'Errate', score: 'Punteggio grezzo', total: 'Totale',
     timeExpired: 'Tempo scaduto. Il test è terminato automaticamente.',
     resultClose: 'Allo scadere del timer tornerai alla pagina dei tuoi test.', review: 'Rivedi le risposte', back: 'Torna ai risultati',
+    reviewLocked: 'La revisione delle risposte è disponibile per i tentativi a pagamento.',
   },
 }
 
@@ -166,7 +168,8 @@ function MockBefore({ id }: { id: string }) {
   const navigate = useNavigate()
   const load = useCallback(async () => {
     const configuration = await mockExams.configuration(id)
-    const access = configuration.packageOnly || (configuration.priceRial ?? 0) > 0 ? await mockExams.access(id) : null
+    const access = configuration.kind !== 'diagnostic' && (configuration.packageOnly || (configuration.priceRial ?? 0) > 0)
+      ? await mockExams.access(id) : null
     return { configuration, access }
   }, [id])
   const remote = useRemote(load)
@@ -181,6 +184,7 @@ function MockBefore({ id }: { id: string }) {
   const access = remote.data?.access
   const attemptCredit = access?.packageAttemptId || access?.orderId
   const canStart = configuration?.availableForNewStarts && (!access || !!attemptCredit)
+  if (configuration?.kind === 'diagnostic') return <Navigate to="/diagnostic/test" replace/>
   if (access?.activeAttemptId) return <Navigate to={`/student/mock-exams/${access.activeAttemptId}`} replace/>
 
   async function start() {
