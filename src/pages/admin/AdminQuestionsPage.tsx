@@ -4,7 +4,7 @@ import { LoadState, useRemote } from '../../components/CentUI'
 import { Dialog } from '../../components/Dialog'
 import { Button, Notice } from '../../components/UI'
 import { cent, centRequest } from '../../services/cent'
-import { examKinds as kinds } from '../../services/mock-exams'
+import { examKinds } from '../../services/mock-exams'
 import type { AdminQuestion } from '../../services/admin'
 import { AdminList, AdminPagination } from './AdminList'
 import { AdminRecordActions } from './AdminRecordActions'
@@ -12,6 +12,7 @@ import { AdminIconButton, AdminPageHeader } from './AdminUI'
 import { PreviewQuestions } from './AdminExamDraftEditor'
 
 const minimumOptions = 3
+const kinds = { ...examKinds, practice: 'تمرین' }
 const number = (value: number) => value.toLocaleString('fa-IR')
 const kindLabels: Record<AdminQuestion['kind'], string> = { ...kinds, both: 'تعیین سطح و آزمون شبیه‌ساز', practice: 'تمرین', 'package-only': 'نسخه محتوا' }
 type Editor = Omit<AdminQuestion, 'optionsJson' | 'correctAnswer' | 'kind'> & { kind: AdminQuestion['kind'] | ''; options: string[]; correctAnswer: number | null; isCopy?: boolean }
