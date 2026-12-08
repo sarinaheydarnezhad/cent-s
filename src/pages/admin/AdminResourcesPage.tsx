@@ -12,7 +12,7 @@ import { AdminRecordActions } from './AdminRecordActions'
 import { AdminResourceDownload } from './AdminResourceDownload'
 import { AdminIconButton, AdminIconLink, AdminPageHeader } from './AdminUI'
 
-type Course = Training & { lessonCount: number; lastOrder: number | null; courseCode?: string | null; courseTitle?: string | null }
+type Course = Training & { lessonCount: number; lastOrder: number | null; courseCode?: string | null; courseTitle?: string | null; sampleFileName?: string | null }
 type Modal = { kind: 'course'; course?: Course }
   | { kind: 'lesson'; course: Course; lesson?: AdminResource }
   | { kind: 'details'; lesson: AdminResource }
@@ -174,6 +174,8 @@ function CourseForm({ course, close, save }: { course?: Course; close: () => voi
   const [id] = useState(() => course?.id ?? crypto.randomUUID())
   const parents = useRemote(loadTrainingParents)
   const descriptionLabel = useId()
+  const [sample, setSample] = useState<File | null>(null)
+  const [removeSample, setRemoveSample] = useState(false)
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -183,14 +185,26 @@ function CourseForm({ course, close, save }: { course?: Course; close: () => voi
     if (!title) { setError('عنوان آموزش را وارد کنید.'); return }
     const courseCode = course?.courseCode ?? String(data.get('courseCode') ?? '')
     if (!courseCode) { setError('محتوای مادر را انتخاب کنید.'); return }
+    if (sample && (sample.size > 40 * 1024 * 1024 || !/\.(pdf|html?)$/i.test(sample.name))) {
+      setError('یک فایل PDF یا HTML با حجم حداکثر ۴۰ مگابایت انتخاب کنید.'); return
+    }
     if ((course?.published || data.has('published')) && !window.confirm('تغییر اطلاعات آموزش منتشرشده ثبت شود؟')) return
     setBusy(true)
     setError('')
     try {
-      await centRequest(`/admin/trainings/${id}`, { method: 'PUT', body: JSON.stringify({
+      const training = JSON.stringify({
         title, courseCode, description: String(data.get('description') ?? ''),
         includedInSubscription: data.has('included'), published: data.has('published'),
-      }) })
+      })
+      if (sample || removeSample) {
+        const body = new FormData()
+        body.set('training', training)
+        if (sample) body.set('sample', sample)
+        else body.set('removeSample', 'true')
+        await centRequest(`/admin/trainings/${id}/with-sample`, { method: 'PUT', body })
+      } else {
+        await centRequest(`/admin/trainings/${id}`, { method: 'PUT', body: training })
+      }
       save(id, title)
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'آموزش ذخیره نشد.') }
     finally { setBusy(false) }
@@ -210,6 +224,17 @@ function CourseForm({ course, close, save }: { course?: Course; close: () => voi
         <Notice>برای این آموزش ابتدا یک محتوای مادر در نقشه محتوا اضافه کنید.</Notice>}
     </>}
     <label><span id={descriptionLabel}>توضیح</span><textarea aria-labelledby={descriptionLabel} name="description" defaultValue={course?.description} maxLength={8000} disabled={busy}/></label>
+    <label className="cent-file-drop">فایل نمونه رایگان (اختیاری)
+      <input type="file" accept="application/pdf,text/html,.pdf,.html,.htm" disabled={busy} onChange={event => {
+        const file = event.target.files?.[0] ?? null
+        setSample(file)
+        if (file) setRemoveSample(false)
+      }}/>
+      <small>فایل PDF یا HTML تا ۴۰ مگابایت، قابل دانلود برای همه پس از انتشار آموزش</small>
+      {course?.sampleFileName && <small>فایل فعلی <bdi>{course.sampleFileName}</bdi></small>}
+    </label>
+    {course?.sampleFileName && <label className="cent-checkbox"><input type="checkbox" checked={removeSample} disabled={busy || !!sample}
+      onChange={event => setRemoveSample(event.target.checked)}/>حذف فایل نمونه رایگان</label>}
     <label className="cent-checkbox"><input type="checkbox" name="included" defaultChecked={course?.includedInSubscription ?? true} disabled={busy}/>داخل اشتراک مطالعه باشد</label>
     <label className="cent-checkbox"><input type="checkbox" name="published" defaultChecked={course?.published ?? false} disabled={busy}/>در فروشگاه و کتابخانه منتشر شود</label>
     {error && <Notice tone="error" live="assertive">{error}</Notice>}

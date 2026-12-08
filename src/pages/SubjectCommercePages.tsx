@@ -106,7 +106,7 @@ export function SubjectCatalogPage() {
                   {subject.available ? 'فروش تکی غیرفعال است' : 'فعلاً قابل خرید نیست'}
                 </Badge>}
             </>}
-            <Link className="text-link" to={'/courses/' + subject.subjectId + '?sample=first#first-lesson-topic'}>نمونه رایگان<ChevronLeft size={17} aria-hidden="true"/></Link>
+            <Link className="text-link" to={'/courses/' + subject.subjectId + '?sample=first#free-sample'}>نمونه رایگان<ChevronLeft size={17} aria-hidden="true"/></Link>
           </footer>
         </article>
       })}</div>

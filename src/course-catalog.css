@@ -177,23 +177,8 @@
 .course-detail-hero > .commerce-tags:empty { display: none; }
 .course-detail-hero h1 { margin: 0; color: var(--color-text); font-size: var(--type-page-heading); line-height: 1.32; }
 .course-detail-counts { margin: 4px 0 14px; color: var(--color-text-secondary); }
-.course-document { border-bottom:1px solid var(--color-divider); }
-.course-document:last-child { border-bottom:0; }
-.course-document .commerce-lesson { border:0; padding-block:16px; }
-.course-document-heading { flex:1; min-width:0; }
-.course-topics-toggle { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:44px; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:start; cursor:pointer; }
-.course-topics-toggle svg { color:var(--color-action); transition:transform .25s ease; }
-.course-topics-toggle[aria-expanded='true'] svg { transform:rotate(180deg); }
-.course-topics-toggle:hover { color:var(--color-action); }
-.course-topics-toggle:focus-visible { outline:2px solid var(--color-focus); outline-offset:4px; border-radius:4px; }
-.course-topics-reveal { display:grid; grid-template-rows:0fr; visibility:hidden; transition:grid-template-rows .25s ease,visibility .25s; }
-.course-topics-reveal[data-expanded='true'] { grid-template-rows:1fr; visibility:visible; }
-.course-topics-reveal > div { overflow:hidden; min-height:0; }
-.course-topics-body { padding:16px; margin-bottom:16px; border-radius:var(--radius-control); background:var(--color-surface-subtle); }
-.course-topics-body h4 { margin:0 0 8px; font-size:1rem; }
-.course-topics-body ul { margin:0; padding-inline-start:22px; display:grid; gap:8px; font-size:1rem; }
-.course-topics-body p { margin:0; }
-@media(prefers-reduced-motion:reduce) { .course-topics-reveal,.course-topics-toggle svg { transition:none; } }
+.course-detail-content { display:grid; align-content:start; gap:16px; min-width:0; }
+.course-detail-content #free-sample { scroll-margin-block-start:96px; }
 .course-detail-page :is(.commerce-content, .commerce-summary) {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);

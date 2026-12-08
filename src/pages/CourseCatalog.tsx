@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, ChevronLeft } from 'lucide-react'
-import { cent } from '../services/cent'
+import { ArrowLeft, ChevronLeft, Download } from 'lucide-react'
+import { cent, centApiBase } from '../services/cent'
 import { useRemote, LoadState } from '../components/CentUI'
 import { EmptyState } from '../components/UI'
 import { useCommerceAccess } from '../services/useCommerceAccess'
@@ -39,7 +39,6 @@ export function CourseDetails() {
   const { code } = useParams()
   const [params] = useSearchParams()
   const sampleRequested = params.get('sample') === 'first'
-  const [expandedDocument, setExpandedDocument] = useState<string | null | undefined>()
   const remote = useRemote(cent.curriculum)
   const catalog = useRemote(subjectsApi.catalog)
   const add = useAddToCourseCart(catalog.data?.packages ?? [])
@@ -53,19 +52,13 @@ export function CourseDetails() {
   const checkingAccess = !!access.user && !library
   const subjectOffer = catalog.data?.subjects?.find(s => s.subjectId === code)
   const documents = remote.data?.documents.filter(d => d.courseCode ? d.courseCode === course?.code : d.trainingId === course?.trainingId) || []
-  const topics = remote.data?.topics.filter(topic => topic.courseCode === course?.code) || []
-  const firstDocumentId = documents[0]?.id
-  const firstTopicId = topics[0]?.id
   useEffect(() => {
-    if (!sampleRequested || !firstDocumentId) return
-    const timer = window.setTimeout(() => {
-      const target = document.getElementById(firstTopicId ? 'first-lesson-topic' : 'first-document-topics')
-      target?.scrollIntoView({ block: 'center' })
-      target?.focus({ preventScroll: true })
-    }, 300)
-    return () => window.clearTimeout(timer)
-  }, [sampleRequested, firstDocumentId, firstTopicId])
-  return <div className="container commerce-page commerce-detail course-detail-page"><Link className="back-link" to="/exam">بازگشت به درس‌ها<ArrowLeft size={18} aria-hidden="true"/></Link>
+    if (!sampleRequested || !course || remote.busy || remote.error) return
+    const target = document.getElementById('free-sample')
+    target?.scrollIntoView({ block: 'start' })
+    target?.focus({ preventScroll: true })
+  }, [sampleRequested, course, remote.busy, remote.error])
+  return <div className="container commerce-page commerce-detail course-detail-page"><Link className="back-link" to={sampleRequested ? '/package' : '/exam'}>{sampleRequested ? 'بازگشت به آموزش‌ها' : 'بازگشت به درس‌ها'}<ArrowLeft size={18} aria-hidden="true"/></Link>
     <CommerceLoading {...remote} retry={remote.reload}/>
     {!remote.busy && !remote.error && !course && <EmptyState title="این درس پیدا نشد" description="از فهرست درس‌های منتشرشده انتخاب کن." action={<Link className="button button-secondary" to="/exam">دیدن درس‌ها</Link>}/>}
     {course && !remote.busy && !remote.error && <><section className="course-detail-hero">
@@ -73,18 +66,19 @@ export function CourseDetails() {
       <h1>{training?.title || course.title}</h1>
       <div className="commerce-tags"><AccessLabel library={library} trainingId={course.trainingId}/>{training?.includedInSubscription && <Badge tone="learning">داخل اشتراک</Badge>}</div>
     </section>
-    <div className="commerce-detail-grid"><div><section className="card commerce-content"><h2>درسنامه‌ها</h2>{documents.length === 0 && <p>هنوز درس‌نامه‌ای برای این درس منتشر نشده.</p>}{documents.map((d, index) => {
-      const expanded = expandedDocument === d.id || (expandedDocument === undefined && sampleRequested && index === 0)
-      return <div className="course-document" key={d.id}>
-        <div className="commerce-lesson">
-          {index === 0 ? <h3 className="course-document-heading"><button type="button" className="course-topics-toggle" aria-expanded={expanded} aria-controls="first-document-topics" onClick={() => setExpandedDocument(expanded ? null : d.id)}><span>{d.title}</span><ChevronDown size={20} aria-hidden="true"/></button></h3> : <h3>{d.title}</h3>}
+    <div className="commerce-detail-grid"><div className="course-detail-content">
+      {(course.sampleFileName || sampleRequested) && <section id="free-sample" tabIndex={-1} aria-labelledby="free-sample-title" className="card commerce-content">
+        <h2 id="free-sample-title">نمونه رایگان</h2>
+        {course.sampleFileName ? <a className="button button-primary" href={`${centApiBase}/courses/${encodeURIComponent(course.code)}/sample`} download>
+          <Download size={18} aria-hidden="true"/> دانلود نمونه رایگان
+        </a> : <p>هنوز فایل نمونه‌ای برای این آموزش منتشر نشده است.</p>}
+      </section>}
+      <section className="card commerce-content"><h2>درسنامه‌ها</h2>{documents.length === 0 && <p>هنوز درس‌نامه‌ای برای این درس منتشر نشده.</p>}{documents.map(d => (
+        <div className="commerce-lesson" key={d.id}>
+          <h3>{d.title}</h3>
           {(library?.readableDocumentIds?.includes(d.id) ?? readable) && <Link className="button button-secondary" to={'/student/study/' + d.id}>شروع مطالعه</Link>}
         </div>
-        {index === 0 && <div id="first-document-topics" tabIndex={-1} className="course-topics-reveal" data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}>
-          <div><div className="course-topics-body"><h4>مباحث این درس</h4>{topics.length ? <ul>{topics.map((topic, topicIndex) => <li key={topic.id} id={topicIndex === 0 ? 'first-lesson-topic' : undefined} tabIndex={-1}>{topic.title}</li>)}</ul> : <p>هنوز مبحثی برای این درس منتشر نشده.</p>}</div></div>
-        </div>}
-      </div>
-    })}</section>
+      ))}</section>
     </div>
     <aside className="card commerce-summary"><h2>دسترسی به مطالعه</h2><CommerceLoading {...catalog} retry={catalog.reload}/>{access.user && <CommerceLoading {...access} retry={access.reload}/>}
     {readable && <Notice tone="info" title={owned ? 'این منبع رو قبلاً خریده‌ای' : 'با دسترسی فعلی می‌تونی مطالعه کنی'}>{!owned && library?.hasSubscription && training?.includedInSubscription ? 'دسترسی اشتراکی در مدت اعتبار اشتراک برقرار است؛ مالکیت دائمی نیست.' : 'مجوز مطالعه فعلی از کتابخانه دریافت شده.'}<Link className="button button-primary" to="/student/content">رفتن به کتابخانه<ArrowLeft size={18}/></Link></Notice>}
