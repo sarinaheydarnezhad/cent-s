@@ -18,6 +18,7 @@ export function CentExamPage({ kind = 'diagnostic' }: { kind?: 'diagnostic' | 's
   const [params, setParams] = useSearchParams()
   const isDiagnostic = kind === 'diagnostic'
   const assessment = kind === 'practice' ? params.get('assessment') : null
+  const chapterId = kind === 'practice' ? params.get('chapter') : null
   const returnToStudy = studyReturnPath(params.get('returnTo'))
   const catalog = useRemote(cent.curriculum)
   const userId = user?.id
@@ -29,7 +30,7 @@ export function CentExamPage({ kind = 'diagnostic' }: { kind?: 'diagnostic' | 's
   })
   // Keep the storage key for a previously started attempt reached through an old topic link.
   const [topic, setTopic] = useState(params.get('topic') || '')
-  const storageKey = `cent:exam:${user?.id}:${kind}:${courses.join(',')}:${topic}${assessment ? ':' + assessment : ''}`
+  const storageKey = `cent:exam:${user?.id}:${kind}:${courses.join(',')}:${topic}${assessment ? ':' + assessment : ''}${chapterId ? ':chapter:' + chapterId : ''}`
   const [attempt, setAttempt] = useState<ExamAttempt | null>(null)
   const [answers, setAnswers] = useState<AnswerMap>({})
   const [index, setIndex] = useState(0)
@@ -82,7 +83,7 @@ export function CentExamPage({ kind = 'diagnostic' }: { kind?: 'diagnostic' | 's
     try {
       const attempt = activePlacement ? await cent.startExam(kind, activePlacement.requestId || requestId.current, selectedCourses, undefined, activePlacement.id)
         : assessment ? await cent.startReviewedAssessment(assessment, requestId.current)
-        : await cent.startExam(kind, requestId.current, selectedCourses[0], topic || undefined)
+        : await cent.startExam(kind, requestId.current, selectedCourses[0], topic || undefined, undefined, chapterId || undefined)
       setAttempt(attempt); setIndex(0); setAnswers({})
     }
     catch (e) { setError(e instanceof Error ? e.message : 'آزمون آماده نشد.') } finally { setBusy(false) }
@@ -109,7 +110,8 @@ export function CentExamPage({ kind = 'diagnostic' }: { kind?: 'diagnostic' | 's
       navigate(`/student/results/${attempt.id}${returnToStudy ? `?returnTo=${encodeURIComponent(returnToStudy)}` : ''}`)
     } catch (e) { setError(e instanceof Error ? e.message : 'ثبت نتیجه انجام نشد؛ پاسخ‌هایت حفظ شده‌اند.'); setBusy(false) }
   }
-  return <>{kind === 'practice' && !attempt && !assessment && <ReviewedAssessmentPicker/>}<ExamExperience kind={kind} returnToStudy={returnToStudy} catalog={catalog}
+  return <>{kind === 'practice' && !attempt && !assessment && !chapterId && <ReviewedAssessmentPicker/>}<ExamExperience kind={kind} returnToStudy={returnToStudy} catalog={catalog}
+    chapter={chapterId ? { id: chapterId, title: catalog.data?.chapters.find(c => c.id === chapterId)?.title || 'فصل انتخاب‌شده' } : undefined}
     placement={isDiagnostic ? { exam: activePlacement, busy: placement.busy, error: placement.error, reload: placement.reload, purchase } : undefined}
     courses={selectedCourses} setCourses={changeCourses} topic={topic} setTopic={changeTopic} attempt={attempt} answers={answers} setAnswers={setAnswers} index={index} setIndex={setIndex} busy={busy} error={error} remaining={remaining} start={start} submit={submit} restart={() => { sessionStorage.removeItem(storageKey); requestId.current = crypto.randomUUID(); setAttempt(null) }}/></>
 }

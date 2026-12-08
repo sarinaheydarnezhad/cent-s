@@ -4,15 +4,15 @@ import { CheckCircle2, ClipboardCheck, Target, TrendingUp } from 'lucide-react'
 import { cent, dateFa } from '../services/cent'
 import { useAppState } from '../state/AppState'
 import { LoadState, useRemote } from '../components/CentUI'
-import { EmptyState, ProgressBar, StatCard } from '../components/UI'
-import { AssessmentHero, AssessmentSkeleton, ResultRing, SubjectIcon } from '../components/AssessmentUI'
+import { EmptyState, StatCard } from '../components/UI'
+import { AssessmentHero, AssessmentSkeleton, ResultRing } from '../components/AssessmentUI'
 import type { Breakdown, DiagnosticResult } from '../types'
 import { MockHistory } from './MockExams'
 
 const kindLabels: Record<string, string> = { diagnostic: 'تعیین سطح', simulator: 'شبیه‌ساز', practice: 'تمرین مبحث' }
 async function loadResults() {
-  const [attempts, mastery, curriculum] = await Promise.all([cent.attempts(), cent.mastery(), cent.curriculum()])
-  return { attempts: attempts.map(a => ({ ...a, result: JSON.parse(a.resultJson) as DiagnosticResult })), mastery, curriculum }
+  const [attempts, curriculum] = await Promise.all([cent.attempts(), cent.curriculum()])
+  return { attempts: attempts.map(a => ({ ...a, result: JSON.parse(a.resultJson) as DiagnosticResult })), curriculum }
 }
 type ResultRow = Awaited<ReturnType<typeof loadResults>>['attempts'][number]
 function breakdown(row: ResultRow, course: string): Breakdown | undefined {
@@ -56,20 +56,7 @@ export function PersonalResults() {
         const subjects = remote.data!.curriculum.courses.filter(c => (breakdown(row, c.code)?.total ?? 0) > 0).map(c => c.title)
         return <Link className="card assessment-history-row" data-result-attempt={row.id} key={row.id} to={`/student/results/${row.id}`}><ResultRing value={result.percentage}/><div><span className="assessment-muted">{kindLabels[row.kind] || 'نتیجه ثبت‌شده'} · {dateFa(row.createdAt)}</span><h3>{subjects.join(' · ') || 'گزارش آزمون'}</h3><p>{result.correct} صحیح · {result.incorrect} نادرست · {result.unanswered} بی‌پاسخ از {result.total} سؤال</p></div><span className="text-link">دیدن گزارش</span></Link>
       })}</div>
-      <section className="card assessment-panel"><div className="assessment-section-title"><h2>پیشرفت درس‌های من</h2><Link className="text-link" to="/student/analysis">تحلیل شخصی</Link></div><details className="assessment-method"><summary>تفاوت پیشرفت، پوشش و دقت چیه؟</summary><p>تمرین و آزمون هر دو در این برآورد اولیه حساب می‌شن. برای هر مبحث حداقل ۳ سؤال متفاوت لازمه؛ پاسخ تازه به سؤال تکراری جای پاسخ قبلی رو می‌گیره. پیشرفت کل، همه مباحث درس رو در نظر می‌گیره؛ پوشش نشون می‌ده چند مبحث واقعاً سنجیده شده. دقت از پاسخ‌های مباحث سنجیده‌شده میاد و درصد مطالعه نیست.</p></details>
-        <div className="cent-results-courses">{remote.data.mastery.courses.filter(c => !course || c.code === course).map(c => {
-          const recent = remote.data!.attempts.find(a => (breakdown(a, c.code)?.total ?? 0) > 0)
-          const weak = c.topics.filter(t => t.masteryPercentage != null && t.masteryPercentage < 60).sort((a, b) => a.masteryPercentage! - b.masteryPercentage!).slice(0, 3)
-          return <article className="cent-results-course" data-result-course={c.code} key={c.code}>
-            <div className="assessment-course-heading"><SubjectIcon code={c.code}/><h3>{c.title}</h3></div><strong>{c.assessedTopics ? `${c.confirmedProgressPercentage}٪ پیشرفت` : 'هنوز سنجیده نشده'}</strong><div className={c.assessedTopics ? '' : 'assessment-unassessed'}><ProgressBar label={`پیشرفت ${c.title}`} value={c.confirmedProgressPercentage} valueText={c.assessedTopics ? undefined : 'هنوز سنجیده نشده'}/></div>
-            <p>{c.assessedTopics} از {c.totalTopics} مبحث سنجیده شده · پوشش {c.coveragePercentage}٪</p>
-            <p>دقت در مباحث سنجیده‌شده: {c.assessedAccuracyPercentage == null ? '—' : `${c.assessedAccuracyPercentage}٪`}</p>
-            {recent && <p>آخرین نتیجه این درس: {breakdown(recent, c.code)!.percentage}٪ · {kindLabels[recent.kind]}</p>}
-            {weak.length > 0 && <><b>مباحثی که به مرور نیاز دارند</b><ul>{weak.map(t => <li key={t.id}><Link to={`/student/practice?course=${c.code}&topic=${t.id}`}>{t.title} · {t.masteryPercentage}٪</Link></li>)}</ul></>}
-            <Link className="text-link" to="/student/analysis">دیدن پیشرفت هر مهارت</Link>
-          </article>
-        })}</div>
-      </section>
+
     </>}
   </div>
 }

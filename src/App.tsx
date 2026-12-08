@@ -11,7 +11,6 @@ import { NotFoundPage } from './pages/public/NotFoundPage'
 import { AccountPage, CentCheckoutResult, LibraryPage, NotesPage } from './pages/CommercePages'
 import { CheckoutPage, DevelopmentPaymentPage, SubjectCatalogPage } from './pages/SubjectCommercePages'
 import { StudyReader } from './pages/StudyReader'
-import { LearningProgress } from './pages/LearningProgress'
 import { ReadinessPage } from './pages/ReadinessPage'
 import { CourseDetails } from './pages/CourseCatalog'
 import { MockAttemptPage, MockExamsPage, MockResultPage } from './pages/MockExams'
@@ -41,7 +40,7 @@ export default function App() {
       <Route path="/student" element={<DashboardLayout mode="student"/>}>
         <Route index element={<CentDashboard/>}/><Route path="preparation" element={<ReadinessPage/>}/>
         <Route path="results" element={<CentResultsPage/>}/><Route path="results/:id" element={<CentResultPage/>}/>
-        <Route path="analysis" element={<LearningProgress/>}/><Route path="practice" element={<CentExamPage kind="practice"/>}/><Route path="content" element={<LibraryPage/>}/>
+        <Route path="analysis" element={<Navigate to="/student/preparation" replace/>}/><Route path="practice" element={<CentExamPage kind="practice"/>}/><Route path="content" element={<LibraryPage/>}/>
         <Route path="notes" element={<NotesPage/>}/><Route path="simulators" element={<Navigate to="/student/mock-exams" replace/>}/>
         <Route path="mock-exams" element={<MockExamsPage/>}/>
         <Route path="simulators/test" element={<CentExamPage kind="simulator"/>}/><Route path="simulators/result" element={<Navigate to="/student/results" replace/>}/>

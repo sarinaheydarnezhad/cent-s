@@ -137,8 +137,8 @@
   display: grid;
   flex: 1;
   min-block-size: 0;
-  grid-template-columns: minmax(0, 1fr) minmax(225px, 280px);
-  grid-template-areas: "question sections";
+  grid-template-columns: minmax(225px, 280px) minmax(0, 1fr);
+  grid-template-areas: "sections question";
   gap: 12px;
   padding: 12px;
 }

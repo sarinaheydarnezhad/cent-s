@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { BarChart3, BookOpen, BrainCircuit, ChevronDown, ChevronLeft, CircleUserRound, ClipboardCheck, Gauge, Layers3, LayoutDashboard, LogOut, Menu, NotebookPen, Package, Users, WalletCards, X } from 'lucide-react'
+import { BarChart3, BookOpen, ChevronDown, ChevronLeft, CircleUserRound, ClipboardCheck, Gauge, Layers3, LayoutDashboard, LogOut, Menu, NotebookPen, Package, Users, WalletCards, X } from 'lucide-react'
 import { useId } from 'react'
 import { Brand } from './Brand'
 import { AppearanceControl } from './AppearanceControl'
@@ -13,7 +13,6 @@ const studentItems = [
   ['/student/notes', 'یادداشت‌های من', NotebookPen],
   ['/student/mock-exams', 'آزمون‌های شبیه‌ساز', ClipboardCheck],
   ['/student/results', 'نتایج من', BarChart3],
-  ['/student/analysis', 'تحلیل شخصی', BrainCircuit],
   ['/student/profile', 'پروفایل', CircleUserRound],
 ] as const
 
@@ -60,13 +59,13 @@ export function DashboardLayout({ mode }: { mode: 'student' | 'admin' }) {
   return <div className={`dashboard-shell ${mode}${mode === 'student' ? ' student-space' : ''}`}>
     {mode === 'student' && <a className="student-skip-link" href="#student-main">رفتن به محتوای صفحه</a>}
     <aside ref={panel} id="dashboard-navigation" className={open ? 'sidebar open' : 'sidebar'}>
-      <div className="sidebar-head"><Brand light={mode === 'admin'} /><button type="button" aria-label="بستن منو" className="icon-button mobile-only" onClick={close}><X aria-hidden="true"/></button></div>
+      <div className="sidebar-head"><Brand light /><button type="button" aria-label="بستن منو" className="icon-button mobile-only" onClick={close}><X aria-hidden="true"/></button></div>
       <div className="demo-badge">فضای یادگیری ایتاتست</div>
       <nav className="side-nav" aria-label={mode === 'admin' ? 'ناوبری مدیریت' : 'ناوبری یادگیری'}>
         {items.map(([path, label, Icon], index) => <NavLink key={path} to={path} end={path === `/${mode}`}
           className={({ isActive }) => [
             (isActive || mode === 'student' && isPractice && path === '/student/preparation') && 'active',
-            mode === 'student' && (index === 4 || index === 7) && 'student-nav-divider',
+            mode === 'student' && (index === 4 || index === 6) && 'student-nav-divider',
           ].filter(Boolean).join(' ')}
           onClick={() => { if (open) close() }}><Icon size={19} aria-hidden="true"/><span>{label}</span>{mode === 'admin' && <ChevronLeft className="side-arrow" size={15} aria-hidden="true"/>}</NavLink>)}
       </nav>

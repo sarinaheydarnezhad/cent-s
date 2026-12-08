@@ -7,15 +7,16 @@ import { LoadState } from './CentUI'
 import { AssessmentHero, AssessmentSkeleton, TopicLabel } from './AssessmentUI'
 import { Badge, Button, Notice, ProgressBar } from './UI'
 
-export function ExamExperience({ kind, returnToStudy, catalog, placement, courses, setCourses, topic, setTopic, attempt, answers, setAnswers, index, setIndex, busy, error, remaining, start, submit, restart }: {
+export function ExamExperience({ kind, returnToStudy, catalog, placement, chapter, courses, setCourses, topic, setTopic, attempt, answers, setAnswers, index, setIndex, busy, error, remaining, start, submit, restart }: {
   kind: 'diagnostic' | 'practice' | 'simulator'; returnToStudy: string | null; catalog: { data: Curriculum | null; busy: boolean; error: string; reload: () => void };
   placement?: { exam: PlacementExam | null | undefined; busy: boolean; error: string; reload: () => void; purchase: () => void };
+  chapter?: { id: string; title: string };
   courses: string[]; setCourses: (courses: string[]) => void; topic: string; setTopic: (topic: string) => void;
   attempt: ExamAttempt | null; answers: AnswerMap; setAnswers: Dispatch<SetStateAction<AnswerMap>>; index: number; setIndex: Dispatch<SetStateAction<number>>;
   busy: boolean; error: string; remaining: number; start: () => void; submit: () => void; restart: () => void;
 }) {
   const isDiagnostic = kind === 'diagnostic'
-  const title = isDiagnostic ? 'آزمون تعیین سطح' : kind === 'practice' ? 'تمرین مبحث' : 'آزمون شبیه‌ساز'
+  const title = chapter ? `تمرین فصل: ${chapter.title}` : isDiagnostic ? 'آزمون تعیین سطح' : kind === 'practice' ? 'تمرین مبحث' : 'آزمون شبیه‌ساز'
   const question = attempt?.questions[index]
   const passage = question?.passageId ? attempt?.passages?.find(p => p.id === question.passageId) : null
   const missingPassage = Boolean(question?.passageId && !passage)
@@ -29,14 +30,14 @@ export function ExamExperience({ kind, returnToStudy, catalog, placement, course
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { if (question) heading.current?.focus({ preventScroll: true }) }, [question])
   return <div className={`container cent-exam assessment-page${attempt ? ' assessment-active' : ''}`}>
-    <div className="assessment-topline"><Link className="back-link" to={returnToStudy || '/student'}>{returnToStudy ? 'بازگشت به مطالعه' : 'بازگشت به پنل'}</Link></div>
+    <div className="assessment-topline"><Link className="back-link" to={returnToStudy || (chapter ? `/student/preparation#course-${encodeURIComponent(course)}` : '/student')}>{returnToStudy ? 'بازگشت به مطالعه' : chapter ? 'بازگشت به آمادگی من' : 'بازگشت به پنل'}</Link></div>
     {!attempt ? <><AssessmentHero icon={ListChecks} title={title} description={isDiagnostic
       ? 'درس‌هایی که می‌خوای بسنجی رو انتخاب کن؛ بعد از ثبت پاسخ‌ها، نتیجه و پیشنهاد ادامه رو می‌بینی.'
-      : 'درس و مبحثت رو انتخاب کن؛ بعد از ثبت پاسخ‌ها، نتیجه و پیشنهاد ادامه رو می‌بینی.'}/>
+      : chapter ? 'تمرین این فصل رو انجام بده؛ بعد از ثبت پاسخ‌ها، نتیجه‌ات رو می‌بینی.' : 'درس و مبحثت رو انتخاب کن؛ بعد از ثبت پاسخ‌ها، نتیجه و پیشنهاد ادامه رو می‌بینی.'}/>
       {error && <Notice tone="error" live="assertive">{error}</Notice>}
       <section className="card assessment-setup"><div><h2>{placementExam?.title || 'با آرامش شروع کن'}</h2>
         <div className="assessment-config">
-          {isDiagnostic ? placementExam && <fieldset className="assessment-course-picker" disabled={busy}>
+          {chapter ? <p>{catalog.data?.courses.find(c => c.code === course)?.title} · {chapter.title}</p> : isDiagnostic ? placementExam && <fieldset className="assessment-course-picker" disabled={busy}>
             <legend>درس‌ها</legend>
             <Button size="small" variant={courses.length ? 'secondary' : 'primary'} aria-pressed={!courses.length}
               onClick={() => setCourses([])}>همه درس‌ها</Button>

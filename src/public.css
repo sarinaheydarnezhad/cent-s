@@ -98,6 +98,7 @@
 .site-shell .footer h2 { font-size:var(--type-card); color:var(--color-on-strong); margin:0 0 var(--space-3); }
 .site-shell .footer nav { display:flex; flex-direction:column; align-items:flex-start; }
 .site-shell .footer nav a,.public-footer-about > a { min-height:44px; display:inline-flex; align-items:center; font-size:var(--type-label); }
+.public-footer-telegram { display:inline-flex; align-items:center; gap:8px; min-height:44px; }
 .site-shell .footer a:hover { text-decoration:underline; text-underline-offset:4px; }
 .public-footer-bottom { display:flex; gap:var(--space-6); align-items:center; justify-content:space-between; border-block-start:1px solid var(--color-on-strong-line); margin-block-start:var(--space-8); padding-block-start:var(--space-6); font-size:var(--type-label); }
 .public-content-page { padding-block:var(--space-16); min-height:65vh; }

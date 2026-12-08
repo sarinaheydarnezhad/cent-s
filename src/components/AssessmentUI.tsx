@@ -13,7 +13,7 @@ export function SubjectIcon({ code }: { code: string }) {
 }
 
 export function AssessmentHero({ title, description, icon = Route, children }: {
-  title: string; description: string; icon?: LucideIcon; children?: ReactNode
+  title: string; description?: string; icon?: LucideIcon; children?: ReactNode
 }) {
   return <StudentPageHeader title={title} description={description} icon={icon}>{children}</StudentPageHeader>
 }

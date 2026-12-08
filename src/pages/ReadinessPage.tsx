@@ -1,35 +1,48 @@
-import { loadPurchasedCurriculum, loadPurchasedMastery } from '../services/student-learning'
-import { assessmentPath } from '../services/learning-presentation'
+import { loadPurchasedPractice } from '../services/student-learning'
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { BookOpenCheck } from 'lucide-react'
+import { ArrowLeft, BookOpenCheck, ChevronDown } from 'lucide-react'
 import { LoadState, useRemote } from '../components/CentUI'
 import { AssessmentHero, AssessmentSkeleton, SubjectIcon } from '../components/AssessmentUI'
 import { Badge, EmptyState, ProgressBar } from '../components/UI'
+import { numberFa } from '../services/commerce'
 
 export function ReadinessPage() {
-  const catalog = useRemote(loadPurchasedCurriculum)
-  const mastery = useRemote(loadPurchasedMastery)
+  const remote = useRemote(loadPurchasedPractice)
   const { hash } = useLocation()
   useEffect(() => {
-    if (!hash || catalog.busy || catalog.error || !catalog.data) return
+    if (!hash || remote.busy || remote.error || !remote.data) return
     document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start', behavior: 'instant' })
-  }, [hash, catalog.busy, catalog.error, catalog.data])
-  return <div className="assessment-page readiness-page"><AssessmentHero icon={BookOpenCheck} title="آمادگی من" description="درس و مبحثت رو پیدا کن؛ از مطالعه شروع کن یا با یک ارزیابی، وضعیتت رو بشناس."><Link className="button button-secondary" to="/diagnostic/test">شروع ارزیابی سطح</Link></AssessmentHero>
-    {catalog.busy ? <AssessmentSkeleton label="در حال دریافت درس‌ها و مباحث…"/> : <LoadState {...catalog} retry={catalog.reload}/>}
-    <LoadState {...mastery} busy={false} retry={mastery.reload}/>
-    {catalog.data && !catalog.busy && !catalog.error && <><div className="assessment-section-title"><h2>از کدوم درس شروع می‌کنی؟</h2><Link className="text-link" to="/student/content">کتابخانه من</Link></div>
-      {catalog.data.courses.length === 0 && <EmptyState title="هنوز درسی نخریده‌ای" description="برای شروع یادگیری، یک درس از فروشگاه انتخاب کن." action={<Link className="button button-secondary" to="/package">دیدن درس‌ها</Link>}/>}
-      <div className="readiness-courses">{catalog.data.courses.map(course => {
-        const status = !mastery.error && !mastery.busy ? mastery.data?.courses.find(c => c.code === course.code) : undefined
-        return <section className="card assessment-course" key={course.code} id={`course-${encodeURIComponent(course.code)}`} style={{ scrollMarginBlockStart: 24 }} data-readiness-course={course.code}><div className="assessment-course-heading"><SubjectIcon code={course.code}/><div><h2>{course.title}</h2><Badge tone={status?.assessedTopics ? 'learning' : 'neutral'}>{status ? status.assessedTopics ? `${status.assessedTopics} از ${status.totalTopics} مبحث سنجیده شده` : 'هنوز سنجیده نشده' : mastery.busy ? 'در حال دریافت وضعیت…' : 'وضعیت سنجش در دسترس نیست'}</Badge></div></div>
-          {status && <div className={status.assessedTopics ? '' : 'assessment-unassessed'}><div className="assessment-value-label"><span>پیشرفت در برنامه درسی</span><b>{status.assessedTopics ? `${status.confirmedProgressPercentage}٪` : 'سنجیده نشده'}</b></div><ProgressBar label={`پیشرفت ${course.title}`} value={status.confirmedProgressPercentage} valueText={!status.assessedTopics ? 'هنوز سنجیده نشده' : undefined}/></div>}
-          <div className="assessment-actions"><Link className="button button-primary" to={assessmentPath(catalog.data, course.code)}>سنجش این درس</Link><Link className="button button-ghost" to={`/courses/${course.code}`}>فصل‌ها و مطالعه</Link></div>
-          {catalog.data!.chapters.filter(ch => ch.courseCode === course.code).map(ch => <details className="assessment-chapter" key={ch.id}><summary>{ch.title}</summary>{catalog.data!.topics.filter(t => t.chapterId === ch.id).map(topic => {
-            const measured = status?.topics.find(t => t.id === topic.id)
-            return <div className="readiness-topic" key={topic.id}><div><h3>{topic.title}</h3><p>{topic.questionCount} سؤال در بانک · {measured ? measured.masteryPercentage == null ? measured.evidenceQuestions ? 'شواهد ناکافی برای تسلط' : 'سنجیده نشده' : `تسلط برآوردشده ${measured.masteryPercentage}٪` : 'وضعیت سنجش در دسترس نیست'}</p></div><Link className="button button-secondary button-small" to={assessmentPath(catalog.data, course.code, topic.id)}>سنجش مبحث</Link><Link className="text-link" to={`/student/practice?course=${course.code}&topic=${topic.id}`}>تمرین</Link></div>
-          })}</details>)}
-        </section>
-      })}</div><p className="assessment-muted">پیشرفت از پاسخ‌های ثبت‌شده برآورد می‌شه. باز کردن یا خواندن درس‌نامه، به‌تنهایی درصد تسلط رو تغییر نمی‌ده.</p></>}
+  }, [hash, remote.busy, remote.error, remote.data])
+  return <div className="assessment-page readiness-page">
+    <AssessmentHero icon={BookOpenCheck} title="آمادگی من"/>
+    {remote.busy ? <AssessmentSkeleton label="در حال دریافت فصل‌ها و تمرین‌ها…"/> : <LoadState {...remote} retry={remote.reload}/>}
+    {remote.data && !remote.busy && !remote.error && <>
+      <div className="assessment-section-title"><h2>از کدوم درس شروع می‌کنی؟</h2><Link className="text-link" to="/student/content">کتابخانه من</Link></div>
+      {remote.data.courses.length === 0 && <EmptyState title="هنوز درسی نخریده‌ای" description="برای شروع یادگیری، یک درس از فروشگاه انتخاب کن." action={<Link className="button button-secondary" to="/package">دیدن درس‌ها</Link>}/>}
+      <div className="readiness-courses">{remote.data.courses.map(course => <section className="card assessment-course" key={course.code} id={`course-${encodeURIComponent(course.code)}`} style={{ scrollMarginBlockStart: 24 }} data-readiness-course={course.code}>
+        <div className="assessment-course-heading"><SubjectIcon code={course.code}/><div><h2>{course.title}</h2><Badge tone={course.practicedChapters ? 'learning' : 'neutral'}>{course.totalChapters ? `${numberFa(course.practicedChapters)} از ${numberFa(course.totalChapters)} فصل تمرین شده` : `${numberFa(course.documents.length)} فصل`}</Badge></div></div>
+        <div className="assessment-value-label"><span>پیشرفت درس</span><b>{numberFa(course.progressPercentage)}٪</b></div>
+        <ProgressBar label={`پیشرفت ${course.title}`} value={course.progressPercentage} valueText={`${course.practicedChapters} از ${course.totalChapters} فصل تمرین شده`}/>
+        <div className="assessment-actions"><Link className="button button-primary" to={`/student/practice?course=${encodeURIComponent(course.code)}`}>تمرین<ArrowLeft size={22} aria-hidden="true"/></Link></div>
+        <details className="readiness-lessons">
+          <summary><span>فصل‌ها</span><ChevronDown size={24} aria-hidden="true"/></summary>
+          <div className="readiness-lesson-list">
+            {course.documents.map(document => <div className="readiness-topic" key={document.id} data-readiness-lesson={document.id}>
+              <h3><Link to={`/student/study/${encodeURIComponent(document.id)}`}>{document.title}</Link></h3>
+              <div className="readiness-lesson-actions">
+                <Link className="button button-ghost button-small" aria-label={`مطالعه: ${document.title}`} to={`/student/study/${encodeURIComponent(document.id)}`}>مطالعه</Link>
+                <Link className="button button-secondary button-small" aria-label={`تمرین درس‌نامه: ${document.title}`} to={`/student/practice?course=${encodeURIComponent(course.code)}`}>تمرین</Link>
+              </div>
+            </div>)}
+            {course.chapters.map(chapter => <div className="readiness-topic readiness-season" key={chapter.id} data-readiness-chapter={chapter.id}>
+              <div><h3>{chapter.title}</h3><Badge tone={chapter.practiced ? 'learning' : 'neutral'}>{chapter.practiced ? 'تمرین شده' : 'تمرین نشده'}</Badge></div>
+              {chapter.questionCount > 0 ? <Link className="button button-secondary button-small" aria-label={`${chapter.practiced ? 'تمرین دوباره' : 'تمرین'}: ${chapter.title}`} to={`/student/practice?course=${encodeURIComponent(course.code)}&chapter=${encodeURIComponent(chapter.id)}`}>{chapter.practiced ? 'تمرین دوباره' : 'تمرین'}</Link> : <span className="assessment-muted">تمرین این فصل هنوز منتشر نشده</span>}
+            </div>)}
+            {!course.documents.length && !course.chapters.length && <p className="assessment-muted">هنوز درس‌نامه‌ای برای این درس منتشر نشده.</p>}
+          </div>
+        </details>
+      </section>)}</div>
+    </>}
   </div>
 }
