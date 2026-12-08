@@ -1,8 +1,9 @@
 .original-lesson-viewer { position: relative; direction: ltr; background: white; }
 .original-lesson-viewer iframe { display: block; width: 100%; height: 75dvh; min-height: 340px; border: 0; background: white; }
 .original-lesson-watermark { position: absolute; z-index: 1; bottom: 8px; right: 12px; pointer-events: none; color: #253647; background: rgb(255 255 255 / 84%); font-size: .75rem; padding: 2px 6px; }
-.original-pdf-page { position: relative; width: 100%; }
-.original-pdf-page canvas { display: block; width: 100%; height: auto; }
+.original-pdf-stack { display: grid; gap: 12px; background: #d7dce2; }
+.original-pdf-page { position: relative; width: 100%; background: white; }
+.original-pdf-page canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .original-pdf-text {
   position: absolute;
   inset: 0;
@@ -25,3 +26,24 @@
   transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
 }
 .original-pdf-text .markedContent { display: contents; }
+.original-pdf-link, .original-pdf-destination { position: absolute; }
+.original-pdf-link { padding: 0; border: 0; background: transparent; cursor: pointer; }
+.original-pdf-link:hover { background: rgb(37 99 235 / 12%); }
+.original-pdf-link:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+.original-pdf-destination { width: 1px; height: 1px; pointer-events: none; }
+.reading-workspace:not([data-reading-fullscreen]) .original-pdf-destination {
+  scroll-margin-block-start: calc(var(--site-header-height) + var(--reader-toolbar-height));
+}
+@media (max-width: 760px) {
+  .reading-workspace[data-original-format='pdf'] .cent-reader-notes {
+    position: fixed;
+    z-index: 40;
+    inset: auto 0 0;
+    max-height: 55dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    margin: 0;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    box-shadow: var(--shadow-medium);
+  }
+}

@@ -1,11 +1,12 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask, TextLayer } from 'pdfjs-dist'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { PDFDocumentProxy, PDFDocumentLoadingTask, PDFPageProxy, RenderTask, TextLayer } from 'pdfjs-dist'
 import { cent, type OriginalLessonFile } from '../services/cent'
 import { openLessonPdf } from '../services/lesson-files'
 import { Button, Notice, Skeleton } from './UI'
 import './original-lesson-viewer.css'
 
-type OriginalContent = { html: string } | { pdf: PDFDocumentProxy; TextLayer: typeof TextLayer }
+type PdfLayers = Awaited<ReturnType<PDFDocumentProxy['getOptionalContentConfig']>>
+type OriginalContent = { html: string } | { pdf: PDFDocumentProxy; TextLayer: typeof TextLayer; layers: PdfLayers }
 type LessonSection = { title: string; startPage: number }
 const normalizeTitle = (value: string) => value.normalize('NFKC').replace(/[\s\u200c]+/g, ' ').trim()
 
@@ -19,10 +20,14 @@ function prepareHtml(source: string) {
   return '<!doctype html>' + htmlPolicy + source.replace(/^\s*<!doctype[^>]*>/i, '')
 }
 
-export function OriginalLessonViewer({ documentId, file, title, page = 1, sectionTitle, sections, navigateToPage, notePosition, onEscape, watermark, preview = false }: {
+export function OriginalLessonViewer({ documentId, file, title, page = 1, sectionTitle, sections, navigateToPage,
+  onPdfPageClick, renderPdfPageOverlay, pdfFullscreen = false, pdfNavigationPaused = false, notePosition, onEscape, watermark, preview = false }: {
   documentId: string; file: OriginalLessonFile; title: string; page?: number; sectionTitle?: string; watermark?: string; preview?: boolean
   sections?: LessonSection[]
   navigateToPage?: (page: number) => boolean
+  onPdfPageClick?: (page: number, y: number) => boolean
+  renderPdfPageOverlay?: (page: number) => ReactNode
+  pdfFullscreen?: boolean; pdfNavigationPaused?: boolean
   onEscape?: () => void
   notePosition?: { page: number; y: number } | null
 }) {
@@ -72,7 +77,8 @@ export function OriginalLessonViewer({ documentId, file, title, page = 1, sectio
         task = opened.task
         if (controller.signal.aborted) { await task.destroy(); return }
         const pdf = await task.promise
-        if (!controller.signal.aborted) setContent({ pdf, TextLayer: opened.TextLayer })
+        const layers = await pdf.getOptionalContentConfig({ intent: 'display' })
+        if (!controller.signal.aborted) setContent({ pdf, TextLayer: opened.TextLayer, layers })
       }
     }
     void load().catch(() => {
@@ -136,24 +142,232 @@ export function OriginalLessonViewer({ documentId, file, title, page = 1, sectio
   return <div className="original-lesson-viewer">
     {'html' in content
       ? <iframe ref={frame} sandbox="allow-same-origin" referrerPolicy="no-referrer" srcDoc={content.html} title={title} onLoad={prepareFrame}/>
-      : <OriginalPdfPage pdf={content.pdf} TextLayer={content.TextLayer} page={page}/>}
-    {watermark && <span className="original-lesson-watermark" aria-hidden="true">{watermark}</span>}
+      : <OriginalPdfDocument pdf={content.pdf} TextLayer={content.TextLayer} layers={content.layers} page={page} navigateToPage={navigateToPage}
+        onPageClick={onPdfPageClick} renderPageOverlay={renderPdfPageOverlay} fullscreen={pdfFullscreen}
+        navigationPaused={pdfNavigationPaused} watermark={watermark}/>}
+    {'html' in content && watermark && <span className="original-lesson-watermark" aria-hidden="true">{watermark}</span>}
   </div>
 }
 
-function OriginalPdfPage({ pdf, TextLayer: Layer, page }: { pdf: PDFDocumentProxy; TextLayer: typeof TextLayer; page: number }) {
-  const host = useRef<HTMLDivElement>(null)
+type PdfDestination = string | unknown[]
+type PdfAction = { destination: PdfDestination } | { layers: { state: string[]; preserveRB: boolean } }
+type PdfControl = { id: string; label: string; action: PdfAction; left: number; top: number; width: number; height: number }
+type PdfPosition = { page: number; left: number; top: number }
+type PdfViewport = ReturnType<PDFPageProxy['getViewport']>
+const percentage = (value: number, size: number) => 100 * Math.max(0, Math.min(1, value / size))
+
+function viewportBox(viewport: PdfViewport, x1: number, y1: number, x2: number, y2: number) {
+  const [left, top] = viewport.convertToViewportPoint(x1, y1)
+  const [right, bottom] = viewport.convertToViewportPoint(x2, y2)
+  return {
+    left: percentage(Math.min(left, right), viewport.width), top: percentage(Math.min(top, bottom), viewport.height),
+    right: percentage(Math.max(left, right), viewport.width), bottom: percentage(Math.max(top, bottom), viewport.height),
+  }
+}
+
+async function getPdfControls(source: PDFPageProxy, viewport: PdfViewport): Promise<PdfControl[]> {
+  const annotations = await source.getAnnotations({ intent: 'display' })
+  return annotations.flatMap(({ id, subtype, pushButton, dest, setOCGState, rect, overlaidText, contentsObj }) => {
+    if ((subtype !== 'Link' && !pushButton) || rect?.length !== 4 || !rect.every(Number.isFinite)) return []
+    const action: PdfAction | null = setOCGState ? { layers: setOCGState }
+      : typeof dest === 'string' || Array.isArray(dest) ? { destination: dest } : null
+    if (!action) return []
+    const { left, top, right, bottom } = viewportBox(viewport, rect[0], rect[1], rect[2], rect[3])
+    const width = right - left, height = bottom - top
+    if (width <= 0 || height <= 0) return []
+    const fallbackLabel = 'layers' in action ? 'نمایش یا پنهان کردن محتوای PDF' : 'رفتن به محل پیوند در PDF'
+    return [{ id, label: overlaidText?.trim() || contentsObj?.str?.trim() || fallbackLabel, action, left, top, width, height }]
+  })
+}
+
+async function resolvePdfPosition(pdf: PDFDocumentProxy, destination: PdfDestination): Promise<PdfPosition | null> {
+  const target = typeof destination === 'string' ? await pdf.getDestination(destination) : destination
+  if (!target) return null
+  const [ref, mode, first, second, third, fourth] = target
+  const index = ref && typeof ref === 'object' && 'num' in ref && 'gen' in ref && typeof ref.num === 'number' && typeof ref.gen === 'number'
+    ? await pdf.getPageIndex({ num: ref.num, gen: ref.gen }) : ref
+  if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= pdf.numPages) return null
+  const page = index + 1
+  const name = mode && typeof mode === 'object' && 'name' in mode ? mode.name : null
+  if (typeof name !== 'string' || !['XYZ', 'FitH', 'FitBH', 'FitV', 'FitBV', 'FitR'].includes(name)) return { page, left: 0, top: 0 }
+
+  const source = await pdf.getPage(page)
+  const viewport = source.getViewport({ scale: 1 })
+  const [pageLeft, , , pageTop] = source.view
+  const horizontalFit = name === 'FitH' || name === 'FitBH'
+  const x = !horizontalFit && typeof first === 'number' ? first : pageLeft
+  const targetY = horizontalFit ? first : second
+  const y = typeof targetY === 'number' ? targetY : pageTop
+  const { left, top } = viewportBox(viewport, x, y,
+    name === 'FitR' && typeof third === 'number' ? third : x,
+    name === 'FitR' && typeof fourth === 'number' ? fourth : y)
+  return { page, left, top }
+}
+
+function OriginalPdfDocument({ pdf, TextLayer: Layer, layers, page, navigateToPage, onPageClick, renderPageOverlay, fullscreen, navigationPaused, watermark }: {
+  pdf: PDFDocumentProxy; TextLayer: typeof TextLayer; page: number; navigateToPage?: (page: number) => boolean
+  onPageClick?: (page: number, y: number) => boolean; renderPageOverlay?: (page: number) => ReactNode; watermark?: string
+  layers: PdfLayers; fullscreen: boolean; navigationPaused: boolean
+}) {
+  const stack = useRef<HTMLDivElement>(null)
+  const activeNavigation = useRef<AbortController | null>(null)
+  const syncedPage = useRef(1)
+  const lastFullscreen = useRef(fullscreen)
+  const lastScrollTop = useRef<number | null>(null)
+  const readingPosition = useRef<PdfPosition>({ page: 1, left: 0, top: 0 })
+  const [dimensions, setDimensions] = useState<number[] | null>(null)
+  const [nearbyPages, setNearbyPages] = useState<Set<number>>(() => new Set())
+  const [width, setWidth] = useState(0)
+  const [layerConfig, setLayerConfig] = useState(() => Promise.resolve(layers))
+
+  function scrollToPosition(position: PdfPosition, focus = false) {
+    const root = stack.current
+    const target = root?.children[position.page - 1] as HTMLElement | undefined
+    const marker = target?.querySelector<HTMLElement>('.original-pdf-destination')
+    if (!root || !target || !marker) return
+    marker.style.left = `${position.left}%`
+    marker.style.top = `${position.top}%`
+    marker.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
+    lastScrollTop.current = root.getBoundingClientRect().top
+    readingPosition.current = position
+    if (focus) target.focus({ preventScroll: true })
+  }
+
+  async function activateControl(action: PdfAction) {
+    if ('layers' in action) {
+      layers.setOCGState(action.layers)
+      setLayerConfig(Promise.resolve(layers))
+      return
+    }
+    activeNavigation.current?.abort()
+    const controller = new AbortController()
+    activeNavigation.current = controller
+    const position = await resolvePdfPosition(pdf, action.destination).catch(() => null)
+    if (!position || controller.signal.aborted) return
+    if (navigateToPage && !navigateToPage(position.page)) return
+    syncedPage.current = position.page
+    scrollToPosition(position, true)
+  }
+
+  useEffect(() => {
+    let active = true
+    void Promise.all(Array.from({ length: pdf.numPages }, async (_, index) => {
+      try {
+        const viewport = (await pdf.getPage(index + 1)).getViewport({ scale: 1 })
+        return viewport.width / viewport.height
+      } catch { return 1 / Math.SQRT2 }
+    })).then(sizes => { if (active) setDimensions(sizes) })
+    return () => { active = false; activeNavigation.current?.abort() }
+  }, [pdf])
+
+  useLayoutEffect(() => {
+    if (!dimensions || (syncedPage.current === page && lastFullscreen.current === fullscreen)) return
+    activeNavigation.current?.abort()
+    syncedPage.current = page
+    lastFullscreen.current = fullscreen
+    scrollToPosition(readingPosition.current.page === page ? readingPosition.current : { page, left: 0, top: 0 })
+  }, [dimensions, fullscreen, page])
+
+  const reportVisiblePage = useEffectEvent((next: number) => {
+    if (next !== syncedPage.current && navigateToPage?.(next)) syncedPage.current = next
+  })
+
+  useEffect(() => {
+    const root = stack.current
+    if (!root || !dimensions) return
+    const pages = Array.from(root.children)
+    let measuredWidth = 0
+    const resize = new ResizeObserver(([entry]) => {
+      const nextWidth = Math.floor(entry.contentRect.width)
+      if (measuredWidth && nextWidth && measuredWidth !== nextWidth && lastScrollTop.current !== null) {
+        scrollToPosition(readingPosition.current)
+      }
+      measuredWidth = nextWidth
+      setWidth(nextWidth)
+    })
+    resize.observe(root)
+    const observer = new IntersectionObserver(entries => {
+      setNearbyPages(previous => {
+        const next = new Set(previous)
+        for (const entry of entries) {
+          const index = Number((entry.target as HTMLElement).dataset.pdfPage)
+          if (entry.isIntersecting) next.add(index)
+          else next.delete(index)
+        }
+        return next
+      })
+    }, { root: fullscreen ? root.closest('.reading-page-pan') : null, rootMargin: '350px 0px' })
+    pages.forEach(element => observer.observe(element))
+    return () => { resize.disconnect(); observer.disconnect() }
+  }, [dimensions, fullscreen])
+
+  useEffect(() => {
+    const root = stack.current
+    if (!root || !dimensions || navigationPaused) return
+    const pages = Array.from(root.children)
+    const toolbar = root.closest('.reading-workspace')?.querySelector('.cent-reader-toolbar')
+    const pan = root.closest('.reading-page-pan')
+    let frame = 0
+    function updatePage() {
+      frame = 0
+      const position = root!.getBoundingClientRect()
+      if (lastScrollTop.current === position.top) return
+      const pane = fullscreen ? pan?.getBoundingClientRect() : null
+      const top = pane?.top ?? Math.max(0, toolbar?.getBoundingClientRect().bottom ?? 0)
+      const bottom = pane?.bottom ?? window.innerHeight
+      if (position.bottom <= top || position.top >= bottom) return
+      lastScrollTop.current = position.top
+      const endOfDocument = position.top < top && position.bottom <= bottom
+      const line = endOfDocument ? position.bottom - 1 : Math.min(position.bottom - 1, top + (bottom - top) / 4)
+      const next = pages.findIndex(element => element.getBoundingClientRect().bottom > line)
+      if (next === -1) return
+      const bounds = pages[next].getBoundingClientRect()
+      readingPosition.current = { page: next + 1, left: 0, top: percentage(top - bounds.top, bounds.height) }
+      reportVisiblePage(next + 1)
+    }
+    function onScroll() {
+      if (!frame) frame = requestAnimationFrame(updatePage)
+    }
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    onScroll()
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll, true)
+    }
+  }, [dimensions, fullscreen, navigationPaused])
+
+  if (!dimensions) return <Skeleton label="در حال آماده‌سازی صفحات PDF…"/>
+  return <div ref={stack} className="original-pdf-stack">
+    {dimensions.map((ratio, index) => {
+      const number = index + 1
+      return <div key={number} className="original-pdf-page" data-pdf-page={number} style={{ aspectRatio: ratio }} tabIndex={-1}
+        onClick={event => {
+          if (!onPageClick || window.getSelection()?.toString()) return
+          const bounds = event.currentTarget.getBoundingClientRect()
+          const y = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height))
+          if (onPageClick(number, y) && syncedPage.current !== number) {
+            syncedPage.current = number
+            readingPosition.current = { page: number, left: 0, top: 0 }
+          }
+        }}>
+        {width > 0 && nearbyPages.has(number) && <OriginalPdfPage pdf={pdf} TextLayer={Layer} page={number} width={width}
+          layerConfig={layerConfig} activateControl={activateControl}/>}
+        <div className="original-pdf-destination" aria-hidden="true"/>
+        {watermark && <span className="original-lesson-watermark" aria-hidden="true">{watermark}</span>}
+        {renderPageOverlay?.(number)}
+      </div>
+    })}
+  </div>
+}
+
+function OriginalPdfPage({ pdf, TextLayer: Layer, page, width, layerConfig, activateControl }: {
+  pdf: PDFDocumentProxy; TextLayer: typeof TextLayer; page: number; width: number; layerConfig: Promise<PdfLayers>
+  activateControl: (action: PdfAction) => Promise<void>
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const text = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
   const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    const element = host.current
-    if (!element) return
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)))
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
+  const [controls, setControls] = useState<PdfControl[]>([])
 
   useEffect(() => {
     const surface = canvas.current, layer = text.current
@@ -168,15 +382,20 @@ function OriginalPdfPage({ pdf, TextLayer: Layer, page }: { pdf: PDFDocumentProx
       const scale = width / source.getViewport({ scale: 1 }).width
       const viewport = source.getViewport({ scale })
       const ratio = Math.min(window.devicePixelRatio || 1, 2, 4096 / Math.max(viewport.width, viewport.height))
-      surface.width = Math.ceil(viewport.width * ratio)
-      surface.height = Math.ceil(viewport.height * ratio)
       const scratch = document.createElement('canvas')
-      scratch.width = surface.width
-      scratch.height = surface.height
-      render = source.render({ canvas: scratch, viewport, transform: [ratio, 0, 0, ratio, 0, 0], background: '#fff' })
+      scratch.width = Math.ceil(viewport.width * ratio)
+      scratch.height = Math.ceil(viewport.height * ratio)
+      render = source.render({ canvas: scratch, viewport, transform: [ratio, 0, 0, ratio, 0, 0], background: '#fff', optionalContentConfigPromise: layerConfig })
       await render.promise
       if (done) return
+      surface.width = scratch.width
+      surface.height = scratch.height
       surface.getContext('2d')?.drawImage(scratch, 0, 0)
+      void getPdfControls(source, viewport).then(items => {
+        if (!done) setControls(items)
+      }).catch(() => {
+        if (!done) setControls([])
+      })
       layer.replaceChildren()
       layer.style.setProperty('--total-scale-factor', String(scale * source.userUnit))
       textLayer = new Layer({ textContentSource: source.streamTextContent(), container: layer, viewport })
@@ -184,11 +403,16 @@ function OriginalPdfPage({ pdf, TextLayer: Layer, page }: { pdf: PDFDocumentProx
     }
     void draw(surface, layer).catch(() => { if (!done) setFailed(true) })
     return () => { done = true; render?.cancel(); textLayer?.cancel(); layer.replaceChildren() }
-  }, [pdf, Layer, page, width])
+  }, [pdf, Layer, page, width, layerConfig])
 
-  return <div ref={host} className="original-pdf-page">
+  return <>
     <canvas ref={canvas} role="img" aria-label={`صفحه ${page} از فایل اصلی`}/>
     <div ref={text} className="original-pdf-text"/>
+    {!failed && controls.map(({ id, label, action, left, top, width, height }) => (
+      <button key={id} type="button" className="original-pdf-link" aria-label={label}
+        style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` }}
+        onClick={event => { event.stopPropagation(); void activateControl(action) }}/>
+    ))}
     {failed && <Notice tone="error" live="assertive">این صفحه از فایل PDF باز نشد.</Notice>}
-  </div>
+  </>
 }

@@ -23,7 +23,8 @@ export function ContentPreview() {
       {original.format === 'pdf' && <label className="preview-section-picker">صفحه <select value={page} onChange={event => setPage(Number(event.target.value))}>
         {Array.from({ length: metadata.data.document.pageCount }, (_, index) => <option key={index + 1}>{index + 1}</option>)}
       </select></label>}
-      <OriginalLessonViewer key={`${id}:${original.revision}`} documentId={id} file={original} title={metadata.data.document.title} page={page} preview/>
+      <OriginalLessonViewer key={`${id}:${original.revision}`} documentId={id} file={original} title={metadata.data.document.title} page={page}
+        navigateToPage={next => { setPage(next); return true }} preview/>
     </> : <>
       <label className="preview-section-picker">انتخاب بخش <select value={section} onChange={event => setSelected(event.target.value)}>{metadata.data.sections.map(row => <option key={row.id} value={row.id}>{row.heading}</option>)}</select></label>
       <LoadState {...content} retry={content.reload}/>
