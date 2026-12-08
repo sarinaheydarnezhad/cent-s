@@ -9,6 +9,7 @@ export interface Library { trainings: Training[]; documents: StudyDocument[]; no
 export interface PurchaseOrder { id: string; title: string; kind: string; amountRial: number; status: string; provider: string; reference: string | null; createdAt: string; paidAt?: string | null; productId?: string; requestId?: string; trainingId?: string | null; durationDays?: number | null }
 export interface CheckoutResponse { id: string; redirectUrl: string; status?: string; amountRial?: number; provider?: string }
 export interface OriginalLessonFile { name: string; format: 'html' | 'pdf'; revision: string }
+interface ReaderContent { revision: string; payload: string }
 export interface StudyData { document: StudyDocument; sections: { title: string; startPage: number }[]; notes: StudyNote[]; progress: StudyProgress | null; watermark: string; originalFile?: OriginalLessonFile | null }
 export interface ExamQuestion { id: string; subject: string; topic: string; topicId?: string; sourceSectionId?: string; figureSvg?: string; passageId?: string | null; difficulty: 'easy' | 'medium' | 'hard'; text: string; options: string[] }
 export interface ExamAttempt { id: string; kind: string; expiresAt: string; questions: ExamQuestion[]; contentContract?: 'passage-v1' | null; passages?: { id: string; text: string }[] }
@@ -81,8 +82,10 @@ export async function centRequest<T>(path: string, init: RequestInit & { asBlob?
   if (!response.ok) {
     const sectionDelivery = /^\/documents\/[^/]+\/(source-sections\/[^/]+(\/assets\/[a-f0-9]+)?|pages\/\d+)$/i.test(path) || /^\/admin\/documents\/[^/]+\/preview\/[^/]+(\/assets\/[a-f0-9]+)?$/i.test(path)
     const delaySeconds = Number(response.headers.get('Retry-After')) || 1
+    const retryableRead = !init.method || init.method === 'GET' ||
+      (init.method === 'POST' && path.endsWith('/reader-content') && delaySeconds <= 5)
     // Long pilot cooldowns go to the retry UI; never retry earlier than the server permits.
-    if ((!init.method || init.method === 'GET') && [429, 503].includes(response.status) && retry < 2 && !init.signal?.aborted && (!sectionDelivery || delaySeconds <= 120)) {
+    if (retryableRead && [429, 503].includes(response.status) && retry < 2 && !init.signal?.aborted && (!sectionDelivery || delaySeconds <= 120)) {
       const delay = Math.min(sectionDelivery ? 120 : 5, delaySeconds) * 1000
       await new Promise(resolve => setTimeout(resolve, delay))
       if (session.get() === token) return centRequest<T>(path, init, retry + 1)
@@ -98,6 +101,22 @@ export async function centRequest<T>(path: string, init: RequestInit & { asBlob?
   return response.json() as Promise<T>
 }
 const post = <T>(path: string, body: unknown) => centRequest<T>(path, { method: 'POST', body: JSON.stringify(body) })
+
+async function loadReaderContent(id: string, revision: string, signal: AbortSignal, preview: boolean) {
+  const path = preview ? `/admin/documents/${id}/preview/reader-content` : `/documents/${id}/reader-content`
+  const data = await centRequest<ReaderContent>(path, { method: 'POST', signal })
+  if (typeof data?.payload !== 'string' || !data.payload) {
+    throw new ApiError('محتوای درس به مرورگر نرسید. افزونه‌های دانلود خودکار را بررسی کنید و دوباره تلاش کنید.', 502, 'reader_content_empty')
+  }
+  if (data.revision !== revision) {
+    throw new ApiError('فایل درس تغییر کرده است. صفحه را دوباره بارگذاری کنید.', 409, 'lesson_revision_changed')
+  }
+  const decoded = atob(data.payload)
+  const bytes = new Uint8Array(decoded.length)
+  for (let index = 0; index < decoded.length; index++) bytes[index] = decoded.charCodeAt(index)
+  return bytes
+}
+
 async function loadCurriculum(): Promise<Curriculum> {
   const data = await centRequest<Curriculum>('/curriculum')
   if (!data || ![data.courses, data.chapters, data.topics, data.documents].every(Array.isArray)) {
@@ -117,7 +136,7 @@ export const cent = {
   notes: () => centRequest<StudyNote[]>('/me/notes'),
   document: (id: string) => centRequest<StudyData>(`/documents/${id}`),
   contentPreview: (id: string) => centRequest<{ document: StudyDocument; sections: { id: string; heading: string; sortOrder: number }[]; originalFile?: OriginalLessonFile | null }>(`/admin/documents/${id}/preview/`),
-  originalFile: (id: string, signal?: AbortSignal, preview = false) => centRequest<Blob>(preview ? `/admin/resources/${id}/download` : `/documents/${id}/original`, { signal, asBlob: true }),
+  readerContent: loadReaderContent,
   previewSection: (id: string, section: string) => centRequest<SourceSection>(`/admin/documents/${id}/preview/${section}`),
   sourceSection: (id: string, section: string, signal?: AbortSignal) => centRequest<SourceSection>(`/documents/${id}/source-sections/${section}`, { signal }),
   asset: (id: string, section: string, asset: string, signal: AbortSignal, preview = false) => centRequest<Blob>(preview ? `/admin/documents/${id}/preview/${section}/assets/${asset}` : `/documents/${id}/source-sections/${section}/assets/${asset}`, { signal }),

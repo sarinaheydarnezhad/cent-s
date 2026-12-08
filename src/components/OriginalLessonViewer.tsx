@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, PDFPageProxy, RenderTask, TextLayer } from 'pdfjs-dist'
-import { cent, type OriginalLessonFile } from '../services/cent'
+import { ApiError, cent, type OriginalLessonFile } from '../services/cent'
 import { openLessonPdf } from '../services/lesson-files'
 import { Button, Notice, Skeleton } from './UI'
 import './original-lesson-viewer.css'
@@ -32,7 +32,7 @@ export function OriginalLessonViewer({ documentId, file, title, page = 1, sectio
   notePosition?: { page: number; y: number } | null
 }) {
   const [content, setContent] = useState<OriginalContent | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ message: string; reloadPage: boolean } | null>(null)
   const [retry, setRetry] = useState(0)
   const { format, revision } = file
   const frame = useRef<HTMLIFrameElement>(null)
@@ -68,12 +68,12 @@ export function OriginalLessonViewer({ documentId, file, title, page = 1, sectio
     const controller = new AbortController()
     let task: PDFDocumentLoadingTask | undefined
     async function load() {
-      const blob = await cent.originalFile(documentId, controller.signal, preview)
+      const bytes = await cent.readerContent(documentId, revision, controller.signal, preview)
       if (format === 'html') {
-        const html = prepareHtml(await blob.text())
+        const html = prepareHtml(new TextDecoder().decode(bytes))
         if (!controller.signal.aborted) setContent({ html })
       } else {
-        const opened = await openLessonPdf(blob)
+        const opened = await openLessonPdf(bytes)
         task = opened.task
         if (controller.signal.aborted) { await task.destroy(); return }
         const pdf = await task.promise
@@ -81,8 +81,14 @@ export function OriginalLessonViewer({ documentId, file, title, page = 1, sectio
         if (!controller.signal.aborted) setContent({ pdf, TextLayer: opened.TextLayer, layers })
       }
     }
-    void load().catch(() => {
-      if (!controller.signal.aborted) setError('فایل اصلی درس باز نشد. دوباره تلاش کنید.')
+    void load().catch(reason => {
+      if (controller.signal.aborted) return
+      const requestError = reason instanceof ApiError ? reason : null
+      setError({
+        message: requestError?.status === 429 ? 'بارگذاری درس موقتاً محدود شده است. کمی بعد دوباره تلاش کنید.'
+          : requestError?.message ?? 'فایل درس باز نشد. دوباره تلاش کنید.',
+        reloadPage: requestError?.code === 'lesson_revision_changed',
+      })
     })
     return () => { controller.abort(); void task?.destroy().catch(() => {}) }
   }, [documentId, format, preview, revision, retry])
@@ -122,6 +128,15 @@ export function OriginalLessonViewer({ documentId, file, title, page = 1, sectio
   }, [frameDocument, navigateToPage, page, sections])
 
   useEffect(() => {
+    if (!frameDocument || preview) return
+    const doc = frameDocument
+    const protectedEvents = ['copy', 'cut', 'dragstart', 'selectstart', 'contextmenu']
+    const prevent = (event: Event) => event.preventDefault()
+    for (const event of protectedEvents) doc.addEventListener(event, prevent, true)
+    return () => { for (const event of protectedEvents) doc.removeEventListener(event, prevent, true) }
+  }, [frameDocument, preview])
+
+  useEffect(() => {
     if (!frameDocument || !onEscape) return
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented) onEscape()
@@ -136,15 +151,16 @@ export function OriginalLessonViewer({ documentId, file, title, page = 1, sectio
   }
 
   if (error) return <Notice tone="error" live="assertive" action={<Button variant="secondary" onClick={() => {
-    setError(''); setContent(null); setRetry(value => value + 1)
-  }}>دوباره تلاش کنید</Button>}>{error}</Notice>
+    if (error.reloadPage) { window.location.reload(); return }
+    setError(null); setContent(null); setRetry(value => value + 1)
+  }}>{error.reloadPage ? 'بارگذاری دوباره صفحه' : 'دوباره تلاش کنید'}</Button>}>{error.message}</Notice>
   if (!content) return <Skeleton label="در حال بارگذاری فایل اصلی…"/>
   return <div className="original-lesson-viewer">
     {'html' in content
       ? <iframe ref={frame} sandbox="allow-same-origin" referrerPolicy="no-referrer" srcDoc={content.html} title={title} onLoad={prepareFrame}/>
       : <OriginalPdfDocument pdf={content.pdf} TextLayer={content.TextLayer} layers={content.layers} page={page} navigateToPage={navigateToPage}
         onPageClick={onPdfPageClick} renderPageOverlay={renderPdfPageOverlay} fullscreen={pdfFullscreen}
-        navigationPaused={pdfNavigationPaused} watermark={watermark}/>}
+        navigationPaused={pdfNavigationPaused} selectableText={preview} watermark={watermark}/>}
     {'html' in content && watermark && <span className="original-lesson-watermark" aria-hidden="true">{watermark}</span>}
   </div>
 }
@@ -204,10 +220,10 @@ async function resolvePdfPosition(pdf: PDFDocumentProxy, destination: PdfDestina
   return { page, left, top }
 }
 
-function OriginalPdfDocument({ pdf, TextLayer: Layer, layers, page, navigateToPage, onPageClick, renderPageOverlay, fullscreen, navigationPaused, watermark }: {
+function OriginalPdfDocument({ pdf, TextLayer: Layer, layers, page, navigateToPage, onPageClick, renderPageOverlay, fullscreen, navigationPaused, selectableText, watermark }: {
   pdf: PDFDocumentProxy; TextLayer: typeof TextLayer; page: number; navigateToPage?: (page: number) => boolean
   onPageClick?: (page: number, y: number) => boolean; renderPageOverlay?: (page: number) => ReactNode; watermark?: string
-  layers: PdfLayers; fullscreen: boolean; navigationPaused: boolean
+  layers: PdfLayers; fullscreen: boolean; navigationPaused: boolean; selectableText: boolean
 }) {
   const stack = useRef<HTMLDivElement>(null)
   const activeNavigation = useRef<AbortController | null>(null)
@@ -351,7 +367,7 @@ function OriginalPdfDocument({ pdf, TextLayer: Layer, layers, page, navigateToPa
           }
         }}>
         {width > 0 && nearbyPages.has(number) && <OriginalPdfPage pdf={pdf} TextLayer={Layer} page={number} width={width}
-          layerConfig={layerConfig} activateControl={activateControl}/>}
+          layerConfig={layerConfig} activateControl={activateControl} selectableText={selectableText} watermark={watermark}/>}
         <div className="original-pdf-destination" aria-hidden="true"/>
         {watermark && <span className="original-lesson-watermark" aria-hidden="true">{watermark}</span>}
         {renderPageOverlay?.(number)}
@@ -360,9 +376,25 @@ function OriginalPdfDocument({ pdf, TextLayer: Layer, layers, page, navigateToPa
   </div>
 }
 
-function OriginalPdfPage({ pdf, TextLayer: Layer, page, width, layerConfig, activateControl }: {
+function drawPdfWatermark(surface: HTMLCanvasElement, watermark: string) {
+  const ctx = surface.getContext('2d')
+  if (!ctx) return
+  ctx.fillStyle = 'rgba(38, 55, 74, .19)'
+  ctx.font = `${Math.max(11, Math.round(surface.width / 52))}px Arial`
+  ctx.textAlign = 'center'
+  for (let y = surface.height * 0.18; y < surface.height * 0.95; y += surface.height / 4) {
+    ctx.save()
+    ctx.translate(surface.width / 2, y)
+    ctx.rotate(-Math.PI / 7)
+    ctx.fillText(watermark, 0, 0, surface.width * 0.86)
+    ctx.restore()
+  }
+}
+
+function OriginalPdfPage({ pdf, TextLayer: Layer, page, width, layerConfig, activateControl, selectableText, watermark }: {
   pdf: PDFDocumentProxy; TextLayer: typeof TextLayer; page: number; width: number; layerConfig: Promise<PdfLayers>
   activateControl: (action: PdfAction) => Promise<void>
+  selectableText: boolean; watermark?: string
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const text = useRef<HTMLDivElement>(null)
@@ -371,11 +403,11 @@ function OriginalPdfPage({ pdf, TextLayer: Layer, page, width, layerConfig, acti
 
   useEffect(() => {
     const surface = canvas.current, layer = text.current
-    if (!width || !surface || !layer) return
+    if (!width || !surface) return
     let done = false
     let render: RenderTask | undefined
     let textLayer: TextLayer | undefined
-    async function draw(surface: HTMLCanvasElement, layer: HTMLDivElement) {
+    async function draw(surface: HTMLCanvasElement) {
       const source = await pdf.getPage(page)
       if (done) return
       setFailed(false)
@@ -388,6 +420,7 @@ function OriginalPdfPage({ pdf, TextLayer: Layer, page, width, layerConfig, acti
       render = source.render({ canvas: scratch, viewport, transform: [ratio, 0, 0, ratio, 0, 0], background: '#fff', optionalContentConfigPromise: layerConfig })
       await render.promise
       if (done) return
+      if (watermark) drawPdfWatermark(scratch, watermark)
       surface.width = scratch.width
       surface.height = scratch.height
       surface.getContext('2d')?.drawImage(scratch, 0, 0)
@@ -396,18 +429,19 @@ function OriginalPdfPage({ pdf, TextLayer: Layer, page, width, layerConfig, acti
       }).catch(() => {
         if (!done) setControls([])
       })
+      if (!layer) return
       layer.replaceChildren()
       layer.style.setProperty('--total-scale-factor', String(scale * source.userUnit))
       textLayer = new Layer({ textContentSource: source.streamTextContent(), container: layer, viewport })
       await textLayer.render()
     }
-    void draw(surface, layer).catch(() => { if (!done) setFailed(true) })
-    return () => { done = true; render?.cancel(); textLayer?.cancel(); layer.replaceChildren() }
-  }, [pdf, Layer, page, width, layerConfig])
+    void draw(surface).catch(() => { if (!done) setFailed(true) })
+    return () => { done = true; render?.cancel(); textLayer?.cancel(); layer?.replaceChildren() }
+  }, [pdf, Layer, page, width, layerConfig, selectableText, watermark])
 
   return <>
     <canvas ref={canvas} role="img" aria-label={`صفحه ${page} از فایل اصلی`}/>
-    <div ref={text} className="original-pdf-text"/>
+    {selectableText && <div ref={text} className="original-pdf-text"/>}
     {!failed && controls.map(({ id, label, action, left, top, width, height }) => (
       <button key={id} type="button" className="original-pdf-link" aria-label={label}
         style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` }}

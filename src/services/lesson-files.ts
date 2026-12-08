@@ -1,10 +1,11 @@
 import { centRequest, type StudyDocument } from './cent'
 
-export async function openLessonPdf(file: Blob) {
-  const [pdfjs, bytes] = await Promise.all([import('pdfjs-dist'), file.arrayBuffer()])
+export async function openLessonPdf(file: Blob | Uint8Array) {
+  const bytes = file instanceof Blob ? file.arrayBuffer().then(buffer => new Uint8Array(buffer)) : file
+  const [pdfjs, data] = await Promise.all([import('pdfjs-dist'), bytes])
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
   const assets = `${import.meta.env.BASE_URL}pdfjs/`
-  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), cMapUrl: `${assets}cmaps/`, cMapPacked: true,
+  const task = pdfjs.getDocument({ data, cMapUrl: `${assets}cmaps/`, cMapPacked: true,
     standardFontDataUrl: `${assets}standard_fonts/`, wasmUrl: `${assets}wasm/`, iccUrl: `${assets}iccs/`, enableXfa: false })
   return { task, TextLayer: pdfjs.TextLayer }
 }
