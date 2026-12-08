@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { BookX, Clock, MessageSquareCheck, MicOff, MonitorPlay, TimerReset, X } from 'lucide-react'
 import { Dialog } from '../components/Dialog'
 import { LoadState, useRemote } from '../components/CentUI'
 import { Button, Notice } from '../components/UI'
 import { useAppState } from '../state/AppState'
-import { ApiError, courseTitle, type CourseDirectory } from '../services/cent'
-import { mockExams, mockStartIdentity, mockStorage, terminalMock } from '../services/mock-exams'
+import { courseTitle, type CourseDirectory } from '../services/cent'
+import { mockExams, mockStartIdentity, mockStorage } from '../services/mock-exams'
 
 const translations = {
   en: {
@@ -27,7 +27,7 @@ const translations = {
     submit: 'Submit', end: 'End section', submitTitle: 'Submit your test',
     submitCheck: 'I want to submit my test.', sectionCheck: 'I want to close this section.',
     forfeit: 'I will lose the remaining time in this section.', unanswered: 'Unanswered questions in this section',
-    running: 'Time is still running', leave: 'Leave the workspace?', continues: 'Your test timer will keep running. Return to this site and sign in to resume.',
+    running: 'Time is still running', leave: 'Leave the workspace?', continues: 'Your test timer will keep running. To resume, choose Continue exam from your exams page.',
     offline: 'You are offline. The test clock continues to run.', refresh: 'Sync with server', retry: 'Retry saving',
     pending: 'A response is awaiting server confirmation.', waiting: 'Checking the server deadline…',
     results: 'Test results', correct: 'Correct', incorrect: 'Incorrect', score: 'Raw score', total: 'Total',
@@ -53,7 +53,7 @@ const translations = {
     submit: 'Consegna', end: 'Termina sezione', submitTitle: 'Consegna il test',
     submitCheck: 'Voglio consegnare il test.', sectionCheck: 'Voglio chiudere questa sezione.',
     forfeit: 'Perderò il tempo residuo di questa sezione.', unanswered: 'Domande senza risposta in questa sezione',
-    running: 'Il tempo continua a scorrere', leave: 'Uscire dall’area del test?', continues: 'Il timer continuerà a scorrere. Torna al sito e accedi per riprendere il test.',
+    running: 'Il tempo continua a scorrere', leave: 'Uscire dall’area del test?', continues: 'Il timer continuerà a scorrere. Per riprendere il test, scegli Continua test dalla pagina dei tuoi test.',
     offline: 'Connessione assente. Il tempo del test continua a scorrere.', refresh: 'Sincronizza con il server', retry: 'Riprova il salvataggio',
     pending: 'Una risposta è in attesa di conferma dal server.', waiting: 'Verifica della scadenza con il server…',
     results: 'Risultati del test', correct: 'Corrette', incorrect: 'Errate', score: 'Punteggio grezzo', total: 'Totale',
@@ -124,37 +124,6 @@ export function useExamCountdown(seconds: number) {
     return () => window.clearInterval(timer)
   }, [deadline])
   return remaining
-}
-
-// Check once per signed-in visit. An explicit Exit remains possible within that visit.
-export function MockResumeRedirect() {
-  const { user } = useAppState()
-  const owner = user?.role === 'STUDENT' ? user.id : null
-  const { pathname } = useLocation()
-  const navigate = useNavigate()
-  const checked = useRef<string | null>(null)
-  useEffect(() => {
-    if (!owner) { checked.current = null; return }
-    if (owner === checked.current || pathname === '/login') return
-    if (pathname.startsWith('/student/mock-exams/')) { checked.current = owner; return }
-    let active = true
-    void (async () => {
-      try {
-        const { attemptId } = await mockExams.resume().catch(async error => {
-          if (!(error instanceof ApiError) || error.status !== 404) throw error
-          const history = await mockExams.history()
-          return { attemptId: history.items.find(attempt => !terminalMock(attempt) && attempt.activeSectionId)?.attemptId ?? null }
-        })
-        if (!active) return
-        checked.current = owner
-        if (attemptId) navigate(`/student/mock-exams/${encodeURIComponent(attemptId)}`, { replace: true })
-      } catch {
-        if (active) checked.current = owner
-      }
-    })()
-    return () => { active = false }
-  }, [owner, pathname, navigate])
-  return null
 }
 
 export function MockBeforePage() {

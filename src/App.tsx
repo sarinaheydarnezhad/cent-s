@@ -14,7 +14,7 @@ import { StudyReader } from './pages/StudyReader'
 import { ReadinessPage } from './pages/ReadinessPage'
 import { CourseDetails } from './pages/CourseCatalog'
 import { MockAttemptPage, MockExamsPage, MockResultPage } from './pages/MockExams'
-import { MockBeforePage, MockResumeRedirect } from './pages/MockExamFlow'
+import { MockBeforePage } from './pages/MockExamFlow'
 import { CentDashboard, CentExamPage, CentResultPage, CentResultsPage } from './pages/PracticePages'
 import { AdminLayout } from './pages/admin/AdminLayout'
 import { ContentPreview } from './pages/admin/ContentPreview'
@@ -23,7 +23,7 @@ import { AdminAssessmentReviewPage, AdminAssessmentsPage } from './pages/admin/A
 import { AdminQuestionsPage } from './pages/admin/AdminQuestionsPage'
 
 export default function App() {
-  return <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}><MockResumeRedirect/><Routes>
+  return <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}><Routes>
     <Route element={<PublicLayout/>}>
       <Route path="/" element={<HomePage/>}/><Route path="/exam" element={<ExamPage/>}/>
       <Route path="/courses/:code" element={<CourseDetails/>}/>

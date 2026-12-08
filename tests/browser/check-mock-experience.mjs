@@ -1,4 +1,4 @@
-/* global window, document, sessionStorage */
+/* global window, document, sessionStorage, Event */
 // Browser contract fixtures only. All API calls are intercepted; no database or
 // running backend is contacted. Engine transitions are verified in Cent.Exam.Tests.
 import assert from 'node:assert/strict'
@@ -16,6 +16,7 @@ const id='00000000-0000-0000-0000-000000000001'
 const subjects=['reading','math','logic','biology','chemistry','physics']
 const quotas=[10,15,15,10,10,5], seconds=[1800,1800,1800,1200,1200,600]
 let active=0, revision=1, ended=false, loseAnswer=true, loseStart=true, hasAttempt=false
+let resumeRequests=0, loginRequests=0
 const opened=Date.now()
 let serverOffset=0, expireFinalOnDeadline=false, mathDeadline=null, allDeadlines=null
 const answers=new Map(), receipts=new Map(), commands=[], starts=[]
@@ -44,6 +45,8 @@ const outcome=()=>({result:{attemptId:practice.id,createdAt:new Date().toISOStri
 await context.route('**/api/cent/v1/**',async route=>{
   const req=route.request(), path=new URL(req.url()).pathname.replace('/api/cent/v1','')
   const json=(data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)})
+  if(path==='/auth/password/login') {loginRequests++;return json({token:'isolated-browser-fixture',user:{id:'owner',name:'دانشجوی آزمایشی',role:'STUDENT',email:'fixture@example.invalid'}})}
+  if(path==='/auth/logout')return json({})
   if(path==='/me')return json({id:'owner',name:'دانشجوی آزمایشی',role:'STUDENT',email:'fixture@example.invalid'})
   if(path==='/me/library')return json({trainings:[],documents:[],notes:[],progress:[],entitlements:[],hasSubscription:true,readableTrainingIds:[]})
   if(path==='/me/orders')return json([])
@@ -59,7 +62,7 @@ await context.route('**/api/cent/v1/**',async route=>{
   if(path==='/attempts/practice-fixture')return json(outcome())
   if(path==='/assessment/exam-versions')return json({versions:[{examVersionId:'fixture-current',label:'آزمون آزمایشی',totalQuestions:65,totalDurationSeconds:8400,availableForNewStarts:true}]})
   if(path.endsWith('/configuration'))return json({examVersionId:'fixture-current',label:'آزمون آزمایشی',configurationRevision:'fixture-r1',totalQuestions:65,totalDurationSeconds:8400,availableForNewStarts:true,sections:subjects.map((subjectId,i)=>({sectionKey:subjectId,order:i+1,subjectId,questionCount:quotas[i],durationSeconds:seconds[i]})),scoring:{correct:'1.00',incorrect:'-0.25',unanswered:'0.00'}})
-  if(path==='/assessment/mock-attempts/resume')return json({attemptId:hasAttempt && !ended ? id : null})
+  if(path==='/assessment/mock-attempts/resume') {resumeRequests++;return json({attemptId:hasAttempt && !ended ? id : null})}
   if(path==='/assessment/mock-attempts/' && req.method()==='POST') {starts.push(req.postDataJSON());if(loseStart){loseStart=false;return route.abort('failed')}hasAttempt=true;return json(state())}
   if(path==='/assessment/mock-attempts/')return json({items:[state()],nextCursor:null})
   if(!path.startsWith('/assessment/mock-attempts/'+id))return json({message:'Not found'},404)
@@ -123,13 +126,20 @@ try {
   serverOffset=70000
   page=await context.newPage();page.on('pageerror',e=>errors.push(e.message))
   await page.goto(root+'/student')
-  await page.waitForURL('**/student/mock-exams/'+id)
+  await page.locator('.student-current-page').waitFor()
+  assert.equal(new URL(page.url()).pathname,new URL(root).pathname+'/student')
+  await page.reload()
+  await page.locator('.student-current-page').waitFor()
+  assert.equal(new URL(page.url()).pathname,new URL(root).pathname+'/student')
+  assert.equal(resumeRequests,0,'Restoring a session must not auto-resume an exam')
+  await page.goto(root+'/student/mock-exams')
+  await page.getByRole('link',{name:'ادامه آزمون',exact:true}).click()
   await page.getByRole('button',{name:'Retry saving',exact:true}).click()
   await page.getByText('پاسخ در سرور ذخیره شد.',{exact:true}).waitFor()
   assert.deepEqual(commands[0],commands[1])
   await page.locator('.options-list button[aria-pressed=true]').waitFor()
   assert.ok(await secondsLeft() < before - 60)
-  checks.push('Fixed question controls, scroll hint, owner resume after reopening, elapsed server time, and exact pending answer retry')
+  checks.push('Reopening and reload stay on dashboard; explicit resume preserves elapsed server time and exact pending answer retry')
   await page.getByRole('button',{name:'Next question',exact:true}).click()
   await page.getByRole('heading',{name:'reading question 2',exact:true}).waitFor()
   await page.reload()
@@ -137,8 +147,22 @@ try {
   await page.getByRole('button',{name:'Exit',exact:true}).click()
   await page.getByRole('dialog',{name:'Leave the workspace?'}).getByRole('button',{name:'Exit',exact:true}).click()
   await page.getByRole('heading',{name:'انتخاب آزمون',exact:true}).waitFor()
+  await page.locator('.logout-button').click()
+  await page.waitForURL('**/login')
+  await page.locator('input[name=phone]').fill('09123456789')
+  await page.locator('input[name=password]').fill('fixture-password')
+  await page.locator('form button[type=submit]').click()
+  // Sign-out can retain the protected listing as the login return destination.
+  // Neither that destination nor the default dashboard may open the workspace.
+  await page.waitForURL(url=>['/student','/student/mock-exams'].some(path=>url.pathname===new URL(root).pathname+path))
+  await page.locator('.student-current-page').waitFor()
+  assert.equal(loginRequests,1)
+  assert.equal(resumeRequests,0,'Signing in after Exit must not auto-resume an exam')
+  assert.equal(commands.length,2,'Exit and login must not mutate the active attempt')
+  await page.goto(root+'/student/mock-exams')
   await page.getByRole('link',{name:'ادامه آزمون',exact:true}).click()
   await page.getByRole('heading',{name:'reading question 2',exact:true}).waitFor()
+  checks.push('Exit, logout and login stay outside the workspace; Continue exam still restores the same question')
   await page.getByRole('button',{name:'End section',exact:true}).click()
   await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click()
   assert.equal(active,0)
