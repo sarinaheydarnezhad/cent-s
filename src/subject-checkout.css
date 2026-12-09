@@ -56,6 +56,10 @@
 .subject-checkout-package-courses, .subject-checkout-items > p { font-size: 0.875rem; color: var(--color-text-secondary); }
 
 .subject-checkout-payment { display: flex; flex-direction: column; gap: 10px; }
+.discount-code-form label { margin: 0; }
+.discount-code-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.discount-code-actions input { flex: 1 1 9rem; min-width: 0; width: auto; }
+.exam-purchase { display: grid; gap: 8px; justify-items: start; }
 .subject-checkout-payment .commerce-order-facts { background: transparent; padding: 0; gap: 7px; }
 .subject-checkout-payment .commerce-order-facts > div { padding-inline: 10px; }
 .subject-checkout-payment .subject-checkout-discount dt {

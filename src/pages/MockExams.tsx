@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ChartNoAxesColumn, ChevronLeft, ChevronRight, ClipboardCheck, CreditCard, FileText, Flag, FlaskConical, ListChecks, Lock, LogOut, MessageSquareCheck, Play, ShoppingCart, TicketCheck } from 'lucide-react'
+import { ChartNoAxesColumn, ChevronLeft, ChevronRight, ClipboardCheck, FileText, Flag, FlaskConical, ListChecks, Lock, LogOut, MessageSquareCheck, Play, ShoppingCart, TicketCheck } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { LoadState, useRemote } from '../components/CentUI'
 import { SubjectIcon } from '../components/AssessmentUI'
 import { Dialog } from '../components/Dialog'
+import { ExamPurchase } from '../components/ExamPurchase'
 import { Badge, Button, Card, Notice } from '../components/UI'
 import { examKinds, mockExams, mockStorage, MockSession, terminalMock, type MockContent, type MockCounts, type MockReview, type MockSection, type MockState } from '../services/mock-exams'
 import { cent, courseTitle, dateFa, type CourseDirectory } from '../services/cent'
@@ -13,6 +14,17 @@ import { ExamAgreement, ExamLanguages, ExamWorkspace, examPreference, examSubjec
 
 const examNumber = new Intl.NumberFormat('fa-IR')
 
+function useExamDetails(examId: string | undefined) {
+  const load = useCallback(async () => {
+    if (!examId) return null
+    const configuration = await mockExams.configuration(examId)
+    const access = configuration.kind !== 'diagnostic' && (configuration.packageOnly || (configuration.priceRial ?? 0) > 0)
+      ? await mockExams.access(examId) : null
+    return { configuration, access }
+  }, [examId])
+  return useRemote(load)
+}
+
 export function MockExamsPage() {
   const paymentStatus = useRemote(cent.status)
   const noPayment = paymentStatus.data?.payments === 'NO_PAYMENT'
@@ -20,38 +32,17 @@ export function MockExamsPage() {
   const courses = useRemote(cent.courses)
   const [selectedId, setSelectedId] = useState<string>()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const navigate = useNavigate()
   const visible = versions.data?.versions.filter(v => v.availableForNewStarts) ?? []
   const selected = visible.find(version => version.examVersionId === selectedId) ?? visible[0]
   const examId = selected?.examVersionId
-  const getDetails = useCallback(async () => {
-    if (!examId) return null
-    const configuration = await mockExams.configuration(examId)
-    const access = configuration.kind !== 'diagnostic' && (configuration.packageOnly || (configuration.priceRial ?? 0) > 0)
-      ? await mockExams.access(examId) : null
-    return { configuration, access }
-  }, [examId])
-  const details = useRemote(getDetails)
+  const details = useExamDetails(examId)
   const current = details.data?.configuration.examVersionId === examId ? details.data : null
   const { configuration, access } = current ?? {}
   const paid = (configuration?.priceRial ?? 0) > 0
   const attemptCredit = access?.packageAttemptId || access?.orderId
   function selectExam(id: string) {
     if (busy || id === examId) return
-    setSelectedId(id); setError('')
-  }
-  async function checkout() {
-    if (!configuration || busy) return
-    setBusy(true); setError('')
-    try {
-      const order = await mockExams.checkout(configuration.examVersionId)
-      if (order.provider === 'NO_PAYMENT') navigate(`/checkout/success?order=${order.id}`)
-      else window.location.assign(order.redirectUrl)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'ورود به درگاه پرداخت ممکن نشد.')
-      setBusy(false)
-    }
+    setSelectedId(id)
   }
   return <div className="assessment-page student-my-exams">
     <Card className="assessment-panel student-exam-picker">
@@ -90,7 +81,6 @@ export function MockExamsPage() {
             <li>پاسخ صحیح {examNumber.format(Number(configuration.scoring.correct))}، نادرست {examNumber.format(Number(configuration.scoring.incorrect))} و بدون پاسخ {examNumber.format(Number(configuration.scoring.unanswered))} امتیاز دارد. کلید و توضیح پس از پایان آزمون نمایش داده می‌شوند.</li>
           </ul>
           <div className="student-exam-entry">
-            {error && <Notice tone="error" live="assertive">{error}</Notice>}
             {!configuration.availableForNewStarts && <Notice tone="warning">شروع این نسخه تا تأیید محتوا، دسترسی و آماده‌سازی سرویس فعال نیست.</Notice>}
             {paid && (noPayment ? <p>ثبت یک بار شرکت بدون پرداخت</p> :
               <p>هزینه هر تلاش{' '}{configuration.discountPriceRial && <><del>{toman(configuration.priceRial!)}</del>{' '}</>}
@@ -100,7 +90,8 @@ export function MockExamsPage() {
               : configuration.packageOnly && !attemptCredit ? <Link className="button button-primary" to="/package#store-packages">مشاهده بسته‌های آموزشی</Link>
               : paid && !attemptCredit ? access?.canPurchase === false
                 ? <Notice tone="warning">فروش تک‌آزمون در دسترس نیست.</Notice>
-                : <Button loading={busy} onClick={() => void checkout()}><CreditCard size={19} aria-hidden="true"/>{noPayment ? 'ثبت یک بار شرکت' : 'خرید یک بار شرکت'}</Button>
+                : <ExamPurchase key={configuration.examVersionId} examId={configuration.examVersionId}
+                  priceRial={configuration.discountPriceRial ?? configuration.priceRial!} noPayment={noPayment} onPaying={setBusy}/>
               : <>
                 {attemptCredit && <Notice>{access?.packageAttemptId ? 'یک بار شرکت از بستهٔ آموزشی در دسترس است.' : 'یک بار شرکت در آزمون در دسترس است.'}</Notice>}
                 {configuration.availableForNewStarts && <Link className="button button-primary" to={`/student/mock-exams/before/${encodeURIComponent(configuration.examVersionId)}`}><Play size={18} aria-hidden="true"/>شروع آزمون</Link>}

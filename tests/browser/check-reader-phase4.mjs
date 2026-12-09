@@ -99,7 +99,7 @@ try {
     await page.getByRole('button', { name: 'اتصال دوباره به متن', exact: true }).click()
     const target = page.locator('.pilot-content [data-block]:visible').nth(1)
     await target.click()
-    await page.getByRole('button', { name: 'ثبت یادداشت', exact: true }).click()
+    await page.getByRole('button', { name: 'ویرایش یادداشت', exact: true }).click()
     await page.getByText('در حساب شما ذخیره شد', { exact: true }).waitFor()
     const updated = (await call(`/documents/${doc.id}`)).notes.find(n => n.id === note.id)
     assert.equal(updated.id, note.id); assert.equal(updated.body, note.body); assert.equal(updated.revision, note.revision + 1)

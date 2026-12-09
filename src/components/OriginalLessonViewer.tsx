@@ -21,11 +21,12 @@ function prepareHtml(source: string) {
 }
 
 export function OriginalLessonViewer({ documentId, file, title, page = 1, sectionTitle, sections, navigateToPage,
-  onPdfPageClick, renderPdfPageOverlay, pdfFullscreen = false, pdfNavigationPaused = false, notePosition, onEscape, watermark, preview = false }: {
+  onPdfPageClick, onHtmlPageClick, renderPdfPageOverlay, pdfFullscreen = false, pdfNavigationPaused = false, notePosition, onEscape, watermark, preview = false }: {
   documentId: string; file: OriginalLessonFile; title: string; page?: number; sectionTitle?: string; watermark?: string; preview?: boolean
   sections?: LessonSection[]
   navigateToPage?: (page: number) => boolean
   onPdfPageClick?: (page: number, y: number) => boolean
+  onHtmlPageClick?: (y: number) => void
   renderPdfPageOverlay?: (page: number) => ReactNode
   pdfFullscreen?: boolean; pdfNavigationPaused?: boolean
   onEscape?: () => void
@@ -39,22 +40,27 @@ export function OriginalLessonViewer({ documentId, file, title, page = 1, sectio
   const [frameDocument, setFrameDocument] = useState<Document | null>(null)
   const linkedPage = useRef<number | null>(null)
 
-  function scrollWithinLesson(position?: number) {
-    const doc = frame.current?.contentDocument
-    const scroll = doc?.scrollingElement
-    if (!doc || !scroll) return
+  function lessonBounds(doc: Document) {
     const headings = [...doc.querySelectorAll('h1,h2,h3,h4')]
     const title = normalizeTitle(sectionTitle ?? '')
     const heading = title ? headings.find(item => normalizeTitle(item.textContent ?? '') === title)
       ?? headings.find(item => normalizeTitle(item.textContent ?? '').includes(title)) : undefined
     const section = heading?.closest('section, article')
+    return { heading, section, firstSubheading: headings.find(item => item.matches('h2')) }
+  }
+
+  function scrollWithinLesson(position?: number) {
+    const doc = frame.current?.contentDocument
+    const scroll = doc?.scrollingElement
+    if (!doc || !scroll) return
+    const { heading, section, firstSubheading } = lessonBounds(doc)
     const header = doc.querySelector('.topnav')
     const offset = header && doc.defaultView?.getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().height : 0
     if (position === undefined && page !== 1 && !heading) return
     const start = section ? scroll.scrollTop + section.getBoundingClientRect().top : 0
     const height = section?.getBoundingClientRect().height ?? scroll.scrollHeight
     const top = position !== undefined ? start + position * height - offset
-      : page === 1 || (page === 2 && heading === headings.find(item => item.matches('h2')) && !!doc.querySelector('.hero')) ? 0
+      : page === 1 || (page === 2 && heading === firstSubheading && !!doc.querySelector('.hero')) ? 0
       : scroll.scrollTop + (heading?.getBoundingClientRect().top ?? 0) - offset
     scroll.scrollTo({ top, behavior: 'instant' })
   }
@@ -62,6 +68,14 @@ export function OriginalLessonViewer({ documentId, file, title, page = 1, sectio
     const cameFromLink = linkedPage.current === page
     linkedPage.current = null
     if (!cameFromLink) scrollWithinLesson(notePosition?.page === page ? notePosition.y : undefined)
+  })
+  const placeHtmlNote = useEffectEvent((doc: Document, event: MouseEvent) => {
+    const scroll = doc.scrollingElement
+    if (!scroll || preview || !onHtmlPageClick || event.defaultPrevented || doc.getSelection()?.toString() ||
+        (event.target as Element | null)?.closest?.('button,summary,input,select,textarea,label')) return
+    const bounds = lessonBounds(doc).section?.getBoundingClientRect()
+    const y = (event.clientY - (bounds?.top ?? -scroll.scrollTop)) / (bounds?.height || scroll.scrollHeight)
+    onHtmlPageClick(Math.max(0, Math.min(1, y)))
   })
 
   useEffect(() => {
@@ -98,9 +112,12 @@ export function OriginalLessonViewer({ documentId, file, title, page = 1, sectio
   useEffect(() => {
     const doc = frameDocument
     if (!doc) return
-    function followLink(event: MouseEvent) {
+    const followLink = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.('a[href]')
-      if (!link) return
+      if (!link) {
+        placeHtmlNote(doc, event)
+        return
+      }
       event.preventDefault()
       const href = link.getAttribute('href') || ''
       if (!href.startsWith('#')) return

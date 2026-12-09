@@ -8,6 +8,7 @@ import { useRemote } from '../components/CentUI'
 import { Badge, Button, Card, Notice, Skeleton } from '../components/UI'
 import { PanelPageHeader } from '../components/PanelPageHeader'
 import { CourseIcon } from '../components/CourseIcon'
+import { DiscountCodeForm } from '../components/DiscountCodeForm'
 import { hasCoursePurchase, numberFa } from '../services/commerce'
 import { CommerceLoading } from '../components/CommerceUI'
 import { CoursePurchaseOptions, PlanPrice } from '../components/CoursePurchaseOptions'
@@ -146,9 +147,13 @@ function QuoteTotals({ quote, noPayment = false, showDiscountIcon = false }: {
 }) {
   return <dl className="commerce-order-facts">
     <div><dt>جمع قیمت اصلی</dt><dd>{toman(quote.subtotalRial)}</dd></div>
-    {quote.discountRial > 0 && <div className="subject-checkout-discount">
+    {quote.discountRial > (quote.codeDiscount?.amountRial ?? 0) && <div className="subject-checkout-discount">
       <dt>{showDiscountIcon && <Tag size={16} aria-hidden="true"/>}تخفیف</dt>
-      <dd>{toman(showDiscountIcon ? -quote.discountRial : quote.discountRial)}</dd>
+      <dd>{toman((quote.discountRial - (quote.codeDiscount?.amountRial ?? 0)) * (showDiscountIcon ? -1 : 1))}</dd>
+    </div>}
+    {quote.codeDiscount && <div className="subject-checkout-discount">
+      <dt>{showDiscountIcon && <Tag size={16} aria-hidden="true"/>}تخفیف با کد</dt>
+      <dd>{toman(-quote.codeDiscount.amountRial)}</dd>
     </div>}
     <div className="subject-checkout-total">
       <dt>مبلغ پرداخت</dt><dd><strong>{toman(noPayment ? 0 : quote.payableRial)}</strong></dd>
@@ -167,14 +172,27 @@ export function SubjectCheckoutPage() {
   const remote = useRemote(fetcher)
   const status = useRemote(cent.status)
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const [discountBusy, setDiscountBusy] = useState(false)
+  const [discounted, setDiscounted] = useState<{ baseId: string; userId: string; quote: SubjectQuote } | null>(null)
   const submitting = useRef(false)
   const { waiting, respectRetryAfter } = usePaymentCooldown()
   const navigate = useNavigate()
   if (loading) return <Skeleton/>
   if (!user) return <Navigate to="/login" replace state={{ from: '/checkout?' + params.toString() }}/>
-  const quote = remote.data
+  const baseQuote = remote.data
+  const quote = discounted?.baseId === baseQuote?.id && discounted?.userId === user.id ? discounted.quote : baseQuote
   const noPayment = !orderId && status.data?.payments === 'NO_PAYMENT'
+  const free = noPayment || quote?.payableRial === 0
   const expired = !!quote && Date.parse(quote.expiresAt) <= now
+  const applyDiscount = async (code: string) => {
+    if (!baseQuote || submitting.current) return
+    const token = session.get()
+    submitting.current = true; setDiscountBusy(true); setError('')
+    try {
+      const applied = await subjectsApi.applyDiscount(baseQuote.id, code)
+      if (session.get() === token) setDiscounted({ baseId: baseQuote.id, userId: user.id, quote: applied })
+    } finally { submitting.current = false; setDiscountBusy(false) }
+  }
   const pay = async () => {
     if (submitting.current || !quote) return
     submitting.current = true; setBusy(true); setError(''); const token = session.get()
@@ -209,19 +227,21 @@ export function SubjectCheckoutPage() {
         </section>
         <section className="subject-checkout-panel subject-checkout-payment" aria-labelledby="checkout-payment-title">
           <h2 id="checkout-payment-title"><CreditCard aria-hidden="true"/>جمع‌بندی پرداخت</h2>
+          {!orderId && !expired && <DiscountCodeForm key={`${user.id}:${id}`} appliedCode={quote.codeDiscount?.code}
+            disabled={busy} apply={applyDiscount} remove={() => { setDiscounted(null); setError('') }}/>}
           <QuoteTotals quote={quote} noPayment={noPayment} showDiscountIcon/>
           <p className="subject-checkout-validity"><CalendarDays size={20} aria-hidden="true"/>
             <span>اعتبار پیش‌فاکتور تا <time dateTime={quote.expiresAt}>{dateFa(quote.expiresAt)}</time></span>
           </p>
           <p className="subject-checkout-note"><Info size={20} aria-hidden="true"/>
-            <span>{noPayment ? 'با ثبت سفارش، دسترسی برای مدت انتخابی بدون پرداخت فعال می‌شود.' : 'با تأیید پرداخت، دسترسی به منابع منتشرشدهٔ درس‌ها طبق مدت انتخابی فعال می‌شود.'}</span>
+            <span>{free ? 'با ثبت سفارش، دسترسی برای مدت انتخابی بدون پرداخت فعال می‌شود.' : 'با تأیید پرداخت، دسترسی به منابع منتشرشدهٔ درس‌ها طبق مدت انتخابی فعال می‌شود.'}</span>
           </p>
           {expired && !orderId && <Notice tone="warning">پیش‌فاکتور منقضی شده؛ از فهرست درس‌ها قیمت تازه دریافت کن.</Notice>}
           {error && <Notice tone="error" live="assertive">{error}</Notice>}
           <Button className="subject-checkout-pay" fullWidth loading={busy} loadingLabel="در حال ثبت…"
-            onClick={pay} disabled={waiting || (!orderId && expired)}>
+            onClick={pay} disabled={discountBusy || waiting || (!orderId && expired)}>
             <CreditCard size={21} aria-hidden="true"/>
-            {orderId ? 'ادامهٔ همین سفارش' : noPayment ? 'ثبت سفارش بدون پرداخت' : 'ثبت سفارش و رفتن به درگاه'}
+            {orderId ? 'ادامهٔ همین سفارش' : free ? 'ثبت سفارش بدون پرداخت' : 'ثبت سفارش و رفتن به درگاه'}
           </Button>
         </section>
       </div>}

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, cent, type Curriculum, type Library, type MasteryReport } from './cent'
-import { chapterPracticeReport, loadPurchasedCurriculum, loadPurchasedMastery, loadPurchasedPractice, purchasedCurriculum } from './student-learning'
+import { chapterPracticeReport, courseReadingProgress, loadPurchasedCurriculum, loadPurchasedMastery, loadPurchasedPractice, purchasedCurriculum } from './student-learning'
 
 const now = Date.parse('2026-12-04T12:00:00Z')
 const grant = { startsAt: '2026-01-01T00:00:00Z', expiresAt: null, revokedAt: null }
@@ -17,6 +17,36 @@ const library: Library = {
 }
 
 afterEach(() => vi.restoreAllMocks())
+
+describe('course reading progress', () => {
+  it('uses the furthest saved page per readable lesson and caps it at the current page count', () => {
+    const lesson = { ...curriculum.documents[0], pageCount: 20 }
+    const progress = (documentId: string, lastPage: number, furthestPage: number, updatedAt = '2026-12-01') =>
+      ({ documentId, lastPage, furthestPage, updatedAt })
+    const report = courseReadingProgress(curriculum, { ...library,
+      subjectAccess: [{ ...grant, subjectId: 'math' }, { ...grant, subjectId: 'physics' }],
+      readableTrainingIds: ['math-training', 'physics-training', 'logic-training'],
+      readableDocumentIds: [lesson.id, 'shortened', 'unstarted', 'draft', 'logic-doc'],
+      documents: [lesson, { ...lesson, id: 'shortened', pageCount: 10 }, { ...lesson, id: 'unstarted', pageCount: 10 },
+        { ...lesson, id: 'locked', pageCount: 100 }, { ...lesson, id: 'draft', published: false }, curriculum.documents[2]],
+      progress: [progress(lesson.id, 3, 10), progress('shortened', 15, 15, '2026-12-02'), progress('locked', 50, 50)],
+    }, now)
+    expect(report).toMatchObject([
+      { code: 'math', pagesReached: 20, totalPages: 40, progressPercentage: 50, resumeDocumentId: 'shortened' },
+      { code: 'physics', pagesReached: 0, totalPages: 0, progressPercentage: 0 },
+    ])
+  })
+
+  it('supports libraries without document-level access data and reserves 100% for the end of the last resource', () => {
+    const document = { ...curriculum.documents[0], pageCount: 300 }
+    const report = courseReadingProgress(curriculum, { ...library,
+      entitlements: [{ ...grant, id: 'legacy', kind: 'TRAINING', trainingId: 'math-training' }],
+      readableTrainingIds: ['math-training'], documents: [document],
+      progress: [{ documentId: document.id, lastPage: 299, furthestPage: 299, updatedAt: '2026-12-01' }],
+    }, now)
+    expect(report).toMatchObject([{ code: 'math', pagesReached: 299, totalPages: 300, progressPercentage: 99 }])
+  })
+})
 
 describe('purchased student studies', () => {
   it('connects each purchased course to its published uploaded lessons even without source IDs', () => {

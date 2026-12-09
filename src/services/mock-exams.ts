@@ -1,4 +1,5 @@
 import { ApiError, centRequest, type CheckoutResponse } from './cent'
+import type { AppliedDiscount } from './subjects'
 
 export const examKinds = { diagnostic: 'تعیین سطح', simulator: 'آزمون شبیه‌ساز' }
 export type ExamKind = keyof typeof examKinds
@@ -7,6 +8,7 @@ export interface MockSection { sectionId: string; sectionKey: string; order: num
 export interface MockState { attemptId: string; label?: string; examVersionId: string; configurationRevision: string; revision: number; status: string; serverNow: string; activeSectionId: string | null; activeSection: MockSection | null; sections: MockSection[]; effectiveEndedAt?: string; finalizationReason?: string }
 export interface MockVersion { examVersionId: string; kind?: ExamKind | null; priceRial?: number | null; discountPriceRial?: number | null; subscriptionOnly?: boolean | null; packageOnly?: boolean | null; label: string; totalQuestions: number; totalDurationSeconds: number; availableForNewStarts: boolean; availabilityReason: string | null }
 export interface MockConfiguration extends MockVersion { configurationRevision: string; sections: { sectionKey: string; order: number; subjectId: string; questionCount: number; durationSeconds: number }[]; scoring: { correct: string; incorrect: string; unanswered: string } }
+export interface ExamDiscount { discount: Pick<AppliedDiscount, 'code' | 'amountRial'>; payableRial: number; discountToken: string }
 export interface MockQuestion { questionId: string; position: number; stem: string; options: { id: string; text: string }[]; passageSnapshotId: string | null; selectedOptionId: string | null; media?: string | null; figureSvg?: string | null }
 export interface MockContent { attemptId: string; bankExam?: boolean; revision: number; serverNow: string; sectionId: string | null; activeSection: MockState | null; passages: { passageSnapshotId: string; text: string; media?: string | null }[]; questions: MockQuestion[] }
 export interface MockCounts { questionCount: number; correctCount: number; incorrectCount: number; unansweredCount: number; answeredCount: number; rawScore: string | null; maximumRawScore: string; accuracy: { displayPercent: string | null }; completionRate: { displayPercent: string | null } }
@@ -26,7 +28,10 @@ export const mockExams = {
   versions: () => request<{ versions: MockVersion[] }>('/assessment/exam-versions'),
   configuration: (id: string) => request<MockConfiguration>(`/assessment/exam-versions/${encodeURIComponent(id)}/configuration`),
   access: (id: string) => request<{ activeAttemptId: string | null; orderId: string | null; packageAttemptId?: string | null; canPurchase?: boolean }>(`/assessment/exam-versions/${encodeURIComponent(id)}/access`),
-  checkout: (id: string) => request<CheckoutResponse>(`/assessment/exam-versions/${encodeURIComponent(id)}/checkout`, { method: 'POST' }),
+  applyDiscount: (id: string, code: string) => request<ExamDiscount>(`/assessment/exam-versions/${encodeURIComponent(id)}/discount`, { method: 'POST', body: JSON.stringify({ code }) }),
+  checkout: (id: string, applied?: ExamDiscount) => request<CheckoutResponse>(`/assessment/exam-versions/${encodeURIComponent(id)}/checkout`, {
+    method: 'POST', body: applied && JSON.stringify({ discountToken: applied.discountToken }),
+  }),
   start: (input: { requestId: string; examVersionId: string; configurationRevision: string }) => request<MockState>(root + '/', { method: 'POST', body: JSON.stringify(input) }),
   resume: () => request<{ attemptId: string | null }>(root + '/resume'),
   state: (id: string) => request<MockState>(`${root}/${id}`),

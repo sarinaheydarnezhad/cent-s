@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardList, CreditCard, FileChartColumn, Files, Gauge, Layers3, Package, Settings2, ShieldCheck, Users } from 'lucide-react'
+import { BookOpen, ClipboardList, CreditCard, FileChartColumn, Files, Gauge, Layers3, Package, Settings2, ShieldCheck, Tag, Users } from 'lucide-react'
 
 export const adminNavigation = [
   ['/admin', 'نمای کلی', 'overview', Gauge],
@@ -10,6 +10,7 @@ export const adminNavigation = [
   ['/admin/orders', 'سفارش‌ها و پرداخت‌ها', 'finance', CreditCard],
   ['/admin/subscriptions', 'اشتراک‌ها', 'finance', ClipboardList],
   ['/admin/packages', 'محصولات', 'finance', Package],
+  ['/admin/discounts', 'کدهای تخفیف', 'finance', Tag],
   ['/admin/reports', 'گزارش‌ها', 'roles', FileChartColumn],
   ['/admin/roles', 'نقش‌ها و دسترسی', 'roles', ShieldCheck],
   ['/admin/settings', 'تنظیمات', 'settings', Settings2],

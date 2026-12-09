@@ -21,7 +21,7 @@ export function adminPermission(path: string): Permission {
   if (/^\/admin\/(users)(\/|$)/.test(path)) return 'users'
   if (/^\/admin\/(resources|content|content-preview|subjects)(\/|$)/.test(path)) return 'content'
   if (/^\/admin\/(assessments|questions|diagnostics|simulators)(\/|$)/.test(path)) return 'exams'
-  if (/^\/admin\/(orders|finance|subscriptions|packages)(\/|$)/.test(path)) return 'finance'
+  if (/^\/admin\/(orders|finance|subscriptions|packages|discounts)(\/|$)/.test(path)) return 'finance'
   if (/^\/admin\/(roles|reports|audit)(\/|$)/.test(path)) return 'roles'
   if (/^\/admin\/settings(\/|$)/.test(path)) return 'settings'
   return 'overview'

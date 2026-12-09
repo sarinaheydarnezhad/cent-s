@@ -1,15 +1,16 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Clock3, ListChecks } from 'lucide-react'
-import { toman, type Curriculum, type ExamAttempt, type PlacementExam } from '../services/cent'
+import type { Curriculum, ExamAttempt, PlacementExam } from '../services/cent'
 import type { AnswerMap } from '../types'
 import { LoadState } from './CentUI'
 import { AssessmentHero, AssessmentSkeleton, TopicLabel } from './AssessmentUI'
+import { ExamPurchase } from './ExamPurchase'
 import { Badge, Button, Notice, ProgressBar } from './UI'
 
 export function ExamExperience({ kind, returnToStudy, catalog, placement, chapter, courses, setCourses, topic, setTopic, attempt, answers, setAnswers, index, setIndex, busy, error, remaining, start, submit, restart }: {
   kind: 'diagnostic' | 'practice' | 'simulator'; returnToStudy: string | null; catalog: { data: Curriculum | null; busy: boolean; error: string; reload: () => void };
-  placement?: { exam: PlacementExam | null | undefined; busy: boolean; error: string; reload: () => void; purchase: () => void };
+  placement?: { exam: PlacementExam | null | undefined; busy: boolean; error: string; reload: () => void };
   chapter?: { id: string; title: string };
   courses: string[]; setCourses: (courses: string[]) => void; topic: string; setTopic: (topic: string) => void;
   attempt: ExamAttempt | null; answers: AnswerMap; setAnswers: Dispatch<SetStateAction<AnswerMap>>; index: number; setIndex: Dispatch<SetStateAction<number>>;
@@ -67,7 +68,8 @@ export function ExamExperience({ kind, returnToStudy, catalog, placement, chapte
           {placement && <LoadState {...placement} retry={placement.reload}/>}
           {placement?.exam === null && !placement.busy && !placement.error && <Notice>آزمون تعیین سطح فعالی منتشر نشده است.</Notice>}
           {placementExam && (placementExam.canStart ? <Button loading={busy} onClick={start}>شروع آزمون</Button>
-            : placementExam.canPurchase ? <Button loading={busy} onClick={placement?.purchase}>خرید یک بار شرکت · {toman(placementExam.discountPriceRial ?? placementExam.priceRial)}</Button>
+            : placementExam.canPurchase ? <ExamPurchase key={placementExam.id} examId={placementExam.id}
+              priceRial={placementExam.discountPriceRial ?? placementExam.priceRial}/>
             : <Notice>{placementExam.subscriptionOnly ? 'برای شروع این آزمون به اشتراک فعال نیاز داری.' : 'شروع آزمون در حال حاضر در دسترس نیست.'}</Notice>)}
         </> : <>
           {catalog.busy ? <AssessmentSkeleton label="در حال دریافت گزینه‌های آزمون…"/> : <LoadState {...catalog} retry={catalog.reload}/>}

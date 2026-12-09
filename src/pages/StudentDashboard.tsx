@@ -1,8 +1,9 @@
-import { loadPurchasedPractice } from '../services/student-learning'
+import { courseReadingProgress } from '../services/student-learning'
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Atom, BookOpen, BrainCircuit, Calculator, ChevronLeft, ClipboardCheck, Clock3, Dna, FileText, FlaskConical, MessageSquare, Route, Target } from 'lucide-react'
 import { cent, dateFa } from '../services/cent'
+import { numberFa } from '../services/commerce'
 import { recommendationText, recommendationTopic } from '../services/learning-presentation'
 import { useAppState } from '../state/AppState'
 import { LoadState, useRemote } from '../components/CentUI'
@@ -22,10 +23,11 @@ function BookCover({ small = false }: { small?: boolean }) {
 
 export function StudentDashboard() {
   const library = useRemote(cent.library)
-  const practice = useRemote(loadPurchasedPractice)
   const curriculum = useRemote(cent.curriculum)
   const assessment = useRemote(latestAssessment)
   const { user } = useAppState()
+  const readingProgress = library.data && curriculum.data ? courseReadingProgress(curriculum.data, library.data) : null
+  const progressError = library.error ? library : curriculum.error ? curriculum : null
   const recent = library.data?.progress.slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
   const document = library.data?.documents.find(document => document.id === recent?.documentId)
   const readable = document && library.data?.readableTrainingIds.includes(document.trainingId)
@@ -93,18 +95,26 @@ export function StudentDashboard() {
 
     <div className="student-dashboard-learning">
       <Card className="student-panel student-progress" data-dashboard-progress>
-        <div className="student-section-head"><h2><Route aria-hidden="true"/> مسیر یادگیری من</h2><Link className="text-link" to="/student/preparation">جزئیات پیشرفت <ChevronLeft size={16} aria-hidden="true"/></Link></div>
-        {practice.error ? <LoadState {...practice} retry={practice.reload}/> : practice.busy && <Skeleton label="در حال دریافت مسیر یادگیری…" lines={4}/>}
-        {practice.data && !practice.error && !practice.busy && <>
-          {practice.data.courses.length === 0 ? <EmptyState title="هنوز درسی نخریده‌ای" description="بعد از خرید، مسیر یادگیری درس‌هات رو اینجا می‌بینی." action={<Link className="text-link" to="/package">دیدن درس‌ها</Link>}/> : <div className="student-course-progress">{practice.data.courses.map(course => {
-            const Icon = subjectIcons[course.code] || BookOpen
-            return <div key={course.code} className={course.practicedChapters ? 'student-course assessed' : 'student-course unassessed'}>
-              <div className="student-progress-label"><span className="student-subject-icon"><Icon aria-hidden="true"/></span><Link to={`/student/preparation#course-${encodeURIComponent(course.code)}`}>{course.title}</Link></div>
-              <Badge tone={course.practicedChapters ? 'learning' : 'neutral'}>{course.progressPercentage}٪</Badge>
-              <ProgressBar tone="learning" label={`پیشرفت ${course.title}`} value={course.progressPercentage} valueText={`${course.practicedChapters} از ${course.totalChapters} فصل تمرین شده`}/>
-              <small>{course.practicedChapters} از {course.totalChapters} فصل تمرین شده</small>
-            </div>
-          })}</div>}
+        <div className="student-section-head"><h2><Route aria-hidden="true"/> مسیر یادگیری من</h2><Link className="text-link" to="/student/content">جزئیات مطالعه <ChevronLeft size={16} aria-hidden="true"/></Link></div>
+        {progressError ? <LoadState {...progressError} retry={progressError.reload}/> : (library.busy || curriculum.busy) && <Skeleton label="در حال دریافت مسیر یادگیری…" lines={4}/>}
+        {readingProgress && !progressError && !library.busy && !curriculum.busy && <>
+          {readingProgress.length === 0 ? <EmptyState title="هنوز درسی نخریده‌ای" description="بعد از خرید، مسیر یادگیری درس‌هات رو اینجا می‌بینی." action={<Link className="text-link" to="/package">دیدن درس‌ها</Link>}/> : <>
+            <p className="student-caption">بر اساس دورترین صفحهٔ بازشده در هر منبع</p>
+            <div className="student-course-progress">{readingProgress.map(course => {
+              const Icon = subjectIcons[course.code] || BookOpen
+              const pageSummary = `${numberFa(course.pagesReached)} از ${numberFa(course.totalPages)} صفحه`
+              return <div key={course.code} className={course.pagesReached ? 'student-course assessed' : 'student-course unassessed'}>
+                <div className="student-progress-label"><span className="student-subject-icon"><Icon aria-hidden="true"/></span>
+                  <Link to={course.resumeDocumentId ? `/student/study/${encodeURIComponent(course.resumeDocumentId)}` : '/student/content'}>{course.title}</Link>
+                </div>
+                {course.totalPages > 0 ? <>
+                  <Badge tone={course.pagesReached ? 'learning' : 'neutral'}>{numberFa(course.progressPercentage)}٪</Badge>
+                  <ProgressBar tone="learning" label={`پیشرفت مطالعهٔ ${course.title}`} value={course.progressPercentage} valueText={pageSummary}/>
+                  <small>{pageSummary}</small>
+                </> : <small>صفحه‌ای برای مطالعه در دسترس نیست.</small>}
+              </div>
+            })}</div>
+          </>}
         </>}
       </Card>
         <Card className="student-panel student-assessment" data-dashboard-assessment>

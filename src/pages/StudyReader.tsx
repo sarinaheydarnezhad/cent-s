@@ -6,6 +6,7 @@ import { useRemote } from '../components/CentUI'
 import { ReaderExperience } from '../components/ReaderExperience'
 
 function hasDraft(key: string) { try { return !!localStorage.getItem(key) } catch { return false } }
+function clearDraft(key: string) { try { localStorage.removeItem(key) } catch { /* The editor can still start a note. */ } }
 
 export function StudyReader() {
   const { id = '' } = useParams()
@@ -35,11 +36,12 @@ function Reader({ id }: { id: string }) {
   const [notesOpen, setNotesOpen] = useState(true)
   const [hidden, setHidden] = useState(document.hidden)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const pendingPdfAnchor = useRef<{ page: number; y: number } | null>(null)
+  const pendingNoteAnchor = useRef<{ page: number; y: number } | null>(null)
   const initializedLesson = useRef(false)
   const newNoteId = useRef<string>(crypto.randomUUID())
   const pageStage = useRef<HTMLDivElement>(null)
-  const draftKey = `cent:draft:${user?.id}:${id}:${page}`
+  const draftKeyPrefix = `cent:draft:${user?.id}:${id}:`
+  const draftKey = draftKeyPrefix + page
   const dirty = draft.trim().length > 0 && (draft !== editing?.body || anchorJson !== (editing?.anchorJson ?? null) || anchorY !== editing?.anchorY)
 
   useEffect(() => {
@@ -62,10 +64,14 @@ function Reader({ id }: { id: string }) {
     if (!page) return
     let active = true
     void Promise.resolve().then(() => { if (!active) return
-      const anchor = pendingPdfAnchor.current
-      pendingPdfAnchor.current = null
+      const anchor = pendingNoteAnchor.current
+      pendingNoteAnchor.current = null
       newNoteId.current = crypto.randomUUID()
       setEditing(null); setReattaching(false); setAnchorJson(null); setAnchorY(0.15); setSaveState('')
+      if (anchor?.page === page) {
+        setAnchorY(anchor.y); setDraft('')
+        return
+      }
       try {
         const raw = localStorage.getItem(draftKey) || ''
         let saved: { body?: string; anchorJson?: string | null; anchorY?: number; id?: string; editing?: StudyNote | null } | null = null
@@ -73,7 +79,6 @@ function Reader({ id }: { id: string }) {
         setDraft(saved?.body ?? raw)
         if (saved) { setAnchorJson(saved.anchorJson ?? null); setAnchorY(saved.anchorY ?? 0.15); setEditing(saved.editing ?? null); newNoteId.current = saved.id || crypto.randomUUID() }
       } catch { setDraft('') }
-      if (anchor?.page === page) setAnchorY(anchor.y)
     })
     return () => { active = false }
   }, [draftKey, page])
@@ -150,39 +155,37 @@ function Reader({ id }: { id: string }) {
     return () => window.clearTimeout(timer)
   }, [id, page, pageBusy, pageError])
 
+  function storeDraft(body: string, y = anchorY, anchor = anchorJson) {
+    try {
+      if (body.trim()) localStorage.setItem(draftKey, JSON.stringify({
+        version: 2, body, anchorJson: anchor, anchorY: y, id: editing?.id ?? newNoteId.current, editing,
+      }))
+      else localStorage.removeItem(draftKey)
+    } catch { setSaveState('پیش‌نویس ذخیره نشد؛ پیش از خروج ثبت کنید.') }
+  }
   function updateDraft(value: string) {
     setDraft(value); setSaveState('پیش‌نویس روی این دستگاه')
-    try { localStorage.setItem(draftKey, isHtml || sourceSections[page - 1]?.pilot ? JSON.stringify({ version: 2, body: value, anchorJson, anchorY, id: editing?.id || newNoteId.current, editing }) : value) } catch { setSaveState('پیش‌نویس ذخیره نشد؛ پیش از خروج ثبت کنید.') }
+    storeDraft(value)
   }
-  function moveNote(y: number, targetPage = page) {
-    if (targetPage !== page) {
-      pendingPdfAnchor.current = { page: targetPage, y }
-      setPage(targetPage)
-      return
-    }
+  function moveNote(y: number) {
+    if (saving) return
     setAnchorY(y)
-    if (!isHtml) return
-    setNotePosition({ page, y })
-    if (!draft.trim()) return
-    try { localStorage.setItem(draftKey, JSON.stringify({ version: 2, body: draft, anchorJson, anchorY: y, id: editing?.id || newNoteId.current, editing })) } catch { setSaveState('پیش‌نویس ذخیره نشد؛ پیش از خروج ثبت کنید.') }
+    if (isHtml) setNotePosition({ page, y })
+    if (draft.trim()) storeDraft(draft, y)
   }
   function resetNoteEditor() {
     newNoteId.current = crypto.randomUUID()
     setEditing(null); setReattaching(false); setAnchorJson(null); setDraft(''); setAnchorY(0.15); setSaveState('')
-    try { localStorage.removeItem(draftKey) } catch { /* The editor can still create a new note. */ }
-  }
-  function startNewNote() {
-    if (saving) return
-    if (dirty && !window.confirm('نوشته ثبت‌نشده با یادداشت جدید جایگزین شود؟')) return
-    resetNoteEditor()
+    clearDraft(draftKey)
   }
   async function save() {
     if (!draft.trim() || saving) return
     setSaving(true); setSaveState('در حال ذخیره…')
     try {
       const note = await cent.saveNote({ id: editing?.id || newNoteId.current, documentId: id, page, anchorY, anchorJson, body: draft, revision: editing?.revision || 0 })
-      setNotes(current => [...current.filter(n => n.id !== note.id), note]); setEditing(note); setDraft(note.body)
-      localStorage.removeItem(draftKey); setSaveState('در حساب شما ذخیره شد')
+      setNotes(current => [...current.filter(n => n.id !== note.id), note])
+      resetNoteEditor()
+      setSaveState('در حساب شما ذخیره شد')
     } catch (e) { setSaveState(e instanceof Error ? e.message : 'ذخیره انجام نشد؛ پیش‌نویس شما باقی مانده است.') }
     finally { setSaving(false) }
   }
@@ -191,26 +194,39 @@ function Reader({ id }: { id: string }) {
     try { await cent.deleteNote(note); setNotes(current => current.filter(n => n.id !== note.id)); if (editing?.id === note.id) resetNoteEditor(); setSaveState('یادداشت حذف شد') }
     catch (e) { setSaveState(e instanceof Error ? e.message : 'حذف انجام نشد.') }
   }
-  function selectNote(note: StudyNote) {
+  function selectNote(note: StudyNote, toggle = false) {
     if (saving) return
-    if (dirty && !window.confirm('نوشته ثبت‌نشده با این یادداشت جایگزین شود؟')) return
-    setReattaching(false); setEditing(note); setDraft(note.body); setAnchorJson(note.anchorJson ?? null); setAnchorY(note.anchorY); setSaveState('')
+    if (dirty && !window.confirm('تغییرات ذخیره‌نشدهٔ یادداشت کنار گذاشته شود؟')) return
+    resetNoteEditor()
+    if (toggle && editing?.id === note.id) return
+    setEditing(note); setDraft(note.body); setAnchorJson(note.anchorJson ?? null); setAnchorY(note.anchorY)
     if (isHtml) setNotePosition({ page, y: note.anchorY })
     requestAnimationFrame(() => document.querySelector(`[data-note-id="${note.id}"]`)?.scrollIntoView({ block: window.matchMedia('(max-width:760px)').matches ? 'start' : 'center', behavior: 'instant' }))
   }
-  function placeNote(value: string, y: number) {
-    if (reattaching && editing && !saving) {
-      setAnchorJson(value); setAnchorY(y); setReattaching(false); setNotesOpen(true); setSaveState('\u067e\u06cc\u0634\u200c\u0646\u0648\u06cc\u0633 \u0631\u0648\u06cc \u0627\u06cc\u0646 \u062f\u0633\u062a\u06af\u0627\u0647')
-      try { localStorage.setItem(draftKey, JSON.stringify({ version: 2, body: draft, anchorJson: value, anchorY: y, id: editing.id, editing })) } catch { /* Keep unsaved data in the editor. */ }
-      return
+  function placeNote(y: number, targetPage: number, anchor?: string) {
+    if (saving) return false
+    if (reattaching && editing && anchor !== undefined) {
+      setAnchorJson(anchor); setAnchorY(y); setReattaching(false); setSaveState('پیش‌نویس روی این دستگاه')
+      storeDraft(draft, y, anchor)
+      return true
     }
-    if (saving || (dirty && !window.confirm('یادداشت ذخیره نشده جایگزین شود؟'))) return
-    resetNoteEditor(); setAnchorJson(value); setAnchorY(y); setNotesOpen(true); requestAnimationFrame(() => document.getElementById('reading-note-body')?.focus({ preventScroll: true }))
+    const targetKey = draftKeyPrefix + targetPage
+    if ((dirty || (targetPage !== page && hasDraft(targetKey))) &&
+        !window.confirm('تغییرات ذخیره‌نشدهٔ یادداشت کنار گذاشته شود؟')) return false
+    resetNoteEditor()
+    if (targetPage === page) {
+      setAnchorJson(anchor ?? null); setAnchorY(y)
+    } else {
+      clearDraft(targetKey)
+      pendingNoteAnchor.current = { page: targetPage, y }
+      setPage(targetPage)
+    }
+    return true
   }
   function changePage(next: number) {
     if (saving || next === page) return
     setNotePosition(null); setPage(next)
     if (!isPdf) pageStage.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' })
   }
-  return <ReaderExperience reattaching={reattaching} startReattach={() => { if (!saving && editing) { setReattaching(true); if (window.matchMedia('(max-width:760px)').matches) setNotesOpen(false) } }} placeNote={placeNote} id={id} remote={remote} page={page} zoom={zoom} notes={notes} editing={editing} draft={draft} anchorY={anchorY} saveState={saveState} saving={saving} pageBusy={pageBusy} pageError={pageError} notesOpen={notesOpen} hidden={hidden} draftAnchor={anchorJson} sourceSections={sourceSections.map(row => row.id === sectionContent?.id ? { ...row, ...sectionContent } : row)} userName={user?.name} canvas={canvas} pageStage={pageStage} changePage={changePage} setZoom={setZoom} setNotesOpen={setNotesOpen} setAnchorY={moveNote} notePosition={notePosition} updateDraft={updateDraft} save={save} startNewNote={startNewNote} selectNote={selectNote} remove={remove} retry={() => setRetryPage(x => x + 1)}/>
+  return <ReaderExperience reattaching={reattaching} startReattach={() => { if (!saving && editing) { setReattaching(true); if (window.matchMedia('(max-width:760px)').matches) setNotesOpen(false) } }} placeNote={placeNote} id={id} remote={remote} page={page} zoom={zoom} notes={notes} editing={editing} draft={draft} anchorY={anchorY} saveState={saveState} saving={saving} pageBusy={pageBusy} pageError={pageError} notesOpen={notesOpen} hidden={hidden} draftAnchor={anchorJson} sourceSections={sourceSections.map(row => row.id === sectionContent?.id ? { ...row, ...sectionContent } : row)} userName={user?.name} canvas={canvas} pageStage={pageStage} changePage={changePage} setZoom={setZoom} setNotesOpen={setNotesOpen} setAnchorY={moveNote} notePosition={notePosition} updateDraft={updateDraft} save={save} selectNote={selectNote} remove={remove} retry={() => setRetryPage(x => x + 1)}/>
 }

@@ -7,7 +7,6 @@ import type { AnswerMap } from '../types'
 import { studyReturnPath } from '../services/study-return'
 import { ExamExperience } from '../components/ExamExperience'
 import { ReviewedAssessmentPicker } from '../components/ReviewedAssessmentPicker'
-import { mockExams } from '../services/mock-exams'
 export { CentResultPage } from './AssessmentResults'
 export { PersonalResults as CentResultsPage } from './PersonalResults'
 
@@ -88,18 +87,6 @@ export function CentExamPage({ kind = 'diagnostic' }: { kind?: 'diagnostic' | 's
     }
     catch (e) { setError(e instanceof Error ? e.message : 'آزمون آماده نشد.') } finally { setBusy(false) }
   }
-  async function purchase() {
-    if (busy || !activePlacement?.canPurchase) return
-    setBusy(true); setError('')
-    try {
-      const order = await mockExams.checkout(activePlacement.id)
-      if (order.provider === 'NO_PAYMENT') navigate(`/checkout/success?order=${order.id}`)
-      else window.location.assign(order.redirectUrl)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'ورود به درگاه پرداخت ممکن نشد.')
-      setBusy(false)
-    }
-  }
   async function submit() {
     if (!attempt) return
     setBusy(true); setError('')
@@ -112,6 +99,6 @@ export function CentExamPage({ kind = 'diagnostic' }: { kind?: 'diagnostic' | 's
   }
   return <>{kind === 'practice' && !attempt && !assessment && !chapterId && <ReviewedAssessmentPicker/>}<ExamExperience kind={kind} returnToStudy={returnToStudy} catalog={catalog}
     chapter={chapterId ? { id: chapterId, title: catalog.data?.chapters.find(c => c.id === chapterId)?.title || 'فصل انتخاب‌شده' } : undefined}
-    placement={isDiagnostic ? { exam: activePlacement, busy: placement.busy, error: placement.error, reload: placement.reload, purchase } : undefined}
+    placement={isDiagnostic ? { exam: activePlacement, busy: placement.busy, error: placement.error, reload: placement.reload } : undefined}
     courses={selectedCourses} setCourses={changeCourses} topic={topic} setTopic={changeTopic} attempt={attempt} answers={answers} setAnswers={setAnswers} index={index} setIndex={setIndex} busy={busy} error={error} remaining={remaining} start={start} submit={submit} restart={() => { sessionStorage.removeItem(storageKey); requestId.current = crypto.randomUUID(); setAttempt(null) }}/></>
 }

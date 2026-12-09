@@ -1,12 +1,16 @@
 import { ApiError, cent, type Curriculum, type Library, type MasteryReport } from './cent'
 
-export function purchasedCurriculum(curriculum: Curriculum, library: Library, now = Date.now()): Curriculum {
+function purchasedCourses(curriculum: Curriculum, library: Library, now: number) {
   const active = (grant: { startsAt: string; expiresAt: string | null; revokedAt: string | null }) =>
     !grant.revokedAt && Date.parse(grant.startsAt) <= now &&
     (grant.expiresAt === null || Date.parse(grant.expiresAt) > now)
-  const courses = curriculum.courses.filter(course =>
+  return curriculum.courses.filter(course =>
     library.subjectAccess?.some(grant => grant.subjectId === course.code && active(grant)) ||
     library.entitlements.some(grant => grant.kind === 'TRAINING' && grant.trainingId === course.trainingId && active(grant)))
+}
+
+export function purchasedCurriculum(curriculum: Curriculum, library: Library, now = Date.now()): Curriculum {
+  const courses = purchasedCourses(curriculum, library, now)
   const codes = new Set(courses.map(course => course.code))
   const trainingIds = new Set(courses.map(course => course.trainingId))
   const documents = curriculum.documents.filter(document => document.published !== false && (document.courseCode
@@ -22,6 +26,32 @@ export function purchasedCurriculum(curriculum: Curriculum, library: Library, no
     topics: curriculum.topics.filter(topic => codes.has(topic.courseCode) && chapterIds.has(topic.chapterId)),
     documents,
   }
+}
+
+export function courseReadingProgress(curriculum: Curriculum, library: Library, now = Date.now()) {
+  const positions = new Map(library.progress.map(progress => [progress.documentId, progress]))
+  const readableTrainings = new Set(library.readableTrainingIds)
+  const readableDocuments = library.readableDocumentIds && new Set(library.readableDocumentIds)
+  return purchasedCourses(curriculum, library, now).map(course => {
+    const documents = library.documents.filter(document =>
+      document.trainingId === course.trainingId && document.published !== false && document.pageCount > 0 &&
+      readableTrainings.has(document.trainingId) && (!readableDocuments || readableDocuments.has(document.id)))
+    let totalPages = 0
+    let pagesReached = 0
+    let resumeDocumentId = documents[0]?.id
+    let latestUpdate = ''
+    for (const document of documents) {
+      const progress = positions.get(document.id)
+      totalPages += document.pageCount
+      pagesReached += Math.max(0, Math.min(document.pageCount, progress?.furthestPage ?? 0))
+      if (progress && progress.updatedAt > latestUpdate) {
+        latestUpdate = progress.updatedAt
+        resumeDocumentId = document.id
+      }
+    }
+    return { ...course, pagesReached, totalPages, resumeDocumentId,
+      progressPercentage: totalPages ? Math.floor(100 * pagesReached / totalPages) : 0 }
+  })
 }
 
 export function chapterPracticeReport(curriculum: Curriculum, practiced: string[]) {

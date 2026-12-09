@@ -31,7 +31,7 @@ describe('assessment presentation boundaries', () => {
       placement={kind === 'diagnostic' ? { exam: { id: 'existing', title: 'Placement fixture',
         courses: data.courses.slice(0, 2).map(course => ({ ...course, questionCount: 2, durationMinutes: 3 })),
         priceRial: 0, discountPriceRial: null, requestId: null, canStart: true, canPurchase: false, subscriptionOnly: false },
-        busy: false, error: '', reload: noop, purchase: noop } : undefined}
+        busy: false, error: '', reload: noop } : undefined}
       courses={courses} setCourses={noop} topic="" setTopic={noop}
       attempt={null} answers={{}} setAnswers={noop} index={0} setIndex={noop}
       busy={false} error="" remaining={120} start={noop} submit={noop} restart={noop}

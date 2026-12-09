@@ -74,16 +74,15 @@ try {
   assert.deepEqual(pixels, [255, 255, 255, 255])
   assert.equal(await page.locator('.cent-page-shell').evaluate(el => getComputedStyle(el).filter), 'none')
   const editor = page.getByLabel('متن یادداشت')
-  async function save(body) {
+  async function save(body, action = 'ثبت یادداشت') {
     await editor.fill(body)
     const response = page.waitForResponse(r => r.request().method() === 'PUT' && /\/notes\//.test(r.url()))
-    await page.getByRole('button', { name: 'ثبت یادداشت', exact: true }).click()
+    await page.getByRole('button', { name: action, exact: true }).click()
     const result = await response; assert.equal(result.status(), 200)
     await page.getByText('در حساب شما ذخیره شد', { exact: true }).waitFor()
     return result.json()
   }
   const first = await save('برای حل معادله، اول ثابت‌ها رو جابه‌جا می‌کنم.\nبعد از تقسیم، جواب رو در معادله اصلی بررسی می‌کنم. 2x + 6 = 18')
-  await page.getByRole('button', { name: 'یادداشت جدید', exact: true }).click()
   await save('اگر دو طرف رو بر یک عدد تقسیم می‌کنم، اون عدد نباید صفر باشه.')
   await setTheme('light'); await page.evaluate(() => window.scrollTo(0, 0))
   await screenshot('after-reader-light-1440.png')
@@ -109,9 +108,8 @@ try {
   await setTheme('light'); await screenshot('after-editor-light-390.png')
   // Selection/edit uses the same persisted note ID and revision.
   await page.locator('.cent-note-text').filter({ hasText: 'اول ثابت‌ها' }).click()
-  const edited = await save(first.body + '\nیادآوری: علامت‌ها رو با دقت بررسی کنم.')
+  const edited = await save(first.body + '\nیادآوری: علامت‌ها رو با دقت بررسی کنم.', 'ویرایش یادداشت')
   assert.equal(edited.id, first.id); assert.equal(edited.revision, first.revision + 1)
-  await page.getByRole('button', { name: 'یادداشت جدید', exact: true }).click()
   let failedId
   await page.route('**/notes/*', route => {
     if (route.request().method() !== 'PUT') return route.continue()

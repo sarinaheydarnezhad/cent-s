@@ -9,7 +9,10 @@ import { Skeleton } from './UI'
 import { NoteSaveFeedback, ReadingPosition } from './ReadingUI'
 import { numberFa } from '../services/commerce'
 
-const zoomLevels = [75, 100, 125, 150, 175, 200]
+const minZoom = 25
+const maxZoom = 200
+const zoomStep = 25
+const zoomLevels = Array.from({ length: (maxZoom - minZoom) / zoomStep + 1 }, (_, index) => minZoom + index * zoomStep)
 const noteLimit = 4000
 
 interface Props {
@@ -17,19 +20,19 @@ interface Props {
   startReattach?: () => void
   draftAnchor?: string | null
   notePosition?: { page: number; y: number } | null
-  placeNote?: (anchor: string, y: number) => void
+  placeNote: (y: number, page: number, anchor?: string) => boolean
   id: string; remote: { data: StudyData | null; busy: boolean; error: string; reload: () => void }
   page: number; zoom: number; notes: StudyNote[]; editing: StudyNote | null; draft: string; anchorY: number
   saveState: string; saving: boolean; pageBusy: boolean; pageError: string; notesOpen: boolean; hidden: boolean
   sourceSections: SourceSection[]; userName?: string
   canvas: RefObject<HTMLCanvasElement | null>; pageStage: RefObject<HTMLDivElement | null>
   changePage: (page: number) => void; setZoom: (update: (value: number) => number) => void
-  setNotesOpen: (value: boolean) => void; setAnchorY: (value: number, page?: number) => void; updateDraft: (value: string) => void
-  save: () => void; startNewNote: () => void; selectNote: (note: StudyNote) => void; remove: (note: StudyNote) => void; retry: () => void
+  setNotesOpen: (value: boolean) => void; setAnchorY: (value: number) => void; updateDraft: (value: string) => void
+  save: () => void; selectNote: (note: StudyNote, toggle?: boolean) => void; remove: (note: StudyNote) => void; retry: () => void
 }
 
 export function ReaderExperience(props: Props) {
-  const { id, remote, page, notes, editing, draft, anchorY, saveState, saving, pageBusy, pageError, notesOpen, hidden, sourceSections, userName, canvas, pageStage, changePage, setNotesOpen, setAnchorY, updateDraft, save, startNewNote, selectNote, remove, retry } = props
+  const { id, remote, page, notes, editing, draft, anchorY, saveState, saving, pageBusy, pageError, notesOpen, hidden, sourceSections, userName, canvas, pageStage, changePage, setNotesOpen, setAnchorY, updateDraft, save, selectNote, remove, retry } = props
   const workspace = useRef<HTMLDivElement>(null)
   const fullscreenToggle = useRef<HTMLButtonElement>(null)
   const [fullscreen, setFullscreen] = useState(false)
@@ -74,6 +77,7 @@ export function ReaderExperience(props: Props) {
   }
   const notesPanel = useRef<HTMLElement>(null)
   const notesToggle = useRef<HTMLButtonElement>(null)
+  const noteBody = useRef<HTMLTextAreaElement>(null)
   const focusRequested = useRef(false)
   function focusNotes() {
     notesPanel.current?.focus({ preventScroll: true })
@@ -82,6 +86,12 @@ export function ReaderExperience(props: Props) {
   function openNotes() {
     if (notesOpen) focusNotes()
     else { focusRequested.current = true; setNotesOpen(true) }
+  }
+  function beginNote(y: number, targetPage = page, anchor?: string) {
+    if (!props.placeNote(y, targetPage, anchor)) return false
+    openNotes()
+    requestAnimationFrame(() => noteBody.current?.focus({ preventScroll: true }))
+    return true
   }
   function closeNotes() { setNotesOpen(false); notesToggle.current?.focus({ preventScroll: true }) }
   useEffect(() => { if (notesOpen && focusRequested.current) { focusRequested.current = false; focusNotes() } }, [notesOpen])
@@ -120,14 +130,14 @@ export function ReaderExperience(props: Props) {
         </div>
         <div className="cent-reader-zoom" role="group" aria-label="اندازه صفحه">
           <div className="reading-zoom-stepper">
-            <button title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی" disabled={zoom >= 200} onClick={() => setZoom(z => z + 25)}><Plus size={18} aria-hidden="true"/></button>
+            <button title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی" disabled={zoom >= maxZoom} onClick={() => setZoom(z => Math.min(maxZoom, z + zoomStep))}><Plus size={18} aria-hidden="true"/></button>
             <select aria-label="درصد بزرگ‌نمایی" value={zoom} onChange={event => {
               const level = Number(event.currentTarget.value)
               setZoom(() => level)
             }}>
               {zoomLevels.map(level => <option key={level} value={level}>{numberFa(level)}٪</option>)}
             </select>
-            <button title="کوچک‌نمایی" aria-label="کوچک‌نمایی" disabled={zoom <= 75} onClick={() => setZoom(z => z - 25)}><Minus size={18} aria-hidden="true"/></button>
+            <button title="کوچک‌نمایی" aria-label="کوچک‌نمایی" disabled={zoom <= minZoom} onClick={() => setZoom(z => Math.max(minZoom, z - zoomStep))}><Minus size={18} aria-hidden="true"/></button>
           </div>
           <button ref={fullscreenToggle} className="reading-fullscreen-toggle" title={fullscreenLabel} aria-label={fullscreenLabel} aria-keyshortcuts={fullscreen ? 'Escape' : undefined} onClick={toggleFullscreen}>
             {fullscreen ? <Minimize2 size={18} aria-hidden="true"/> : <Maximize2 size={18} aria-hidden="true"/>}
@@ -136,15 +146,15 @@ export function ReaderExperience(props: Props) {
       </div>
       {data.document.published === false && <p role="status" className="reading-preview-notice">بازبینی محلی پیش‌نویس؛ این محتوا هنوز منتشر یا از نظر علمی تأیید نشده است.</p>}
       <div className="cent-reader-layout"><main className="cent-reading-area" ref={pageStage} id="reading-document" tabIndex={-1} aria-label="صفحه مطالعه"><div className="reading-page-pan"><div className="cent-page-shell" style={{ width: `${zoom}%`, ...(pilot ? { '--pilot-scale': zoom / 100 } : {}) }} onContextMenu={e => e.preventDefault()}><div className={`cent-page-content ${hidden || pageBusy || pageError ? 'concealed' : ''}`} onClick={e => {
-        if (fullscreen || pilot || original || window.getSelection()?.toString()) return
-        const bounds = e.currentTarget.getBoundingClientRect(); setAnchorY(Math.max(0, Math.min(1, (e.clientY - bounds.top) / bounds.height))); openNotes()
-      }}>{pilot && <PilotLesson documentId={id} assets={sourceSections[page - 1].assets} reattaching={props.reattaching} startReattach={saving ? undefined : props.startReattach} selectedId={editing?.id} draftAnchor={props.draftAnchor} revision={sourceSections[page - 1].contentRevision} html={pilot} sectionId={sourceSections[page - 1].id} notes={currentNotes} watermark={sourceSections[page - 1].watermark || data.watermark} selectNote={note => { selectNote(note); openNotes() }} placeNote={props.placeNote || (() => {})}/>} {pilot && sourceSections[page - 1]?.topicId && <Link className="button button-secondary" to={`/student/practice?topic=${sourceSections[page - 1].topicId}&returnTo=${encodeURIComponent(`/student/study/${id}?page=${page}`)}`}>{'\u062a\u0645\u0631\u06cc\u0646 \u0627\u06cc\u0646 \u0645\u0628\u062d\u062b'}</Link>} {sourceId && !pilot && !original && <article className="cent-source-text"><small>{sourceSections[page - 1]?.watermark || data.watermark}</small><h2>{sourceSections[page - 1]?.heading}</h2><div>{sourceSections[page - 1]?.text}</div>{sourceSections[page - 1]?.topicId && <Link className="button button-secondary" to={`/student/practice?topic=${sourceSections[page - 1].topicId}&returnTo=${encodeURIComponent(`/student/study/${id}?page=${page}`)}`}>تمرین این مبحث</Link>}</article>}{original && page > 0 && <OriginalLessonViewer key={original.revision} documentId={id} file={original} title={data.document.title} page={page} sectionTitle={activeSection?.title} sections={data.sections} navigateToPage={next => { if (saving) return false; changePage(next); return true }}
-        onPdfPageClick={(next, y) => {
-          if (fullscreen || saving) return false
-          setAnchorY(y, next); openNotes(); return true
-        }}
+        if (fullscreen || pilot || original || hidden || pageBusy || pageError ||
+            (e.target as Element).closest('a,button') || window.getSelection()?.toString()) return
+        const bounds = e.currentTarget.getBoundingClientRect()
+        beginNote(Math.max(0, Math.min(1, (e.clientY - bounds.top) / bounds.height)))
+      }}>{pilot && <PilotLesson documentId={id} assets={sourceSections[page - 1].assets} reattaching={props.reattaching} startReattach={saving ? undefined : props.startReattach} selectedId={editing?.id} draftAnchor={props.draftAnchor} revision={sourceSections[page - 1].contentRevision} html={pilot} sectionId={sourceSections[page - 1].id} notes={currentNotes} watermark={sourceSections[page - 1].watermark || data.watermark} selectNote={note => { selectNote(note); openNotes() }} placeNote={(anchor, y) => beginNote(y, page, anchor)}/>} {pilot && sourceSections[page - 1]?.topicId && <Link className="button button-secondary" to={`/student/practice?topic=${sourceSections[page - 1].topicId}&returnTo=${encodeURIComponent(`/student/study/${id}?page=${page}`)}`}>{'\u062a\u0645\u0631\u06cc\u0646 \u0627\u06cc\u0646 \u0645\u0628\u062d\u062b'}</Link>} {sourceId && !pilot && !original && <article className="cent-source-text"><small>{sourceSections[page - 1]?.watermark || data.watermark}</small><h2>{sourceSections[page - 1]?.heading}</h2><div>{sourceSections[page - 1]?.text}</div>{sourceSections[page - 1]?.topicId && <Link className="button button-secondary" to={`/student/practice?topic=${sourceSections[page - 1].topicId}&returnTo=${encodeURIComponent(`/student/study/${id}?page=${page}`)}`}>تمرین این مبحث</Link>}</article>}{original && page > 0 && <OriginalLessonViewer key={original.revision} documentId={id} file={original} title={data.document.title} page={page} sectionTitle={activeSection?.title} sections={data.sections} navigateToPage={next => { if (saving) return false; changePage(next); return true }}
+        onPdfPageClick={(next, y) => !fullscreen && beginNote(y, next)}
+        onHtmlPageClick={y => { if (!fullscreen) beginNote(y) }}
         renderPdfPageOverlay={next => next === page ? notePins : null}
-        pdfFullscreen={fullscreen} pdfNavigationPaused={saving} notePosition={props.notePosition} onEscape={fullscreen ? leaveFullscreen : undefined} watermark={data.watermark}/>}<canvas hidden={!!sourceId || !!original} ref={canvas} role="img" aria-label={`صفحه ${page} از ${data.document.title}`} draggable={false}/>{!pilot && !original && notePins}</div>{(pageBusy || pageError) && <div className="cent-page-overlay">{pageBusy ? <Skeleton label="در حال بارگذاری صفحه…" lines={3}/> : <LoadState busy={false} error={pageError} retry={retry}/>} {pageError && <Link to="/package">بررسی دسترسی</Link>}</div>}</div></div><div className="cent-page-footer"><span><BookOpen size={16} aria-hidden="true"/> صفحه {numberFa(page)}{original?.format !== 'html' && ' · برای ثبت نکته روی بخش موردنظر بزن'}</span><span>نمایش شخصی برای {userName}</span></div>{data.progress && <details className="reading-saved-position"><summary>محل مطالعه ثبت‌شده</summary><ReadingPosition progress={data.progress} pageCount={data.document.pageCount}/><p>این محل پیش از باز کردن این صفحه ثبت شده؛ جابه‌جایی‌هات مثل قبل ذخیره می‌شن.</p></details>}</main>
+        pdfFullscreen={fullscreen} pdfNavigationPaused={saving} notePosition={props.notePosition} onEscape={fullscreen ? leaveFullscreen : undefined} watermark={data.watermark}/>}<canvas hidden={!!sourceId || !!original} ref={canvas} role="img" aria-label={`صفحه ${page} از ${data.document.title}`} draggable={false}/>{!pilot && !original && notePins}</div>{(pageBusy || pageError) && <div className="cent-page-overlay">{pageBusy ? <Skeleton label="در حال بارگذاری صفحه…" lines={3}/> : <LoadState busy={false} error={pageError} retry={retry}/>} {pageError && <Link to="/package">بررسی دسترسی</Link>}</div>}</div></div><div className="cent-page-footer"><span><BookOpen size={16} aria-hidden="true"/> صفحه {numberFa(page)} · برای ثبت نکته روی بخش موردنظر بزن</span><span>نمایش شخصی برای {userName}</span></div>{data.progress && <details className="reading-saved-position"><summary>محل مطالعه ثبت‌شده</summary><ReadingPosition progress={data.progress} pageCount={data.document.pageCount}/><p>این محل پیش از باز کردن این صفحه ثبت شده؛ جابه‌جایی‌هات مثل قبل ذخیره می‌شن.</p></details>}</main>
         <aside className="cent-reader-notes" id="reading-notes-panel" ref={notesPanel} tabIndex={-1} aria-labelledby="reading-notes-title"><div className="cent-reader-notes-title"><div><MessageSquare size={19} aria-hidden="true"/><h2 id="reading-notes-title">کنار این صفحه</h2><span>{numberFa(currentNotes.length)}</span></div><button className="icon-button" title="بستن یادداشت‌ها" aria-label="بستن یادداشت‌ها" onClick={closeNotes}><X size={18} aria-hidden="true"/></button></div>
           {data.sections.length > 0 && <label className="cent-section-select">فهرست درس<select disabled={saving} value={activeSection?.startPage || ''} onChange={e => changePage(Number(e.target.value))}><option value="" disabled>انتخاب بخش</option>{data.sections.map(s => <option key={`${s.startPage}:${s.title}`} value={s.startPage}>{s.title} · صفحه {s.startPage}</option>)}</select></label>}
           <div className="cent-note-editor">
@@ -152,7 +162,7 @@ export function ReaderExperience(props: Props) {
               <span>{editing ? 'ویرایش یادداشت' : 'نکته تازه'} · صفحه {page}</span><PencilLine size={17} aria-hidden="true"/>
             </label>
             <div className="reading-note-field">
-              <textarea id="reading-note-body" disabled={saving} aria-label="متن یادداشت" placeholder="نکته یا سؤالت رو اینجا بنویس…" maxLength={noteLimit} value={draft} onChange={e => updateDraft(e.target.value)}/>
+              <textarea ref={noteBody} id="reading-note-body" disabled={saving} aria-label="متن یادداشت" placeholder="نکته یا سؤالت رو اینجا بنویس…" maxLength={noteLimit} value={draft} onChange={e => updateDraft(e.target.value)}/>
               <span className="reading-note-length" dir="ltr" aria-hidden="true">{numberFa(draft.length)} / {numberFa(noteLimit)}</span>
             </div>
             {!pilot && <label className="cent-anchor-label">محل یادداشت روی صفحه
@@ -160,14 +170,14 @@ export function ReaderExperience(props: Props) {
             </label>}
             <div className="cent-note-editor-actions">
               <button className="button button-primary button-small" disabled={!draft.trim() || saving} onClick={save}>
-                {saveState === 'در حساب شما ذخیره شد' ? <Check size={16} aria-hidden="true"/> : <Save size={16} aria-hidden="true"/>}{saving ? 'در حال ثبت…' : 'ثبت یادداشت'}
+                {saveState === 'در حساب شما ذخیره شد' ? <Check size={16} aria-hidden="true"/> : <Save size={16} aria-hidden="true"/>}
+                {saving ? 'در حال ثبت…' : editing ? 'ویرایش یادداشت' : 'ثبت یادداشت'}
               </button>
-              {editing && <button className="button button-ghost button-small" disabled={saving} onClick={startNewNote}>یادداشت جدید</button>}
             </div>
             {saveState && <NoteSaveFeedback value={saveState}/>}
             <p className="reading-note-privacy"><Info size={16} aria-hidden="true"/>یادداشت‌ها فقط برای خودت قابل مشاهده‌اند.</p>
           </div>
-          <div className="cent-page-notes">{currentNotes.length === 0 && <div className="cent-notes-empty"><p>یادداشت ثبت‌شده‌ای برای این صفحه نیست.</p></div>}{currentNotes.map((note, i) => <article key={note.id} className={editing?.id === note.id ? 'active' : ''}><button className="cent-note-text" aria-pressed={editing?.id === note.id} disabled={saving} onClick={() => selectNote(note)}><span>یادداشت {i + 1} · صفحه {note.page}{editing?.id === note.id && ' · در حال ویرایش'}</span><p dir="auto">{note.body}</p></button><button className="cent-note-delete" disabled={saving} title="حذف یادداشت" aria-label="حذف یادداشت" onClick={() => remove(note)}><Trash2 size={18} aria-hidden="true"/></button></article>)}</div><Link className="button button-secondary" to="/student/notes">همه یادداشت‌های من</Link>
+          <div className="cent-page-notes">{currentNotes.length === 0 && <div className="cent-notes-empty"><p>یادداشت ثبت‌شده‌ای برای این صفحه نیست.</p></div>}{currentNotes.map((note, i) => <article key={note.id} className={editing?.id === note.id ? 'active' : ''}><button className="cent-note-text" aria-pressed={editing?.id === note.id} disabled={saving} onClick={() => selectNote(note, true)}><span>یادداشت {i + 1} · صفحه {note.page}{editing?.id === note.id && ' · در حال ویرایش'}</span><p dir="auto">{note.body}</p></button><button className="cent-note-delete" disabled={saving} title="حذف یادداشت" aria-label="حذف یادداشت" onClick={() => remove(note)}><Trash2 size={18} aria-hidden="true"/></button></article>)}</div><Link className="button button-secondary" to="/student/notes">همه یادداشت‌های من</Link>
         </aside></div>
     </>}
   </div>

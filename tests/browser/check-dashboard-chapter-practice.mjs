@@ -27,12 +27,13 @@ const curriculum = {
 const result = { total: 20, correct: 9, incorrect: 11, unanswered: 0, percentage: 45, answers: {}, bySubject: { math: { total: 20, correct: 9, incorrect: 11, unanswered: 0, percentage: 45 } }, byTopic: {}, byDifficulty: {} }
 const outcome = { result, analysis: { status: 'COMPLETED', suggestedNextStep: 'تمرین فصل‌ها را ادامه بده.', priorityTopics: ['math:اعداد', 'math:توابع'] }, review: [] }
 let practiced = []
+let furthestPage = 73
 let starts = 0
 await page.route('**/api/cent/v1/**', async route => {
   const path = new URL(route.request().url()).pathname.split('/api/cent/v1')[1]
   let data
   if (path === '/me') data = { id: 'user', name: 'سارینا', role: 'STUDENT', email: 'ui@example.invalid' }
-  else if (path === '/me/library') data = { trainings: [{ id: 'math-training', title: 'آموزش ریاضی', description: '', includedInSubscription: false }], documents: curriculum.documents, notes: [{ documentId: 'doc', count: 2 }], progress: [{ documentId: 'doc', lastPage: 73, furthestPage: 73, updatedAt: date }], entitlements: [], subjectAccess: [{ ...grant, subjectId: 'math' }], readableTrainingIds: ['math-training'] }
+  else if (path === '/me/library') data = { trainings: [{ id: 'math-training', title: 'آموزش ریاضی', description: '', includedInSubscription: false }], documents: curriculum.documents, notes: [{ documentId: 'doc', count: 2 }], progress: [{ documentId: 'doc', lastPage: 51, furthestPage, updatedAt: date }], entitlements: [], subjectAccess: [{ ...grant, subjectId: 'math' }], readableTrainingIds: ['math-training'] }
   else if (path === '/curriculum') data = curriculum
   else if (path === '/me/chapter-practice') {
     if (legacyBackend) return route.fulfill({ status: 404, json: { title: 'Not Found', status: 404 } })
@@ -82,11 +83,15 @@ async function settle() {
 async function noOverflow() { assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)) }
 try {
   await page.goto(root + '/student'); await settle()
+  const dashboardReading = page.locator('[data-dashboard-progress] [role=progressbar]')
+  assert.equal(await dashboardReading.getAttribute('aria-valuenow'), '21')
+  assert.equal(await dashboardReading.getAttribute('aria-valuetext'), '۷۳ از ۳۴۲ صفحه')
   assert.equal(await page.getByRole('link', { name: 'تحلیل شخصی', exact: true }).count(), 0)
   await page.screenshot({ path: new URL('dashboard-desktop.png', evidence).pathname.replace(/^\/(\w:)/, '$1'), fullPage: true })
   await noOverflow()
-  await page.getByRole('link', { name: 'جزئیات پیشرفت' }).click(); await settle()
-  assert.ok(page.url().endsWith('/student/preparation'))
+  await page.getByRole('link', { name: 'جزئیات مطالعه' }).click(); await settle()
+  assert.ok(page.url().endsWith('/student/content'))
+  await page.goto(root + '/student/preparation'); await settle()
   await page.locator('.readiness-lessons > summary').click()
   assert.equal(await page.getByRole('link', { name: 'مطالعه: پایه‌های محاسباتی' }).isVisible(), false)
   await page.screenshot({ path: new URL('readiness-closed.png', evidence).pathname.replace(/^\/(\w:)/, '$1'), fullPage: true })
@@ -119,6 +124,13 @@ try {
   assert.equal(await page.getByText('تمرین شده', { exact: true }).count(), 1)
   assert.equal(await page.getByText('تمرین نشده', { exact: true }).count(), 1)
   assert.equal(await page.getByRole('progressbar').getAttribute('aria-valuenow'), '50')
+  await page.goto(root + '/student'); await settle()
+  assert.equal(await dashboardReading.getAttribute('aria-valuenow'), '21')
+  furthestPage = 100
+  await page.reload(); await settle()
+  assert.equal(await dashboardReading.getAttribute('aria-valuenow'), '29')
+  assert.equal(await dashboardReading.getAttribute('aria-valuetext'), '۱۰۰ از ۳۴۲ صفحه')
+  await page.goto(root + '/student/preparation'); await settle()
   await page.reload(); await settle()
   await page.getByRole('link', { name: 'تمرین دوباره: پایه‌های محاسباتی', exact: true }).click(); await settle()
   await page.getByRole('button', { name: 'شروع آزمون', exact: true }).click()
@@ -157,7 +169,7 @@ try {
   await page.getByText('نکته‌هایی که کنار صفحه‌ها نوشتی، برای مرور اینجان.', { exact: true }).waitFor()
   assert.equal(await page.getByText(/حتی بعد از پایان اشتراک/).count(), 0)
   assert.deepEqual(errors, [])
-  console.log(`PASS (${legacyBackend ? 'legacy backend: chapter endpoint returns 404' : 'chapter endpoint available'}): dashboard layout, navigation, purchased chapters, completion, refresh, repeat practice, results, hidden analysis and four responsive widths`)
+  console.log(`PASS (${legacyBackend ? 'legacy backend: chapter endpoint returns 404' : 'chapter endpoint available'}): reading progress, chapter practice, navigation, results and four responsive widths`)
 } catch (error) {
   console.log(await page.locator('main').innerText())
   throw error
