@@ -1,5 +1,6 @@
+import { CourseIcon } from '../../components/CourseIcon'
 import { useCallback, useId, useState, type FormEvent } from 'react'
-import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, Circle, ClipboardList, Clock, Dna, Download, FileUp, FlaskConical, Layers, Plus } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, Circle, ClipboardList, Clock, Download, FileUp, FlaskConical, Layers, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { LoadState, useRemote } from '../../components/CentUI'
 import { Dialog } from '../../components/Dialog'
@@ -74,10 +75,9 @@ function PreviewQuestion({ question }: { question: DraftQuestion }) {
 }
 
 function ReviewSectionHeader({ section, title, selected, editing = false }: { section: Section; title: string; selected: number; editing?: boolean }) {
-  const Icon = section.subjectId === 'biology' ? Dna : BookOpen
   const Heading = editing ? 'h3' : 'h4'
   return <header className="admin-review-section-header">
-    <Heading><span className="admin-review-course-icon"><Icon size={23} aria-hidden="true"/></span>{title}</Heading>
+    <Heading><CourseIcon className="admin-review-course-icon" code={section.subjectId}/>{title}</Heading>
     <div className="admin-review-section-facts">
       <span><ClipboardList size={17} aria-hidden="true"/>{number(section.questionCount)} سؤال</span>
       <span><Clock size={17} aria-hidden="true"/>{number(section.durationMinutes)} دقیقه</span>

@@ -329,7 +329,7 @@
   text-align: start;
   cursor: pointer;
 }
-.admin-course-icon, .admin-lesson-icon {
+.admin-lesson-icon {
   display: grid;
   place-items: center;
   width: 48px;
@@ -338,7 +338,7 @@
   background: var(--course-tint);
   color: var(--color-heading-ink);
 }
-.admin-course[data-expanded='true'] .admin-course-icon { background: var(--color-surface); }
+.course-icon.admin-course-icon { width: 48px; border-radius: 13px; }
 .admin-course-name { display: grid; gap: 4px; font-size: 1rem; line-height: 1.55; overflow-wrap: anywhere; }
 .admin-course-toggle:hover .admin-course-name > span { color: var(--color-heading-ink); }
 .admin-course-chevron { color: var(--color-text-secondary); }
@@ -448,10 +448,10 @@
   border-radius: var(--radius-dialog); background: var(--color-surface-subtle);
 }
 .admin-review-section-header :is(h3, h4) { display: flex; align-items: center; gap: 12px; margin: 0; overflow-wrap: anywhere; }
-.admin-review-course-icon, .admin-review-check {
+.admin-review-check {
   flex: none; display: grid; place-items: center; background: var(--color-success-action); color: var(--color-success-action-text);
 }
-.admin-review-course-icon { inline-size: 44px; block-size: 44px; border-radius: var(--radius-control); }
+.course-icon.admin-review-course-icon { width: 44px; border-radius: var(--radius-control); }
 .admin-review-section-facts { display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .admin-review-section-facts > span, .admin-review-explanation > span {
   display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: var(--radius-pill); background: var(--color-surface);
@@ -544,8 +544,7 @@
   .admin-course-toolbar { margin-block-end: 14px; }
   .admin-course-header { column-gap: 8px; }
   .admin-course-toggle { gap: 8px; }
-  .admin-course-icon { width: 32px; height: 36px; border-radius: 9px; }
-  .admin-course-icon svg { width: 17px; }
+  .course-icon.admin-course-icon { width: 36px; border-radius: 9px; }
   .admin-course-name { font-size: .9rem; }
   .admin-course-header .admin-row-actions { gap: 3px; }
   .admin-course-header .admin-icon-button, .admin-course .admin-course-add-lesson { width: 36px; height: 40px; }

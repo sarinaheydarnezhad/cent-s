@@ -201,9 +201,7 @@
 .exam-results-table tbody tr:nth-child(3n) i { background: #547998; }
 .exam-results-table tfoot { background: var(--color-success-surface); font-weight: 750; }
 .exam-results-footer, .exam-results-footer > div { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.exam-results-footer { justify-content: space-between; }
-.exam-results-footer time { display: grid; place-items: center; inline-size: 52px; block-size: 52px; border: 2px solid var(--color-action); border-radius: 50%; }
-.exam-results-footer p { max-inline-size: 28rem; }
+.exam-results-footer { justify-content: flex-end; }
 @media (max-width: 720px) {
   .exam-attempt-header { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 8px 10px; }
   .exam-attempt-header .exam-clock { grid-row: 2; grid-column: 1 / -1; }

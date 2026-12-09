@@ -104,13 +104,12 @@
   width: 54px;
   aspect-ratio: 1;
   border-radius: 16px;
-  background: var(--color-learning-surface);
-  color: var(--color-heading-ink);
+  background: #e3e9e1;
+  color: #4d687a;
 }
 
+:root[data-theme='dark'] .course-icon { background: #3b4e47; color: #a5b5a1; }
 .course-icon svg { width: 59%; height: 59%; stroke-width: 1.65; }
-.course-icon[data-course-icon='logic'] { background: #eceaf1; color: #434260; }
-:root[data-theme='dark'] .course-icon[data-course-icon='logic'] { background: #39364a; color: #d5caee; }
 .course-section-heading > .course-icon { width: 62px; }
 
 .course-link-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 22px; }

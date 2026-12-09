@@ -1,7 +1,8 @@
+import { CourseIcon } from '../components/CourseIcon'
 import { courseReadingProgress } from '../services/student-learning'
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Atom, BookOpen, BrainCircuit, Calculator, ChevronLeft, ClipboardCheck, Clock3, Dna, FileText, FlaskConical, MessageSquare, Route, Target } from 'lucide-react'
+import { ArrowLeft, BookOpen, ChevronLeft, ClipboardCheck, Clock3, FileText, MessageSquare, Route, Target } from 'lucide-react'
 import { cent, dateFa } from '../services/cent'
 import { numberFa } from '../services/commerce'
 import { recommendationText, recommendationTopic } from '../services/learning-presentation'
@@ -15,7 +16,6 @@ async function latestAssessment() {
   return latest ? { attempt: latest, outcome: await cent.outcome(latest.id) } : null
 }
 const kindLabels: Record<string, string> = { diagnostic: 'ارزیابی سطح', practice: 'تمرین مبحث', simulator: 'آزمون شبیه‌ساز' }
-const subjectIcons: Record<string, typeof BookOpen> = { math: Calculator, logic: BrainCircuit, biology: Dna, chemistry: FlaskConical, physics: Atom }
 
 function BookCover({ small = false }: { small?: boolean }) {
   return <span className={`student-book-cover${small ? ' small' : ''}`} aria-hidden="true"><BookOpen/><span>ITATEST</span></span>
@@ -101,10 +101,9 @@ export function StudentDashboard() {
           {readingProgress.length === 0 ? <EmptyState title="هنوز درسی نخریده‌ای" description="بعد از خرید، مسیر یادگیری درس‌هات رو اینجا می‌بینی." action={<Link className="text-link" to="/package">دیدن درس‌ها</Link>}/> : <>
             <p className="student-caption">بر اساس دورترین صفحهٔ بازشده در هر منبع</p>
             <div className="student-course-progress">{readingProgress.map(course => {
-              const Icon = subjectIcons[course.code] || BookOpen
               const pageSummary = `${numberFa(course.pagesReached)} از ${numberFa(course.totalPages)} صفحه`
               return <div key={course.code} className={course.pagesReached ? 'student-course assessed' : 'student-course unassessed'}>
-                <div className="student-progress-label"><span className="student-subject-icon"><Icon aria-hidden="true"/></span>
+                <div className="student-progress-label"><CourseIcon className="student-subject-icon" code={course.code}/>
                   <Link to={course.resumeDocumentId ? `/student/study/${encodeURIComponent(course.resumeDocumentId)}` : '/student/content'}>{course.title}</Link>
                 </div>
                 {course.totalPages > 0 ? <>

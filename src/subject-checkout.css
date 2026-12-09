@@ -46,8 +46,7 @@
 }
 .subject-checkout-items .commerce-intervals li + li { border-block-start: 1px solid var(--color-border); }
 .subject-checkout-item-title { display: flex; align-items: center; gap: 8px; color: var(--color-text); overflow-wrap: anywhere; }
-.subject-checkout-item-title .course-icon { width: 36px; border-radius: 9px; background: var(--color-learning-surface); color: var(--color-heading-ink); }
-.subject-checkout-item-title .course-icon svg { width: 20px; height: 20px; }
+.subject-checkout-item-title .course-icon { width: 36px; border-radius: 9px; }
 .subject-checkout-items .commerce-plan-price { justify-content: flex-end; gap: 4px 12px; }
 .subject-checkout-items .commerce-plan-price strong, .subject-checkout-legacy-price { color: var(--color-text); }
 .subject-checkout-items .commerce-plan-price strong { font-size: 1rem; }

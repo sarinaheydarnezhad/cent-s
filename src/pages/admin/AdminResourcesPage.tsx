@@ -1,5 +1,6 @@
+import { CourseIcon } from '../../components/CourseIcon'
 import { useCallback, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { BookOpen, ChevronDown, FileText, Plus, RotateCcw, Search } from 'lucide-react'
+import { ChevronDown, FileText, Plus, RotateCcw, Search } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { LoadState, useRemote } from '../../components/CentUI'
 import { Dialog } from '../../components/Dialog'
@@ -79,7 +80,7 @@ export function AdminResourcesPage() {
               <h2>
                 <button className="admin-course-toggle" type="button" aria-expanded={open} aria-controls={bodyId} aria-labelledby={titleId}
                   onClick={() => setExpanded(open ? null : course.id)}>
-                  <span className="admin-course-icon"><BookOpen size={22} aria-hidden="true"/></span>
+                  <CourseIcon className="admin-course-icon" code={course.courseCode}/>
                   <span className="admin-course-name">
                     <span id={titleId}>{course.title}</span>
                     <small className="admin-course-meta">

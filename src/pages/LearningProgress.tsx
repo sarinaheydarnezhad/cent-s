@@ -1,10 +1,11 @@
+import { CourseIcon } from '../components/CourseIcon'
 import { loadPurchasedCurriculum, loadPurchasedMastery } from '../services/student-learning'
 import { assessmentPath } from '../services/learning-presentation'
 import { Link } from 'react-router-dom'
 import { cent } from '../services/cent'
 import { LoadState, useRemote } from '../components/CentUI'
 import { Badge, EmptyState, Notice, ProgressBar } from '../components/UI'
-import { AssessmentGuidance, AssessmentHero, AssessmentSkeleton, SubjectIcon, TopicLabel } from '../components/AssessmentUI'
+import { AssessmentGuidance, AssessmentHero, AssessmentSkeleton, TopicLabel } from '../components/AssessmentUI'
 
 async function latestAnalysis() {
   const attempts = await cent.attempts()
@@ -26,7 +27,7 @@ export function LearningProgress() {
     {curriculum.busy ? <AssessmentSkeleton label="در حال دریافت نام فصل‌ها و مباحث…"/> : <LoadState {...curriculum} retry={curriculum.reload}/>}
     {report.data && !report.error && !report.busy && report.data.courses.length === 0 && <EmptyState title="هنوز درسی نخریده‌ای" description="بعد از خرید، تحلیل و پیشرفت درس‌هات رو اینجا می‌بینی." action={<Link className="button button-secondary" to="/package">دیدن درس‌ها</Link>}/>}
     {!report.busy && !report.error && report.data?.courses.map(course => <section className="card assessment-course analysis-course" key={course.code} data-analysis-course={course.code}>
-      <div className="assessment-course-heading"><SubjectIcon code={course.code}/><div><h2>{course.title}</h2><Badge tone={course.assessedTopics ? 'learning' : 'neutral'}>{course.assessedTopics ? `${course.assessedTopics} از ${course.totalTopics} مبحث سنجیده شده` : 'هنوز سنجیده نشده'}</Badge></div></div>
+      <div className="assessment-course-heading"><CourseIcon className="assessment-subject-icon" code={course.code}/><div><h2>{course.title}</h2><Badge tone={course.assessedTopics ? 'learning' : 'neutral'}>{course.assessedTopics ? `${course.assessedTopics} از ${course.totalTopics} مبحث سنجیده شده` : 'هنوز سنجیده نشده'}</Badge></div></div>
       {course.assessedTopics > 0 && <div className="assessment-value-label"><span>پیشرفت تأییدشده</span><strong>{course.confirmedProgressPercentage}٪</strong></div>}
       <div className={course.assessedTopics ? '' : 'assessment-unassessed'}><ProgressBar label={`پیشرفت ${course.title}`} value={course.confirmedProgressPercentage} valueText={!course.assessedTopics ? 'هنوز سنجیده نشده؛ صفر نشان‌دهنده تسلط نیست' : undefined}/></div>
       <dl className="assessment-metrics"><div><dt>پوشش سنجش برنامه درسی</dt><dd>{course.coveragePercentage}٪</dd></div><div><dt>دقت در مباحث سنجیده‌شده</dt><dd>{course.assessedAccuracyPercentage == null ? 'هنوز سنجیده نشده' : `${course.assessedAccuracyPercentage}٪`}</dd></div></dl>

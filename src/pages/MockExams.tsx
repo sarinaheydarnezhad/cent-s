@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ChartNoAxesColumn, ChevronLeft, ChevronRight, ClipboardCheck, FileText, Flag, FlaskConical, ListChecks, Lock, LogOut, MessageSquareCheck, Play, ShoppingCart, TicketCheck } from 'lucide-react'
+import { ChartNoAxesColumn, ChevronLeft, ChevronRight, ClipboardCheck, FileText, Flag, FlaskConical, ListChecks, LogOut, MessageSquareCheck, Play, RotateCcw, ShoppingCart, TicketCheck } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { LoadState, useRemote } from '../components/CentUI'
-import { SubjectIcon } from '../components/AssessmentUI'
+import { CourseIcon } from '../components/CourseIcon'
 import { Dialog } from '../components/Dialog'
 import { ExamPurchase } from '../components/ExamPurchase'
 import { Badge, Button, Card, Notice } from '../components/UI'
 import { examKinds, mockExams, mockStorage, MockSession, terminalMock, type MockContent, type MockCounts, type MockReview, type MockSection, type MockState } from '../services/mock-exams'
 import { cent, courseTitle, dateFa, type CourseDirectory } from '../services/cent'
 import { toman } from '../services/subjects'
-import { ExamAgreement, ExamLanguages, ExamWorkspace, examPreference, examSubject, examTime, saveExamPreference, useExamCountdown, useExamLanguage, type ExamText, type ExamLanguage } from './MockExamFlow'
+import { ExamAgreement, ExamLanguages, ExamWorkspace, examPreference, examSubject, examTime, saveExamPreference, useExamLanguage, type ExamText, type ExamLanguage } from './MockExamFlow'
 
 const examNumber = new Intl.NumberFormat('fa-IR')
 
@@ -18,8 +18,7 @@ function useExamDetails(examId: string | undefined) {
   const load = useCallback(async () => {
     if (!examId) return null
     const configuration = await mockExams.configuration(examId)
-    const access = configuration.kind !== 'diagnostic' && (configuration.packageOnly || (configuration.priceRial ?? 0) > 0)
-      ? await mockExams.access(examId) : null
+    const access = configuration.kind !== 'diagnostic' ? await mockExams.access(examId) : null
     return { configuration, access }
   }, [examId])
   return useRemote(load)
@@ -40,6 +39,7 @@ export function MockExamsPage() {
   const { configuration, access } = current ?? {}
   const paid = (configuration?.priceRial ?? 0) > 0
   const attemptCredit = access?.packageAttemptId || access?.orderId
+  const latestResult = access?.latestResultAttemptId
   function selectExam(id: string) {
     if (busy || id === examId) return
     setSelectedId(id)
@@ -66,7 +66,7 @@ export function MockExamsPage() {
           <h2 className="student-exam-title"><span className="student-exam-icon"><FileText aria-hidden="true"/></span><span dir="auto">{configuration.label}</span></h2>
           <ol className="student-exam-sections" role="list">
             {configuration.sections.map((s, index) => <li key={s.sectionKey}>
-              <SubjectIcon code={s.subjectId}/>
+              <CourseIcon className="assessment-subject-icon" code={s.subjectId}/>
               <div>
                 <strong>{examNumber.format(index + 1)}. {courseTitle(courses.data, s.subjectId)}</strong>
                 <span>{examNumber.format(s.questionCount)} سؤال · {examNumber.format(s.durationSeconds / 60)} دقیقه</span>
@@ -76,17 +76,21 @@ export function MockExamsPage() {
           <ul className="student-exam-rules">
             <li>هر سؤال یک پاسخ صحیح دارد.</li>
             <li>هر بخش زمان مستقل دارد؛ بازگشت به بخش بسته‌شده و انتقال زمان باقی‌مانده ممکن نیست.</li>
-            <li>با پایان زمان، بخش بعدی آغاز می‌شود. بستن مرورگر یا قطع ارتباط زمان را متوقف نمی‌کند.</li>
+            <li>با پایان زمان، بخش بعدی آغاز می‌شود. هنگام خروج از صفحه، زمان متوقف می‌شود و با بازگشت ادامه پیدا می‌کند.</li>
             <li>برای هر پاسخ منتظر تأیید ذخیره بمانید. پاسخ تأییدنشده را دوباره ثبت کنید.</li>
             <li>پاسخ صحیح {examNumber.format(Number(configuration.scoring.correct))}، نادرست {examNumber.format(Number(configuration.scoring.incorrect))} و بدون پاسخ {examNumber.format(Number(configuration.scoring.unanswered))} امتیاز دارد. کلید و توضیح پس از پایان آزمون نمایش داده می‌شوند.</li>
           </ul>
           <div className="student-exam-entry">
             {!configuration.availableForNewStarts && <Notice tone="warning">شروع این نسخه تا تأیید محتوا، دسترسی و آماده‌سازی سرویس فعال نیست.</Notice>}
-            {paid && (noPayment ? <p>ثبت یک بار شرکت بدون پرداخت</p> :
+            {paid && !latestResult && (noPayment ? <p>ثبت یک بار شرکت بدون پرداخت</p> :
               <p>هزینه هر تلاش{' '}{configuration.discountPriceRial && <><del>{toman(configuration.priceRial!)}</del>{' '}</>}
                 <strong>{toman(configuration.discountPriceRial ?? configuration.priceRial!)}</strong></p>)}
             {configuration.kind === 'diagnostic' ? <Link className="button button-primary" to="/diagnostic/test"><Play size={18} aria-hidden="true"/>انتخاب درس‌های تعیین سطح</Link>
               : access?.activeAttemptId ? <Link className="button button-primary" to={`/student/mock-exams/${access.activeAttemptId}`}>ادامه آزمون</Link>
+              : latestResult ? <Link className="button button-primary"
+                to={`/student/mock-exams/before/${encodeURIComponent(configuration.examVersionId)}?retake=${encodeURIComponent(latestResult)}`}>
+                <RotateCcw size={18} aria-hidden="true"/>شرکت دوباره در آزمون
+              </Link>
               : configuration.packageOnly && !attemptCredit ? <Link className="button button-primary" to="/package#store-packages">مشاهده بسته‌های آموزشی</Link>
               : paid && !attemptCredit ? access?.canPurchase === false
                 ? <Notice tone="warning">فروش تک‌آزمون در دسترس نیست.</Notice>
@@ -96,6 +100,7 @@ export function MockExamsPage() {
                 {attemptCredit && <Notice>{access?.packageAttemptId ? 'یک بار شرکت از بستهٔ آموزشی در دسترس است.' : 'یک بار شرکت در آزمون در دسترس است.'}</Notice>}
                 {configuration.availableForNewStarts && <Link className="button button-primary" to={`/student/mock-exams/before/${encodeURIComponent(configuration.examVersionId)}`}><Play size={18} aria-hidden="true"/>شروع آزمون</Link>}
               </>}
+            {latestResult && <Link className="button button-secondary" to={`/student/mock-exams/${latestResult}/result`}>آخرین نتیجه</Link>}
           </div>
         </div>
         <div className="student-exam-art" aria-hidden="true"><div className="student-exam-illustration"/></div>
@@ -140,30 +145,71 @@ function MockAttempt({ owner, id }: { owner: string; id: string }) {
   const [, tick] = useState(0)
   const [online, setOnline] = useState(navigator.onLine)
   const [leaving, setLeaving] = useState(false)
+  const [present, setPresent] = useState(false)
+  const [presenceError, setPresenceError] = useState(false)
+  const [presenceRetry, retryPresence] = useState(0)
   const large = examPreference('cent:exam-large-text') === 'true'
   const navigate = useNavigate()
   useEffect(() => {
-    void controller.refresh()
+    let active = true
+    let lease: string | null = null
+    let running = false
+    const pause = (token: string) => void mockExams.presence(id, token, 'pause').catch(() => {})
+    function leave() {
+      if (lease) pause(lease)
+      lease = null
+      running = false
+      controller.setPresence(null)
+      if (active) setPresent(false)
+    }
+    async function enter() {
+      if (!active || lease || document.hidden || !navigator.onLine) return
+      const token = crypto.randomUUID()
+      lease = token
+      setPresenceError(false)
+      try {
+        await mockExams.presence(id, token, 'resume')
+        if (lease !== token) { pause(token); return }
+        controller.setPresence(token)
+        running = true
+        await controller.refresh()
+        if (lease === token) setPresent(true)
+      } catch {
+        if (lease !== token) { pause(token); return }
+        leave()
+        setPresenceError(true)
+      }
+    }
+    void Promise.resolve().then(enter)
     const timer = window.setInterval(() => tick(value => value + 1), 250)
-    const poll = window.setInterval(() => void controller.refresh(), 5000)
-    const reconnect = () => { setOnline(navigator.onLine); void controller.refresh() }
-    const offline = () => setOnline(false)
-    const visible = () => { if (!document.hidden) reconnect() }
-    window.addEventListener('online', reconnect); window.addEventListener('offline', offline); window.addEventListener('focus', reconnect); document.addEventListener('visibilitychange', visible)
-    return () => { clearInterval(timer); clearInterval(poll); window.removeEventListener('online', reconnect); window.removeEventListener('offline', offline); window.removeEventListener('focus', reconnect); document.removeEventListener('visibilitychange', visible) }
-  }, [controller])
+    const poll = window.setInterval(() => { if (running) void controller.refresh() }, 5000)
+    const reconnect = () => { setOnline(navigator.onLine); void enter() }
+    const offline = () => { setOnline(false); leave() }
+    const visible = () => { if (document.hidden) leave(); else reconnect() }
+    window.addEventListener('online', reconnect); window.addEventListener('offline', offline); window.addEventListener('focus', reconnect)
+    window.addEventListener('pagehide', leave); window.addEventListener('pageshow', reconnect)
+    document.addEventListener('visibilitychange', visible)
+    return () => {
+      active = false; leave()
+      clearInterval(timer); clearInterval(poll)
+      window.removeEventListener('online', reconnect); window.removeEventListener('offline', offline); window.removeEventListener('focus', reconnect)
+      window.removeEventListener('pagehide', leave); window.removeEventListener('pageshow', reconnect)
+      document.removeEventListener('visibilitychange', visible)
+    }
+  }, [controller, id, presenceRetry])
   const state = view.state
   const remaining = controller.remaining()
   const section = state?.activeSection
   const expiredSectionId = remaining === 0 ? section?.sectionId : undefined
   useEffect(() => {
-    if (!expiredSectionId || !online) return
+    if (!expiredSectionId || !online || !present) return
     void controller.refresh()
     // Retry promptly if a request is still in flight or the server has yet to advance.
     const retry = window.setInterval(() => void controller.refresh(), 1000)
     return () => window.clearInterval(retry)
-  }, [controller, expiredSectionId, online])
-  const blocked = view.busy || !!view.pending || !online || remaining === 0 || !!view.error
+  }, [controller, expiredSectionId, online, present])
+  const blocked = !present || !!state?.pausedAt || view.busy || !!view.pending || !online || remaining === 0 || !!view.error
+  const restartTiming = () => { setPresent(false); retryPresence(value => value + 1) }
   if (state && terminalMock(state)) return <Navigate to={`/student/mock-exams/${id}/result`} replace/>
 
   return <ExamWorkspace lang={language} className={`exam-attempt${large ? ' exam-large-text' : ''}`}>
@@ -175,14 +221,16 @@ function MockAttempt({ owner, id }: { owner: string; id: string }) {
         <Button variant="secondary" onClick={() => setLeaving(true)}><LogOut size={18} aria-hidden="true"/>{t.exit}</Button>
       </div>
     </header>
-    {(!online || view.error || view.pending || section && !remaining) && <div className="exam-attempt-feedback">
+    {(!online || presenceError || view.error || view.pending || section && !remaining) && <div className="exam-attempt-feedback">
       {!online && <Notice tone="warning" live="assertive">{t.offline}</Notice>}
+      {presenceError && <Notice tone="error" live="assertive">{t.resumeError}</Notice>}
       {view.error && <Notice tone="error" live="assertive">{view.error}</Notice>}
-      {view.pending ? <Notice tone="warning">{t.pending} <Button variant="secondary" disabled={view.busy || !online} onClick={() => void controller.retry()}>{t.retry}</Button></Notice>
-        : (view.error || section && !remaining) && <Button variant="secondary" disabled={view.busy || !online} onClick={() => void controller.refresh()}>{remaining ? t.refresh : t.waiting}</Button>}
+      {view.pending && <Notice tone="warning">{t.pending} <Button variant="secondary" disabled={view.busy || !online || !present} onClick={() => void controller.retry()}>{t.retry}</Button></Notice>}
+      {(presenceError || view.error) && <Button variant="secondary" disabled={view.busy || !online} onClick={restartTiming}>{t.refresh}</Button>}
+      {!view.error && !view.pending && section && !remaining && <Button variant="secondary" disabled={view.busy || !online || !present} onClick={() => void controller.refresh()}>{t.waiting}</Button>}
     </div>}
     <span className="sr-only" role="status">{view.acknowledgment}</span>
-    {!section && !view.error && <LoadState busy={view.busy || !state} error="" retry={() => void controller.refresh()}/>}
+    {!section && !view.error && !presenceError && <LoadState busy={view.busy || !state} error="" retry={restartTiming}/>}
     {state && section && <MockActiveSection key={section.sectionId} state={state} section={section} content={view.content} owner={owner}
       courses={courses.data} language={language} t={t} remaining={remaining} blocked={blocked} controller={controller}/>}
     {leaving && <Dialog open title={t.leave} onClose={() => setLeaving(false)}
@@ -326,12 +374,8 @@ function MockResult({ id }: { id: string }) {
   const fetchResult = useCallback(() => mockExams.result(id), [id])
   const result = useRemote(fetchResult)
   const [showReview, setShowReview] = useState(false)
-  const remaining = useExamCountdown(300)
-  const canReview = result.data?.canReview === true
-  const reviewLocked = !!result.data && !canReview
-  const fetchReview = useCallback(async () => showReview && canReview ? mockExams.review(id) : null, [id, showReview, canReview])
+  const fetchReview = useCallback(async () => showReview ? mockExams.review(id) : null, [id, showReview])
   const review = useRemote(fetchReview)
-  if (!remaining) return <Navigate to="/student/mock-exams" replace/>
   const cells = (counts: MockCounts) => <><td>{counts.correctCount}</td><td>{counts.incorrectCount}</td><td>{counts.unansweredCount}</td><td>{counts.rawScore ?? '—'}</td></>
   return <ExamWorkspace lang={language}>
     <article className="exam-sheet exam-results">
@@ -350,14 +394,15 @@ function MockResult({ id }: { id: string }) {
           </tr>)}</tbody>
           <tfoot><tr><th scope="row">{t.total}</th>{cells(result.data)}</tr></tfoot>
         </table></div>}
-        {reviewLocked && <p id="exam-review-locked">{t.reviewLocked}</p>}
       </>}
       <footer className="exam-results-footer">
-        <div><time role="timer">{examTime(remaining)}</time><p>{t.resultClose}</p></div>
         <div className="exam-header-actions"><Link className="button button-secondary" to="/student/mock-exams" replace>{t.exit}</Link>
-          <Button disabled={!showReview && !canReview} aria-describedby={reviewLocked && !showReview ? 'exam-review-locked' : undefined}
-            onClick={() => setShowReview(value => !value)}>{showReview ? t.back : t.next}
-            {reviewLocked && !showReview ? <Lock size={16} aria-hidden="true"/> : <ChevronRight size={18} aria-hidden="true"/>}</Button></div>
+          {result.data && <Link className="button button-secondary"
+            to={`/student/mock-exams/before/${encodeURIComponent(result.data.examVersionId)}?retake=${encodeURIComponent(id)}`}>
+            <RotateCcw size={18} aria-hidden="true"/>{t.retake}
+          </Link>}
+          <Button disabled={!result.data} onClick={() => setShowReview(value => !value)}>{showReview ? t.back : t.review}
+            <ChevronRight size={18} aria-hidden="true"/></Button></div>
       </footer>
     </article>
   </ExamWorkspace>

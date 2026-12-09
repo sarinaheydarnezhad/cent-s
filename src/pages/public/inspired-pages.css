@@ -143,8 +143,6 @@
 .exam-guide .course-link-card:hover { background:var(--color-learning-surface); }
 .subject-catalog-page .subject-course-heading { background:var(--color-learning-surface); }
 .subject-catalog-page .subject-course-stats { background:var(--color-page); }
-:root :is(.exam-guide,.subject-catalog-page) .course-icon[data-course-icon='logic'] { background:var(--color-learning-surface); color:var(--color-heading-ink); }
-:root[data-theme='dark'] :is(.exam-guide,.subject-catalog-page) .course-icon[data-course-icon='logic'] { background:var(--color-learning-surface); color:var(--color-heading-ink); }
 :is(.exam-guide,.subject-catalog-page) .button-primary { background:var(--color-action); color:var(--color-action-text); }
 :is(.exam-guide,.subject-catalog-page) .button-primary:hover { background:var(--color-action-hover); }
 :is(.ita-assessment,.exam-guide,.subject-catalog-page) .button-primary:active { background:var(--color-action-pressed); }

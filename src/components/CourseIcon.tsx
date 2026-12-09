@@ -9,7 +9,7 @@ const icons = {
   reading: BookOpen,
 }
 
-export function CourseIcon({ code }: { code: string }) {
-  const Icon = icons[code as keyof typeof icons] ?? BookOpen
-  return <span className="course-icon" data-course-icon={code} aria-hidden="true"><Icon/></span>
+export function CourseIcon({ code, className }: { code?: string | null; className?: string }) {
+  const Icon = icons[(code ?? '') as keyof typeof icons] ?? BookOpen
+  return <span className={className ? `course-icon ${className}` : 'course-icon'} data-course-icon={code} aria-hidden="true"><Icon/></span>
 }

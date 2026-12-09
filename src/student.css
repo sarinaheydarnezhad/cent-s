@@ -210,17 +210,7 @@
   border-block-end: 1px solid var(--dashboard-line);
 }
 .student-course:first-child { border-block-start: 1px solid var(--dashboard-line); }
-.student-subject-icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border-radius: 9px;
-  background: var(--dashboard-green-soft);
-  color: var(--dashboard-green-ink);
-}
-.student-subject-icon svg { width: 20px; height: 20px; stroke-width: 1.65; }
+.course-icon.student-subject-icon { width: 34px; border-radius: 9px; }
 .student-progress-label { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--type-label); }
 .student-progress-label a { color: var(--color-text); font-weight: var(--weight-bold); display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 .student-progress-label a:hover { color: var(--color-link); text-decoration: underline; }
@@ -316,7 +306,6 @@
   .student-score-ring { width: 96px; height: 96px; }
   .student-dashboard-card-art { width: clamp(64px, 18vw, 95px); }
   .student-progress-label { font-size: .83rem; }
-  .student-subject-icon svg { width: 20px; height: 20px; }
 }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   .student-overview :is(.student-priority-list a,.student-resource-list > a):hover { transform: translateY(-2px); box-shadow: var(--shadow-small); }
@@ -436,8 +425,7 @@
   box-shadow: none;
 }
 .readiness-page .assessment-course-heading { align-items: start; gap: 16px; margin-block-end: 26px; }
-.readiness-page .assessment-subject-icon { width: 58px; height: 58px; border-radius: 14px; }
-.readiness-page .assessment-subject-icon svg { width: 32px; height: 32px; }
+.readiness-page .course-icon.assessment-subject-icon { width: 58px; border-radius: 14px; }
 .readiness-page .assessment-course-heading h2 { font-size: 1.35rem; font-weight: 700; line-height: 1.7; margin-block-end: 4px; }
 .readiness-page .assessment-course-heading .ui-badge { font-size: .9rem; padding: 5px 13px; border-radius: 99px; }
 .readiness-page .assessment-value-label { font-size: 1.05rem; margin-block-end: 12px; }

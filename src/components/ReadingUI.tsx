@@ -16,7 +16,7 @@ export function ResourceCover({ title, subject }: { title: string; subject?: str
 export function ReadingPosition({ progress, pageCount }: { progress?: StudyProgress | null; pageCount: number }) {
   const id = useId()
   if (!progress) return <p className="reading-unstarted">هنوز شروع نکردی</p>
-  return <div className="reading-position"><p>آخرین محل مطالعه: <b>صفحه {progress.lastPage}</b></p>{pageCount > 0 && <><label htmlFor={id}>بیشترین صفحه بازشده <b>{progress.furthestPage} از {pageCount}</b></label><meter id={id} min={0} max={pageCount} value={progress.furthestPage} aria-valuetext={`تا صفحه ${progress.furthestPage} از ${pageCount} صفحه باز شده؛ این مقدار نشان‌دهنده تسلط نیست`}/></>}</div>
+  return <div className="reading-position"><p>آخرین محل مطالعه: <b>صفحه {progress.lastPage}</b></p>{pageCount > 0 && <><label htmlFor={id}><span>بیشترین صفحه بازشده</span> <b>{progress.furthestPage} از {pageCount}</b></label><meter id={id} min={0} max={pageCount} value={progress.furthestPage} aria-valuetext={`تا صفحه ${progress.furthestPage} از ${pageCount} صفحه باز شده؛ این مقدار نشان‌دهنده تسلط نیست`}/></>}</div>
 }
 
 export function NoteSaveFeedback({ value }: { value: string }) {

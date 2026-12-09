@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BookOpen, BookOpenText, LockKeyhole, MessageSquare, Search, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, BookOpen, CircleCheck, LockKeyhole, MessageSquare, Search } from 'lucide-react'
 import { cent, dateFa } from '../services/cent'
 import { LoadState, useRemote } from '../components/CentUI'
 import { Badge, EmptyState, Skeleton } from '../components/UI'
-import { ReadingHero, ReadingPosition, ResourceCover } from '../components/ReadingUI'
+import { ReadingHero, ReadingPosition } from '../components/ReadingUI'
 import { useCommerceAccess } from '../services/useCommerceAccess'
+import { CourseIcon } from '../components/CourseIcon'
 import { hasCoursePurchase, ownsTraining } from '../services/commerce'
 
 export function LibraryPage() {
@@ -22,28 +23,47 @@ export function LibraryPage() {
   const latest = library?.progress.filter(progress => readableDocuments?.some(doc => doc.id === progress.documentId))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
   const latestDocument = readableDocuments?.find(doc => doc.id === latest?.documentId)
-  return <div className="reading-library"><ReadingHero title="کتابخانه من" description="از همان‌جایی که مانده بودی، ادامه بده"><Link className="button button-secondary" to="/package">دیدن آموزش‌ها</Link></ReadingHero>
+  return <div className="reading-library"><ReadingHero title="کتابخانه من" description="از همان‌جایی که مانده بودی، ادامه بده"><Link className="button button-secondary" to="/package">دیدن آموزش‌ها</Link>{library && !remote.busy && !remote.error && <Link className="button button-secondary" to="/student/profile">مدیریت دسترسی</Link>}</ReadingHero>
     {remote.busy ? <Skeleton label="در حال دریافت منابع کتابخانه…" lines={4}/> : <LoadState {...remote} retry={remote.reload}/>}
     {library && !remote.busy && !remote.error && <>
       {latest && latestDocument && <section className="reading-resume">
-        <span className="student-page-icon"><BookOpenText aria-hidden="true"/></span>
+        <CourseIcon code={curriculum.data?.courses.find(course => course.trainingId === latestDocument.trainingId)?.code}/>
         <div><h2 dir="auto">{latestDocument.title}</h2><p>آخرین مطالعه · صفحه {latest.lastPage} از {latestDocument.pageCount}</p></div>
         <Link className="button button-primary" to={`/student/study/${latestDocument.id}`}>ادامه مطالعه<ArrowLeft size={17} aria-hidden="true"/></Link>
       </section>}
-      <section className="reading-access"><ShieldCheck aria-hidden="true"/><div><b>دسترسی هر منبع، کنار خودش مشخصه</b></div><Link to="/student/profile">تاریخ دسترسی و تمدید درس‌ها</Link></section>
       {visibleTrainings.length === 0 ? <EmptyState title={library.trainings.length ? 'آموزش فعالی در کتابخانه‌ات نیست' : 'کتابخانه‌ات از اولین آموزش شروع می‌شه'} description="برای شروع مطالعه، آموزش انتخاب کن یا دسترسی قبلی‌ات را تمدید کن." action={<Link className="button button-primary" to="/package">انتخاب آموزش</Link>}/> : <><div className="reading-collections">{visibleTrainings.map(training => {
         const docs = library.documents.filter(d => d.trainingId === training.id)
         const permanent = ownsTraining(library, training.id)
         const course = curriculum.data?.courses.find(course => course.trainingId === training.id)
-        const subject = course?.title
         const purchased = hasCoursePurchase(library, course?.code, training.id)
         const fromSubscription = !!curriculum.data && !purchased && library.hasSubscription && training.includedInSubscription
-        return <section className="reading-collection" key={training.id}><header><div><h2 dir="auto">{training.title}</h2><p dir="auto">{training.description}</p></div><Badge tone="learning">{permanent ? 'خرید قبلی' : fromSubscription ? 'دسترسی از اشتراک' : 'دسترسی فعال'}</Badge></header><div className="reading-resource-grid">{docs.map(doc => {
-          const documentReadable = canReadDocument(doc)
-          const progress = library.progress.find(p => p.documentId === doc.id)
-          const count = library.notes.find(n => n.documentId === doc.id)?.count || 0
-          return <article className="reading-resource card" key={doc.id}><ResourceCover title={doc.title} subject={subject}/><div className="reading-resource-body"><h3 dir="auto">{doc.title}</h3><div className="reading-resource-meta"><span><BookOpen size={16} aria-hidden="true"/>{doc.pageCount} صفحه</span><span><MessageSquare size={16} aria-hidden="true"/>{count} یادداشت</span></div><ReadingPosition progress={progress} pageCount={doc.pageCount}/>{documentReadable ? <Link className="button button-primary" to={`/student/study/${doc.id}`}>{progress ? 'ادامه مطالعه' : 'شروع مطالعه'}<span className="sr-only">: {doc.title}</span></Link> : <span className="reading-locked"><LockKeyhole size={18} aria-hidden="true"/>این منبع در انتظار بازبینی نهایی است</span>}</div></article>
-        })}</div>{docs.length === 0 && <p className="reading-caption">منابع این آموزش هنوز منتشر نشده‌اند.</p>}</section>
+        return <section className="reading-collection" key={training.id} aria-labelledby={`collection-${training.id}`}>
+          <header>
+            <div><h2 id={`collection-${training.id}`} dir="auto">{training.title}</h2><p dir="auto">{training.description}</p></div>
+            <Badge tone="success"><CircleCheck size={17} aria-hidden="true"/>{permanent ? 'خرید قبلی' : fromSubscription ? 'دسترسی از اشتراک' : 'دسترسی فعال'}</Badge>
+          </header>
+          <div className={`reading-resource-grid${docs.length === 2 ? ' reading-resource-grid-pair' : ''}`}>
+            {docs.map(doc => {
+              const progress = library.progress.find(p => p.documentId === doc.id)
+              const count = library.notes.find(n => n.documentId === doc.id)?.count || 0
+              return <article className="reading-resource card" key={doc.id}>
+                <CourseIcon code={course?.code}/>
+                <div className="reading-resource-body">
+                  <h3 dir="auto">{doc.title}</h3>
+                  <div className="reading-resource-meta">
+                    <span><BookOpen size={17} aria-hidden="true"/>{doc.pageCount} صفحه</span>
+                    <span><MessageSquare size={17} aria-hidden="true"/>{count} یادداشت</span>
+                  </div>
+                </div>
+                <footer className="reading-resource-footer">
+                  <ReadingPosition progress={progress} pageCount={doc.pageCount}/>
+                  {canReadDocument(doc)
+                    ? <Link className="button button-success" to={`/student/study/${doc.id}`}>{progress ? 'ادامه مطالعه' : 'شروع مطالعه'}<span className="sr-only">: {doc.title}</span></Link>
+                    : <span className="reading-locked"><LockKeyhole size={18} aria-hidden="true"/>این منبع در انتظار بازبینی نهایی است</span>}
+                </footer>
+              </article>
+            })}
+          </div>{docs.length === 0 && <p className="reading-caption">منابع این آموزش هنوز منتشر نشده‌اند.</p>}</section>
       })}</div></>}
     </>}
   </div>

@@ -19,6 +19,11 @@ describe('server-authoritative mock recovery', () => {
     expect(mockRemaining(f.state, 1801000)).toBe(0)
     expect(mockRemaining(f.state, -10000)).toBe(1800)
   })
+  it('displays the remaining time at the server pause even after time elapses', () => {
+    const f = fixture()
+    const paused = { ...f.state, pausedAt: '2026-11-22T10:01:00Z', serverNow: '2026-11-22T12:00:00Z' }
+    expect(mockRemaining(paused, 100000)).toBe(1740)
+  })
   it('keeps an uncertain write across browser closure and retries its exact command identity', async () => {
     const f = fixture(); const first = f.create(); await first.refresh()
     f.api.command.mockRejectedValueOnce(new TypeError('network lost after commit'))

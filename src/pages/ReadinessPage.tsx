@@ -1,9 +1,10 @@
+import { CourseIcon } from '../components/CourseIcon'
 import { loadPurchasedPractice } from '../services/student-learning'
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ArrowLeft, BookOpenCheck, ChevronDown } from 'lucide-react'
 import { LoadState, useRemote } from '../components/CentUI'
-import { AssessmentHero, AssessmentSkeleton, SubjectIcon } from '../components/AssessmentUI'
+import { AssessmentHero, AssessmentSkeleton } from '../components/AssessmentUI'
 import { Badge, EmptyState, ProgressBar } from '../components/UI'
 import { numberFa } from '../services/commerce'
 
@@ -21,7 +22,7 @@ export function ReadinessPage() {
       <div className="assessment-section-title"><h2>از کدوم درس شروع می‌کنی؟</h2><Link className="text-link" to="/student/content">کتابخانه من</Link></div>
       {remote.data.courses.length === 0 && <EmptyState title="هنوز درسی نخریده‌ای" description="برای شروع یادگیری، یک درس از فروشگاه انتخاب کن." action={<Link className="button button-secondary" to="/package">دیدن درس‌ها</Link>}/>}
       <div className="readiness-courses">{remote.data.courses.map(course => <section className="card assessment-course" key={course.code} id={`course-${encodeURIComponent(course.code)}`} style={{ scrollMarginBlockStart: 24 }} data-readiness-course={course.code}>
-        <div className="assessment-course-heading"><SubjectIcon code={course.code}/><div><h2>{course.title}</h2><Badge tone={course.practicedChapters ? 'learning' : 'neutral'}>{course.totalChapters ? `${numberFa(course.practicedChapters)} از ${numberFa(course.totalChapters)} فصل تمرین شده` : `${numberFa(course.documents.length)} فصل`}</Badge></div></div>
+        <div className="assessment-course-heading"><CourseIcon className="assessment-subject-icon" code={course.code}/><div><h2>{course.title}</h2><Badge tone={course.practicedChapters ? 'learning' : 'neutral'}>{course.totalChapters ? `${numberFa(course.practicedChapters)} از ${numberFa(course.totalChapters)} فصل تمرین شده` : `${numberFa(course.documents.length)} فصل`}</Badge></div></div>
         <div className="assessment-value-label"><span>پیشرفت درس</span><b>{numberFa(course.progressPercentage)}٪</b></div>
         <ProgressBar label={`پیشرفت ${course.title}`} value={course.progressPercentage} valueText={`${course.practicedChapters} از ${course.totalChapters} فصل تمرین شده`}/>
         <div className="assessment-actions"><Link className="button button-primary" to={`/student/practice?course=${encodeURIComponent(course.code)}`}>تمرین<ArrowLeft size={22} aria-hidden="true"/></Link></div>

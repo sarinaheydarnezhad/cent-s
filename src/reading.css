@@ -1,32 +1,62 @@
 /* Phase 6 presentation only. Semantic colors remain owned by foundations.css. */
 .reading-library,.reading-notes { display: grid; gap: var(--space-4); min-width: 0; }
 .reading-caption { font-size: var(--type-label); color: var(--color-text-secondary); margin: 0; }
-.reading-access { display: flex; align-items: center; gap: var(--space-3); background: var(--color-learning-surface); color: var(--color-learning-text); padding: var(--space-3) var(--space-4); border-radius: var(--radius-control); }
-.reading-access > svg { flex-shrink: 0; width: 22px; height: 22px; }
-.reading-access > div { flex: 1; }
-.reading-access b { font-size: var(--type-label); }
-.reading-access p { margin: 0; font-size: var(--type-label); }
-.reading-access a { color: inherit; font-size: var(--type-label); min-height: 44px; display: flex; align-items: center; text-decoration: underline; text-underline-offset: 4px; }
 .reading-collections { display: grid; gap: var(--space-6); }
 .reading-collection { min-width: 0; }
-.reading-collection > header { display: flex; justify-content: space-between; align-items: start; gap: var(--space-3); margin-bottom: var(--space-3); }
+.reading-collection + .reading-collection { border-block-start: 1px solid var(--color-border); padding-block-start: var(--space-5); }
+.reading-collection > header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
 .reading-collection > header > div { min-width: 0; }
 .reading-collection h2 { font-size: var(--type-section); margin: 0; overflow-wrap: anywhere; }
 .reading-collection > header p { color: var(--color-text-secondary); font-size: var(--type-label); margin: var(--space-1) 0 0; white-space: pre-line; }
 .reading-collection > header .ui-badge { flex-shrink: 0; }
-.reading-resource-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-4); }
-.reading-resource { display: grid; grid-template-columns: 116px minmax(0,1fr); gap: var(--space-4); padding: var(--space-4); min-width: 0; border: 0; box-shadow: var(--shadow-small); }
+.reading-collections { container-type: inline-size; }
+.reading-resource-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+@container (min-width: 560px) {
+  .reading-resource-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 900px) {
+  .reading-resource-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .reading-resource-grid-pair { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, .6fr); }
+}
+.reading-resource {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-small);
+}
+.reading-resource-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.reading-resource-footer .reading-position { flex: 1 1 120px; }
+.reading-resource-footer .reading-position label { justify-content: flex-start; }
+.reading-resource-footer .reading-position label span {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.reading-resource-footer .button { margin-inline-start: auto; }
 .reading-cover { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: var(--space-3); min-height: 180px; padding: var(--space-4) var(--space-3); border-radius: 4px 12px 12px 4px; background: var(--brand-slate); color: var(--brand-paper); box-shadow: inset -5px 0 rgb(0 0 0 / 15%), var(--shadow-small); }
 .reading-cover-imprint { font-family: var(--font-latin); font-size: .75rem; letter-spacing: .06em; }
 .reading-cover strong { font-size: var(--type-label); line-height: 1.8; overflow-wrap: anywhere; }
 .reading-cover > span:not(.reading-cover-imprint,.reading-cover-curve) { font-size: var(--type-small); }
 .reading-cover-curve { position: absolute; z-index: -1; width: 140px; height: 110px; bottom: -70px; inset-inline-start: -30px; transform: rotate(-18deg); border-radius: 40%; background: var(--brand-sage); }
-.reading-collection:nth-child(even) .reading-cover { background: var(--brand-charcoal); }
 .reading-resource-body { display: flex; flex-direction: column; align-items: start; gap: var(--space-3); min-width: 0; }
 .reading-resource h3 { font-size: var(--type-card); line-height: 1.8; margin: 0; overflow-wrap: anywhere; }
 .reading-resource-meta { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); font-size: var(--type-small); color: var(--color-text-secondary); }
 .reading-resource-meta span { display: inline-flex; align-items: center; gap: var(--space-1); }
-.reading-resource .button { margin-top: auto; }
 .reading-position { width: 100%; color: var(--color-text-secondary); font-size: var(--type-small); }
 .reading-position p { margin: 0 0 var(--space-2); }
 .reading-position label { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-1); margin-bottom: var(--space-1); }
@@ -160,7 +190,6 @@
 .reading-workspace :is(button,a,select,textarea):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .reading-workspace :is(button,a) { transition: background-color 180ms,color 180ms; }
 @media (max-width:1100px) {
-  .reading-resource-grid { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width:760px) {
   .reading-workspace { --reader-toolbar-height: 60px; }
@@ -180,10 +209,8 @@
   .reading-workspace .cent-page-footer { align-items: start; }
 }
 @media (max-width:520px) {
-  .reading-access { flex-wrap: wrap; }
-  .reading-access a { margin-inline-start: 34px; }
   .reading-collection > header { flex-wrap: wrap; }
-  .reading-resource { grid-template-columns: 86px minmax(0,1fr); padding: var(--space-3); gap: var(--space-3); }
+  .reading-resource { padding: var(--space-3); gap: var(--space-3); }
   .reading-cover { padding: var(--space-3) var(--space-2); min-height: 160px; }
   .reading-cover strong { font-size: var(--type-small); }
   .reading-resource-body { gap: var(--space-2); }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BookX, Clock, MessageSquareCheck, MicOff, MonitorPlay, TimerReset, X } from 'lucide-react'
 import { Dialog } from '../components/Dialog'
 import { LoadState, useRemote } from '../components/CentUI'
@@ -13,7 +13,7 @@ const translations = {
     before: 'Before the test', guide: 'Read the instructions and try the controls before you begin.', demo: 'Launch Demo',
     during: 'During the test', resources: 'Put away outside resources and electronic devices.',
     quiet: 'Work quietly and independently.', timing: 'Each section is timed separately. Complete it before moving on.',
-    after: 'After you submit, you can see your results. Paid attempts also include answer review.',
+    after: 'After you submit, you can see your results and review your answers.',
     start: 'Start the test', wait: 'Waiting time', attention: 'Attention',
     confidential: 'The contents of this Itatest exam are confidential.',
     noCopy: 'Do not copy, record, or share the exam questions.',
@@ -27,19 +27,19 @@ const translations = {
     submit: 'Submit', end: 'End section', submitTitle: 'Submit your test',
     submitCheck: 'I want to submit my test.', sectionCheck: 'I want to close this section.',
     forfeit: 'I will lose the remaining time in this section.', unanswered: 'Unanswered questions in this section',
-    running: 'Time is still running', leave: 'Leave the workspace?', continues: 'Your test timer will keep running. To resume, choose Continue exam from your exams page.',
-    offline: 'You are offline. The test clock continues to run.', refresh: 'Sync with server', retry: 'Retry saving',
+    running: 'Time is still running', leave: 'Leave the workspace?', continues: 'The timer pauses when you leave. Choose Continue exam to return to the same section.',
+    offline: 'You are offline. Reconnect to continue the test.', resumeError: 'The timer could not be resumed.', refresh: 'Sync with server', retry: 'Retry saving',
     pending: 'A response is awaiting server confirmation.', waiting: 'Checking the server deadline…',
     results: 'Test results', correct: 'Correct', incorrect: 'Incorrect', score: 'Raw score', total: 'Total',
     timeExpired: 'Time expired. Your test ended automatically.',
-    resultClose: 'This page will return to your exams when the timer runs out.', review: 'Answer review', back: 'Back to results',
-    reviewLocked: 'Answer review is available for paid attempts.',
+    review: 'Answer review', back: 'Back to results',
+    retake: 'Retake exam',
   },
   it: {
     before: 'Prima del test', guide: 'Leggi le istruzioni e prova i comandi prima di iniziare.', demo: 'Avvia la demo',
     during: 'Durante il test', resources: 'Metti da parte materiali esterni e dispositivi elettronici.',
     quiet: 'Lavora in silenzio e in autonomia.', timing: 'Ogni sezione ha un tempo separato. Completala prima di proseguire.',
-    after: 'Dopo la consegna puoi vedere i risultati. I tentativi a pagamento includono anche la revisione delle risposte.',
+    after: 'Dopo la consegna puoi vedere i risultati e rivedere le risposte.',
     start: 'Inizia il test', wait: 'Tempo di attesa', attention: 'Attenzione',
     confidential: 'Il contenuto di questo test Itatest è riservato.',
     noCopy: 'Non copiare, registrare o condividere le domande del test.',
@@ -53,13 +53,13 @@ const translations = {
     submit: 'Consegna', end: 'Termina sezione', submitTitle: 'Consegna il test',
     submitCheck: 'Voglio consegnare il test.', sectionCheck: 'Voglio chiudere questa sezione.',
     forfeit: 'Perderò il tempo residuo di questa sezione.', unanswered: 'Domande senza risposta in questa sezione',
-    running: 'Il tempo continua a scorrere', leave: 'Uscire dall’area del test?', continues: 'Il timer continuerà a scorrere. Per riprendere il test, scegli Continua test dalla pagina dei tuoi test.',
-    offline: 'Connessione assente. Il tempo del test continua a scorrere.', refresh: 'Sincronizza con il server', retry: 'Riprova il salvataggio',
+    running: 'Il tempo continua a scorrere', leave: 'Uscire dall’area del test?', continues: 'Il timer si mette in pausa quando esci. Scegli Continua test per tornare alla stessa sezione.',
+    offline: 'Connessione assente. Riconnettiti per continuare il test.', resumeError: 'Impossibile riavviare il timer.', refresh: 'Sincronizza con il server', retry: 'Riprova il salvataggio',
     pending: 'Una risposta è in attesa di conferma dal server.', waiting: 'Verifica della scadenza con il server…',
     results: 'Risultati del test', correct: 'Corrette', incorrect: 'Errate', score: 'Punteggio grezzo', total: 'Totale',
     timeExpired: 'Tempo scaduto. Il test è terminato automaticamente.',
-    resultClose: 'Allo scadere del timer tornerai alla pagina dei tuoi test.', review: 'Rivedi le risposte', back: 'Torna ai risultati',
-    reviewLocked: 'La revisione delle risposte è disponibile per i tentativi a pagamento.',
+    review: 'Rivedi le risposte', back: 'Torna ai risultati',
+    retake: 'Ripeti il test',
   },
 }
 
@@ -134,11 +134,12 @@ export function MockBeforePage() {
 function MockBefore({ id }: { id: string }) {
   const { language, t, changeLanguage } = useExamLanguage()
   const { user } = useAppState()
+  const [params] = useSearchParams()
+  const retakeOf = params.get('retake') || undefined
   const navigate = useNavigate()
   const load = useCallback(async () => {
     const configuration = await mockExams.configuration(id)
-    const access = configuration.kind !== 'diagnostic' && (configuration.packageOnly || (configuration.priceRial ?? 0) > 0)
-      ? await mockExams.access(id) : null
+    const access = configuration.kind !== 'diagnostic' ? await mockExams.access(id) : null
     return { configuration, access }
   }, [id])
   const remote = useRemote(load)
@@ -152,7 +153,9 @@ function MockBefore({ id }: { id: string }) {
   const configuration = remote.data?.configuration
   const access = remote.data?.access
   const attemptCredit = access?.packageAttemptId || access?.orderId
-  const canStart = configuration?.availableForNewStarts && (!access || !!attemptCredit)
+  const needsCredit = configuration?.packageOnly || (configuration?.priceRial ?? 0) > 0
+  const retake = retakeOf ?? access?.latestResultAttemptId ?? undefined
+  const canStart = configuration?.availableForNewStarts && (!needsCredit || !!attemptCredit || !!retake)
   if (configuration?.kind === 'diagnostic') return <Navigate to="/diagnostic/test" replace/>
   if (access?.activeAttemptId) return <Navigate to={`/student/mock-exams/${access.activeAttemptId}`} replace/>
 
@@ -160,7 +163,7 @@ function MockBefore({ id }: { id: string }) {
     if (busy || !user || !configuration || !canStart || !agreed || remaining) return
     setBusy(true); setError('')
     try {
-      const identity = attemptCredit ? null : mockStartIdentity(user.id, configuration, mockStorage)
+      const identity = attemptCredit && !retake ? null : mockStartIdentity(user.id, configuration, mockStorage, retake)
       const state = await mockExams.start(identity?.input ?? {
         requestId: attemptCredit!, examVersionId: configuration.examVersionId, configurationRevision: configuration.configurationRevision,
       })
@@ -191,7 +194,7 @@ function MockBefore({ id }: { id: string }) {
       {configuration && !canStart && <Notice tone="warning">{t.unavailable}</Notice>}
       <div className="exam-start-footer">
         <Button disabled={!canStart || remaining > 0} onClick={() => { setAgreed(false); setError(''); setPanel('rules') }}>
-          {remaining > 0 ? <><Clock size={18} aria-hidden="true"/>{t.wait}: {examTime(remaining)}</> : t.start}
+          {remaining > 0 ? <><Clock size={18} aria-hidden="true"/>{t.wait}: {examTime(remaining)}</> : retake ? t.retake : t.start}
         </Button>
         <Link className="text-link" to="/student/mock-exams">{t.exit}</Link>
       </div>
