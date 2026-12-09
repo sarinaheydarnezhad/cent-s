@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { BookOpen, CalendarDays, ChevronLeft, CreditCard, Info, Layers, ShoppingCart, Tag } from 'lucide-react'
+import { BookOpen, BriefcaseBusiness, CalendarDays, ChevronLeft, CreditCard, Info, Layers, PillBottle, Settings, ShoppingCart, Tag } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { cent, courseTitle, dateFa, session } from '../services/cent'
 import { subjectsApi, subjectState, toman, durationLabel, type SubjectQuote } from '../services/subjects'
@@ -9,7 +9,7 @@ import { Badge, Button, Card, Notice, Skeleton } from '../components/UI'
 import { PanelPageHeader } from '../components/PanelPageHeader'
 import { CourseIcon } from '../components/CourseIcon'
 import { DiscountCodeForm } from '../components/DiscountCodeForm'
-import { hasCoursePurchase, numberFa } from '../services/commerce'
+import { hasCoursePurchase } from '../services/commerce'
 import { CommerceLoading } from '../components/CommerceUI'
 import { CoursePurchaseOptions, PlanPrice } from '../components/CoursePurchaseOptions'
 import { cartHash, cartKey, useAddToCourseCart, useCourseCart } from '../state/courseCart'
@@ -21,6 +21,13 @@ function useNow() {
   const [now, setNow] = useState(Date.now)
   useEffect(() => { const tick = window.setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(tick) }, [])
   return now
+}
+
+function packageIcon(title: string) {
+  if (title.includes('مهندسی')) return Settings
+  if (title.includes('دارو')) return PillBottle
+  if (title.includes('اقتصاد') || title.includes('مدیریت')) return BriefcaseBusiness
+  return Layers
 }
 
 export function CheckoutPage() {
@@ -60,21 +67,25 @@ export function SubjectCatalogPage() {
     <CommerceLoading {...remote} retry={remote.reload}/>
     {trainingAccess.user && trainingAccess.error && <CommerceLoading {...trainingAccess} retry={trainingAccess.reload}/>}
     {status.data?.payments === 'DEVELOPMENT_MOCK' && <Notice tone="warning">این محیط برای خرید آزمایشی است؛ هیچ پولی جابه‌جا نمی‌شه.</Notice>}
-    {packages.length > 0 && <section id="store-packages" tabIndex={-1} aria-labelledby="store-packages-title">
-      <h2 id="store-packages-title">بسته‌های آموزشی</h2>
+    {packages.length > 0 && <section id="store-packages" className="subject-packages" tabIndex={-1} aria-labelledby="store-packages-title">
+      <h2 id="store-packages-title"><span><Layers aria-hidden="true"/></span>بسته‌های آموزشی</h2>
       <div className="subject-course-grid">{packages.map(pack => {
         const containsOwnedCourse = pack.subjectIds.some(id => ownedCourses.has(id))
-        return <article className="subject-course-card" key={pack.id}>
-          <header className="subject-course-heading"><h3>{pack.title}</h3></header>
-          <div className="subject-course-content"><ul>{pack.subjectIds.map(id =>
-            <li key={id}>{subjects.find(subject => subject.subjectId === id)?.title ?? id}</li>)}
-            {pack.examTitles?.map((title, index) => <li key={pack.examVersionIds?.[index] ?? index}>{title} · یک بار شرکت در آزمون</li>)}</ul></div>
-          <footer className="subject-course-footer">
-            {pack.plans.length > 0 && <CoursePurchaseOptions title={pack.title} plans={pack.plans} disabled={!pack.purchasable || containsOwnedCourse || checkingAccess}
-              onAdd={months => add({ id: pack.id, months, isPackage: true }, pack.title, pack.subjectIds)}/>}
+        const Icon = packageIcon(pack.title)
+        return <article className="subject-course-card subject-package-card" key={pack.id}>
+          <header className="subject-course-heading"><Icon aria-hidden="true"/><h3 dir="auto">{pack.title}</h3></header>
+          <div className="subject-course-content">
+            <ul className="subject-package-inclusions">{pack.subjectIds.map(id =>
+              <li key={id}><bdi>{subjects.find(subject => subject.subjectId === id)?.title ?? id}</bdi></li>)}
+              {pack.examTitles?.map((title, index) => <li key={pack.examVersionIds?.[index] ?? index}><bdi>{title}</bdi> · یک بار شرکت در آزمون</li>)}
+            </ul>
             {!pack.purchasable && <Badge tone="warning">{pack.plans.length ? 'محتوای بسته هنوز آماده نیست' : 'قیمت بسته هنوز تعیین نشده است'}</Badge>}
             {containsOwnedCourse && <Badge tone="warning">به یکی از درس‌های این بسته از قبل دسترسی داری.</Badge>}
-          </footer>
+          </div>
+          {pack.plans.length > 0 && <footer className="subject-course-footer">
+            <CoursePurchaseOptions variant="package" title={pack.title} plans={pack.plans} disabled={!pack.purchasable || containsOwnedCourse || checkingAccess}
+              onAdd={months => add({ id: pack.id, months, isPackage: true }, pack.title, pack.subjectIds)}/>
+          </footer>}
         </article>
       })}</div>
     </section>}
@@ -90,15 +101,10 @@ export function SubjectCatalogPage() {
           <header className="subject-course-heading"><CourseIcon code={subject.subjectId}/>
             <div><h3>{subject.title}</h3><p lang="en"><bdi>{subject.englishTitle}</bdi></p></div>
           </header>
-          <div className="subject-course-content">
-            <dl className="subject-course-stats" aria-label="محتوای منتشرشده">
-              <div><dt>فصل</dt><dd>{numberFa(subject.published.chapters)}</dd></div>
-              <div><dt>مبحث</dt><dd>{numberFa(subject.published.topics)}</dd></div>
-              <div><dt>درس</dt><dd>{numberFa(subject.published.lessons)}</dd></div>
-            </dl>
+          {(permanent || accessEnd) && <div className="subject-course-content">
             {permanent ? <p className="subject-course-access">دسترسی دائمی داری.</p> :
               accessEnd && <p className="subject-course-access">دسترسی ثبت‌شده تا {dateFa(accessEnd)}</p>}
-          </div>
+          </div>}
           <footer className="subject-course-footer">
             {alreadyOwned ? <Link className="button button-secondary" to="/student/content">دسترسی داری · کتابخانهٔ من</Link> : <>
               {subject.available && subject.plans.length ? <CoursePurchaseOptions title={subject.title} plans={subject.plans} disabled={checkingAccess}

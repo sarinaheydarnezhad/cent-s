@@ -1,3 +1,6 @@
+import { QuestionImageField } from './QuestionImageField'
+import { questionImageInput, type ImageSelection } from '../../services/admin'
+import { QuestionFigure } from '../../components/QuestionFigure'
 import { CourseIcon } from '../../components/CourseIcon'
 import { useCallback, useId, useState, type FormEvent } from 'react'
 import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, Circle, ClipboardList, Clock, Download, FileUp, FlaskConical, Layers, Plus } from 'lucide-react'
@@ -28,6 +31,7 @@ export type DraftQuestion = {
   correctAnswer: number | null
   explanation: string
   figureSvg?: string | null
+  imageFile?: string | null
   subjectId?: string | null
 }
 export type ExamDraft = {
@@ -53,7 +57,7 @@ function PreviewQuestion({ question }: { question: DraftQuestion }) {
   return <>
     <div className="admin-review-question-card">
       <div className="admin-review-stem"><span className="admin-review-mark" aria-hidden="true">؟</span><p dir="auto">{question.text}</p></div>
-      {question.figureSvg && <img className="cent-question-figure" alt="شکل سؤال" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(question.figureSvg)}`}/>}
+      <QuestionFigure imageFile={question.imageFile} figureSvg={question.figureSvg}/>
       <ol className="admin-review-options" role="list">{question.options.map((option, index) => {
         const correct = index === question.correctAnswer
         return <li key={index} className={correct ? 'is-correct' : undefined}>
@@ -154,7 +158,7 @@ export function AdminExamDraftEditor({ initial, initialKind = 'simulator', exist
     setQuestions(items => {
       if (items.some(q => q.bankQuestionId === row.id) || items.filter(q => q.subjectId === section.subjectId).length >= section.questionCount) return items
       return [...items, { id: row.id, bankQuestionId: row.id, text: row.text, options: JSON.parse(row.optionsJson) as string[],
-        correctAnswer: row.correctAnswer, explanation: row.explanation, subjectId: row.subject, figureSvg: row.figureSvg }]
+        correctAnswer: row.correctAnswer, explanation: row.explanation, subjectId: row.subject, figureSvg: row.figureSvg, imageFile: row.imageFile }]
     })
   }
 
@@ -233,6 +237,7 @@ export function AdminExamDraftEditor({ initial, initialKind = 'simulator', exist
                 </Button>
                 {workbooks[section.subjectId] && <span dir="auto">{workbooks[section.subjectId].name}</span>}
                 {excelSection === section.subjectId && <>
+                  <p>تصویر اختیاری هر سؤال را با گزینه <bdi>Place over Cells</bdi> روی سلول ستون <bdi>image</bdi> قرار دهید.</p>
                   <a className="button button-secondary" href={`${import.meta.env.BASE_URL}templates/question-bank-sample.xlsx`} download>
                     <Download size={17} aria-hidden="true"/>دانلود فایل نمونه
                   </a>
@@ -300,6 +305,7 @@ export function ExamQuestionEdit({ question, examId, revision, fixedOptionCount,
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const source = bank.data?.items[0]
+  const [imageSelection, setImageSelection] = useState<ImageSelection>(undefined)
   function remove(index: number) {
     setOptions(items => items.filter((_, position) => position !== index))
     setAnswer(value => value === index ? null : value !== null && value > index ? value - 1 : value)
@@ -310,10 +316,11 @@ export function ExamQuestionEdit({ question, examId, revision, fixedOptionCount,
     setBusy(true); setError('')
     const updated = { text: text.trim(), options: options.map(option => option.trim()), correctAnswer: answer, explanation }
     try {
-      const result = await centRequest<{ id: string; revision: number | null }>(`/admin/assessment-drafts/questions/${source.id}`, {
-        method: 'PUT', body: JSON.stringify({ ...updated, scope, copyId, examId, revision }),
+      const image = await questionImageInput(imageSelection)
+      const result = await centRequest<{ id: string; revision: number | null; imageFile?: string | null }>(`/admin/assessment-drafts/questions/${source.id}`, {
+        method: 'PUT', body: JSON.stringify({ ...updated, scope, copyId, examId, revision, image }),
       })
-      saved({ ...question, ...updated, id: result.id, bankQuestionId: result.id }, result.revision)
+      saved({ ...question, ...updated, id: result.id, bankQuestionId: result.id, imageFile: result.imageFile }, result.revision)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'ذخیره سؤال انجام نشد.')
     } finally { setBusy(false) }
@@ -328,6 +335,7 @@ export function ExamQuestionEdit({ question, examId, revision, fixedOptionCount,
         <label className="cent-checkbox"><input type="radio" name="question-scope" checked={scope === 'shared'} onChange={() => setScope('shared')}/>به‌روزرسانی سؤال مشترک در بانک</label>
         <p>{scope === 'copy' ? examId ? 'سؤال جدید فقط در همین آزمون جایگزین می‌شود. سؤال اصلی در بانک باقی می‌ماند.' : 'سؤال تازه در بانک ذخیره می‌شود. برای ثبت آن در این آزمون، پیش‌نویس را ذخیره کنید.' : 'همه آزمون‌های ساخته‌شده از بانک که به این سؤال ارجاع دارند، در شروع بعدی متن و پاسخ‌های به‌روز را دریافت می‌کنند. تلاش‌های شروع‌شده همان محتوای زمان شروع را نگه می‌دارند.'}</p>
       </fieldset>
+      <QuestionImageField current={source.imageFile} selection={imageSelection} onChange={setImageSelection} disabled={busy}/>
       <label>متن سؤال<textarea dir="auto" required maxLength={8000} value={text} onChange={event => setText(event.target.value)} disabled={busy}/></label>
       {options.map((option, index) => <div className="admin-question-option" key={index}>
         <label>گزینه {number(index + 1)}<input dir="auto" required maxLength={1000} value={option} disabled={busy} onChange={event => setOptions(items => items.map((item, position) => position === index ? event.target.value : item))}/></label>

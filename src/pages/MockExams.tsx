@@ -3,6 +3,8 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ChartNoAxesColumn, ChevronLeft, ChevronRight, ClipboardCheck, FileText, Flag, FlaskConical, ListChecks, LogOut, MessageSquareCheck, Play, RotateCcw, ShoppingCart, TicketCheck } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { LoadState, useRemote } from '../components/CentUI'
+import { ProtectedQuestions } from '../components/ProtectedQuestions'
+import { QuestionFigure } from '../components/QuestionFigure'
 import { CourseIcon } from '../components/CourseIcon'
 import { Dialog } from '../components/Dialog'
 import { ExamPurchase } from '../components/ExamPurchase'
@@ -154,6 +156,7 @@ function MockAttempt({ owner, id }: { owner: string; id: string }) {
     let active = true
     let lease: string | null = null
     let running = false
+    let focused = document.hasFocus()
     const pause = (token: string) => void mockExams.presence(id, token, 'pause').catch(() => {})
     function leave() {
       if (lease) pause(lease)
@@ -163,7 +166,7 @@ function MockAttempt({ owner, id }: { owner: string; id: string }) {
       if (active) setPresent(false)
     }
     async function enter() {
-      if (!active || lease || document.hidden || !navigator.onLine) return
+      if (!active || lease || !focused || document.hidden || !navigator.onLine) return
       const token = crypto.randomUUID()
       lease = token
       setPresenceError(false)
@@ -184,15 +187,19 @@ function MockAttempt({ owner, id }: { owner: string; id: string }) {
     const timer = window.setInterval(() => tick(value => value + 1), 250)
     const poll = window.setInterval(() => { if (running) void controller.refresh() }, 5000)
     const reconnect = () => { setOnline(navigator.onLine); void enter() }
+    const focus = () => { focused = true; reconnect() }
+    const blur = () => { focused = false; leave() }
     const offline = () => { setOnline(false); leave() }
     const visible = () => { if (document.hidden) leave(); else reconnect() }
-    window.addEventListener('online', reconnect); window.addEventListener('offline', offline); window.addEventListener('focus', reconnect)
+    window.addEventListener('online', reconnect); window.addEventListener('offline', offline)
+    window.addEventListener('focus', focus); window.addEventListener('blur', blur)
     window.addEventListener('pagehide', leave); window.addEventListener('pageshow', reconnect)
     document.addEventListener('visibilitychange', visible)
     return () => {
       active = false; leave()
       clearInterval(timer); clearInterval(poll)
-      window.removeEventListener('online', reconnect); window.removeEventListener('offline', offline); window.removeEventListener('focus', reconnect)
+      window.removeEventListener('online', reconnect); window.removeEventListener('offline', offline)
+      window.removeEventListener('focus', focus); window.removeEventListener('blur', blur)
       window.removeEventListener('pagehide', leave); window.removeEventListener('pageshow', reconnect)
       document.removeEventListener('visibilitychange', visible)
     }
@@ -353,14 +360,10 @@ export function MockQuestionView({ content, index, blocked, answer, heading, lab
   const q = content.questions[index]
   if (!q) return <Notice tone="error">سؤال دریافت نشد؛ همگام‌سازی را دوباره انجام دهید.</Notice>
   const passage = q.passageSnapshotId ? content.passages.find(p => p.passageSnapshotId === q.passageSnapshotId) : null
-  if ((q.passageSnapshotId && !passage) || q.media || passage?.media || (content.bankExam ? q.options.length < 2 : q.options.length !== 5) || new Set(q.options.map(o => o.id)).size !== q.options.length) return <Notice tone="error">متن یا رسانه لازم برای این سؤال دریافت نشده است. دوباره همگام‌سازی کنید.</Notice>
-  return <Card className="assessment-question">{!labels && <p>سؤال {index + 1} از {content.questions.length}</p>}{passage && <section className="exam-question-passage" lang="en" dir="ltr" aria-label={labels ? 'Reading passage' : 'متن مرتبط با سؤال'}>{passage.text.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</section>}
-    <h2 ref={heading} tabIndex={-1} dir="auto">{q.stem}</h2>{q.figureSvg && <QuestionFigure svg={q.figureSvg}/>}<div className="options-list" role="group" aria-label={labels?.answers ?? 'گزینه‌های پاسخ'} lang="en" dir="ltr">{q.options.map((o, i) => <button type="button" key={o.id} className={`option ${q.selectedOptionId === o.id ? 'selected' : ''}`} aria-pressed={q.selectedOptionId === o.id} disabled={blocked} onClick={() => answer(o.id)}><span>{String.fromCharCode(65 + i)}</span><bdi>{o.text}</bdi></button>)}</div><Button variant="secondary" disabled={blocked || q.selectedOptionId === null} onClick={() => answer(null)}>{labels?.clear ?? 'پاک‌کردن پاسخ'}</Button>
+  if ((q.passageSnapshotId && !passage) || (q.media && !q.media.trimStart().startsWith("<svg")) || passage?.media || (content.bankExam ? q.options.length < 2 : q.options.length !== 5) || new Set(q.options.map(o => o.id)).size !== q.options.length) return <Notice tone="error">متن یا رسانه لازم برای این سؤال دریافت نشده است. دوباره همگام‌سازی کنید.</Notice>
+  return <Card className="assessment-question">{!labels && <p>سؤال {index + 1} از {content.questions.length}</p>}<ProtectedQuestions attemptId={content.attemptId}>{passage && <section className="exam-question-passage" lang="en" dir="ltr" aria-label={labels ? 'Reading passage' : 'متن مرتبط با سؤال'}>{passage.text.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</section>}
+    <h2 ref={heading} tabIndex={-1} dir="auto">{q.stem}</h2><QuestionFigure imageFile={q.imageFile} figureSvg={q.figureSvg ?? q.media}/><div className="options-list" role="group" aria-label={labels?.answers ?? 'گزینه‌های پاسخ'} lang="en" dir="ltr">{q.options.map((o, i) => <button type="button" key={o.id} className={`option ${q.selectedOptionId === o.id ? 'selected' : ''}`} aria-pressed={q.selectedOptionId === o.id} disabled={blocked} onClick={() => answer(o.id)}><span>{String.fromCharCode(65 + i)}</span><bdi>{o.text}</bdi></button>)}</div><Button variant="secondary" disabled={blocked || q.selectedOptionId === null} onClick={() => answer(null)}>{labels?.clear ?? 'پاک‌کردن پاسخ'}</Button></ProtectedQuestions>
   </Card>
-}
-
-function QuestionFigure({ svg }: { svg: string }) {
-  return <img className="cent-question-figure" alt="شکل سؤال" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}/>
 }
 
 export function MockResultPage() {
@@ -414,7 +417,7 @@ export function MockReviewView({ review, courses = null }: { review: MockReview;
   return <>{review.questions.map(q => {
     const passage = q.passageRevisionId ? review.passages.find(p => p.passageRevisionId === q.passageRevisionId) : null
     return <details className="cent-answer-review assessment-review" key={q.questionId}><summary>سؤال {q.position} · {courseTitle(courses, q.sectionSubjectId)} · {q.selectedOptionId === null ? 'بدون پاسخ' : q.selectedOptionId === q.correctOptionId ? 'صحیح' : 'نادرست'}</summary>
-      {q.passageRevisionId && !passage ? <Notice tone="error">متن مرتبط دریافت نشده است.</Notice> : <><div lang="en" dir="ltr">{passage && <blockquote>{passage.text}</blockquote>}<h3 dir="auto">{q.stem}</h3>{q.figureSvg && <QuestionFigure svg={q.figureSvg}/>}<ol type="A">{q.options.map(o => <li key={o.id}>{o.text} {o.id === q.correctOptionId ? '✓' : ''}{o.id === q.selectedOptionId ? ' ←' : ''}</li>)}</ol><p>{q.explanation}</p></div><p>گزینه صحیح: {q.options.find(o => o.id === q.correctOptionId)?.text} · پاسخ شما: {q.options.find(o => o.id === q.selectedOptionId)?.text ?? 'بدون پاسخ'}</p></>}
+      {q.passageRevisionId && !passage ? <Notice tone="error">متن مرتبط دریافت نشده است.</Notice> : <ProtectedQuestions attemptId={review.attemptId}><div lang="en" dir="ltr">{passage && <blockquote>{passage.text}</blockquote>}<h3 dir="auto">{q.stem}</h3><QuestionFigure imageFile={q.imageFile} figureSvg={q.figureSvg ?? q.media}/><ol type="A">{q.options.map(o => <li key={o.id}>{o.text} {o.id === q.correctOptionId ? '✓' : ''}{o.id === q.selectedOptionId ? ' ←' : ''}</li>)}</ol><p>{q.explanation}</p></div><p>گزینه صحیح: {q.options.find(o => o.id === q.correctOptionId)?.text} · پاسخ شما: {q.options.find(o => o.id === q.selectedOptionId)?.text ?? 'بدون پاسخ'}</p></ProtectedQuestions>}
     </details>
   })}</>
 }

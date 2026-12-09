@@ -17,6 +17,15 @@ describe('mock presentation privacy and result semantics', () => {
     expect(renderToStaticMarkup(<MockQuestionView content={{ ...content, passages: [] }} index={0} blocked={false} answer={() => {}}/>)).not.toContain('Which claim follows?')
     expect(renderToStaticMarkup(<MockQuestionView content={{ ...content, questions: [{ ...content.questions[0], media: 'unknown' }] }} index={0} blocked={false} answer={() => {}}/>)).not.toContain('Option a')
   })
+  it('shows the uploaded question image in a mock exam and its review', () => {
+    const imageFile = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC'
+    const question = { ...content.questions[0], imageFile }
+    const active = renderToStaticMarkup(<MockQuestionView content={{ ...content, questions: [question] }} index={0} blocked={false} answer={() => {}}/>)
+    const review = renderToStaticMarkup(<MockReviewView review={{ passages: [{ passageRevisionId: 'p', text: 'Frozen context.' }],
+      questions: [{ ...question, sectionSubjectId: 'reading', passageRevisionId: 'p', correctOptionId: 'b', explanation: 'Solution.' }] }}/>)
+    expect(active).toContain(`src="${imageFile}"`)
+    expect(review).toContain(`src="${imageFile}"`)
+  })
   it('shows negative raw scores and undefined zero-answer accuracy correctly', () => {
     const counts: MockCounts = { questionCount: 65, correctCount: 0, incorrectCount: 1, unansweredCount: 64, answeredCount: 1, rawScore: '-0.25', maximumRawScore: '65.00', accuracy: { displayPercent: '0.00' }, completionRate: { displayPercent: '1.54' } }
     const html = renderToStaticMarkup(<MockMetrics counts={counts}/>)

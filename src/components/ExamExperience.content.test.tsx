@@ -31,4 +31,10 @@ describe('passage-aware practice', () => {
     expect(markup).not.toContain('متن مرتبط با سؤال')
     expect(markup).toContain('<span>الف</span>')
   })
+  it('renders the uploaded question image before the answers', () => {
+    const imageFile = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC'
+    const markup = render({ ...attempt, questions: [{ ...attempt.questions[0], imageFile }] })
+    expect(markup).toContain(`src="${imageFile}"`)
+    expect(markup.indexOf('alt="شکل سؤال"')).toBeLessThan(markup.indexOf('options-list'))
+  })
 })

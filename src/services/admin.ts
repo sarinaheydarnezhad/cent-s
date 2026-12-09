@@ -9,7 +9,21 @@ export interface AdminUser { id: string; name: string; email: string; phone: str
 export interface AdminOrder { id: string; title: string; kind: string; amountRial: number; status: string; provider: string; reference: string | null; createdAt: string; paidAt: string | null; userEmail: string; userPhone: string | null }
 export interface AdminResource { id: string; title: string; trainingId: string; sortOrder: number; pageCount: number; published: boolean; sourceId: string | null; originalFileName?: string | null; replacementDraft?: boolean }
 export interface AdminSubscription { id: string; userId: string; orderId: string; startsAt: string; expiresAt: string | null; revokedAt: string | null; title: string; userEmail: string; userPhone: string | null }
-export interface AdminQuestion { id: string; subject: string; topic: string; topicId: string | null; difficulty: 'easy' | 'medium' | 'hard'; text: string; optionsJson: string; correctAnswer: number; explanation: string; figureSvg?: string | null; kind: 'both' | 'diagnostic' | 'simulator' | 'practice' | 'package-only'; active: boolean; managedByRelease: boolean }
+export interface AdminQuestion { id: string; subject: string; topic: string; topicId: string | null; difficulty: 'easy' | 'medium' | 'hard'; text: string; optionsJson: string; correctAnswer: number; explanation: string; figureSvg?: string | null; imageFile?: string | null; kind: 'both' | 'diagnostic' | 'simulator' | 'practice' | 'package-only'; active: boolean; managedByRelease: boolean }
+export type ImageSelection = File | null | undefined
+
+export async function questionImageInput(selection: ImageSelection) {
+  if (selection === undefined) return undefined
+  if (selection === null) return { dataUrl: null }
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(new Error('خواندن فایل تصویر سؤال انجام نشد.'))
+    reader.readAsDataURL(selection)
+  })
+  return { dataUrl }
+}
+
 export interface AdminAssessment { id: string; kind?: 'diagnostic' | 'simulator'; label: string; custom?: boolean; configurationRevision: string; status: string; availableForNewStarts: boolean; syllabusRevisionId: string | null; contentReleaseId: string | null; revision: number }
 export interface AdminOverview { asOf: string; users: number; resources: number; publishedResources: number; availableAssessments: number; submittedAttempts: number; finance: null | { orders: number; paid: number; pending: number; incomeRial: number; activeSubscriptions: number } }
 export interface AdminReport { start: string; end: string; days: number; registrations: { year: number; month: number; day: number; count: number }[]; orders: { status: string; count: number }[]; attempts: { kind: string; started: number; submitted: number }[] }
@@ -29,7 +43,12 @@ export function adminPermission(path: string): Permission {
 export const admin = {
   access: () => centRequest<AdminAccess>('/admin/access'),
   overview: () => centRequest<AdminOverview>('/admin/overview'),
-  list: <T,>(path: string, page: number, search: string, status: string, size = 20) => centRequest<Paged<T>>(`/admin/${path}?${new URLSearchParams({ page: String(page), size: String(size), search, status, ...(path === 'users' ? { role: status } : {}) })}`),
+  list: <T,>(path: string, page: number, search: string, status: string, size = 20, kind = '') => {
+    const query = new URLSearchParams({ page: String(page), size: String(size), search, status })
+    if (path === 'users') query.set('role', status)
+    if (kind) query.set('kind', kind)
+    return centRequest<Paged<T>>(`/admin/${path}?${query}`)
+  },
   detail: <T,>(path: string, id: string) => centRequest<T>(`/admin/${path}/${encodeURIComponent(id)}`),
   reports: (days: number) => centRequest<AdminReport>(`/admin/reports?days=${days}`),
 }

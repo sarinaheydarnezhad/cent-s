@@ -9,11 +9,11 @@ export interface MockState { attemptId: string; label?: string; examVersionId: s
 export interface MockVersion { examVersionId: string; kind?: ExamKind | null; priceRial?: number | null; discountPriceRial?: number | null; subscriptionOnly?: boolean | null; packageOnly?: boolean | null; label: string; totalQuestions: number; totalDurationSeconds: number; availableForNewStarts: boolean; availabilityReason: string | null }
 export interface MockConfiguration extends MockVersion { configurationRevision: string; sections: { sectionKey: string; order: number; subjectId: string; questionCount: number; durationSeconds: number }[]; scoring: { correct: string; incorrect: string; unanswered: string } }
 export interface ExamDiscount { discount: Pick<AppliedDiscount, 'code' | 'amountRial'>; payableRial: number; discountToken: string }
-export interface MockQuestion { questionId: string; position: number; stem: string; options: { id: string; text: string }[]; passageSnapshotId: string | null; selectedOptionId: string | null; media?: string | null; figureSvg?: string | null }
+export interface MockQuestion { questionId: string; position: number; stem: string; options: { id: string; text: string }[]; passageSnapshotId: string | null; selectedOptionId: string | null; media?: string | null; figureSvg?: string | null; imageFile?: string | null }
 export interface MockContent { attemptId: string; bankExam?: boolean; revision: number; serverNow: string; sectionId: string | null; activeSection: MockState | null; passages: { passageSnapshotId: string; text: string; media?: string | null }[]; questions: MockQuestion[] }
 export interface MockCounts { questionCount: number; correctCount: number; incorrectCount: number; unansweredCount: number; answeredCount: number; rawScore: string | null; maximumRawScore: string; accuracy: { displayPercent: string | null }; completionRate: { displayPercent: string | null } }
 export interface MockResult extends MockCounts { attemptId: string; examVersionId: string; status: string; effectiveEndedAt: string; canReview: boolean; sections: { sectionId: string; subjectId: string; counts: MockCounts }[] }
-export interface MockReview { passages: { passageRevisionId: string; text: string; media?: string | null }[]; questions: { questionId: string; position: number; sectionSubjectId: string; stem: string; options: { id: string; text: string }[]; passageRevisionId: string | null; selectedOptionId: string | null; correctOptionId: string; explanation: string; media?: string | null; figureSvg?: string | null }[] }
+export interface MockReview { attemptId?: string; passages: { passageRevisionId: string; text: string; media?: string | null }[]; questions: { questionId: string; position: number; sectionSubjectId: string; stem: string; options: { id: string; text: string }[]; passageRevisionId: string | null; selectedOptionId: string | null; correctOptionId: string; explanation: string; media?: string | null; figureSvg?: string | null; imageFile?: string | null }[] }
 export interface MockCommand { commandId: string; sectionId: string; expectedRevision: number; questionId?: string; selectedOptionId?: string | null; confirmForfeitRemainingTime?: boolean }
 export type PendingCommand = { action: 'answer' | 'advance' | 'complete'; input: MockCommand }
 export interface MockAcknowledgment { receipt: { accepted: boolean; commandId: string; appliedRevision: number }; currentState: MockState }
@@ -106,7 +106,7 @@ export class MockSession {
     const state = content.activeSection ?? await this.api.state(this.id)
     if (presenceId !== this.presenceId) return
     if (state.attemptId !== this.id || content.attemptId !== this.id) throw new Error('وضعیت بخش تغییر کرد؛ دوباره همگام‌سازی کنید.')
-    this.frozenRemaining = undefined
+    if (presenceId) this.frozenRemaining = undefined
     if (terminalMock(state)) { this.accept(state); return }
     if (content.sectionId !== state.activeSectionId || content.revision !== state.revision) throw new Error('وضعیت بخش تغییر کرد؛ دوباره همگام‌سازی کنید.')
     this.accept(state, content)

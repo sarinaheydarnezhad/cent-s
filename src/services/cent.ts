@@ -11,7 +11,7 @@ export interface CheckoutResponse { id: string; redirectUrl: string; status?: st
 export interface OriginalLessonFile { name: string; format: 'html' | 'pdf'; revision: string }
 interface ReaderContent { revision: string; payload: string }
 export interface StudyData { document: StudyDocument; sections: { title: string; startPage: number }[]; notes: StudyNote[]; progress: StudyProgress | null; watermark: string; originalFile?: OriginalLessonFile | null }
-export interface ExamQuestion { id: string; subject: string; topic: string; topicId?: string; sourceSectionId?: string; figureSvg?: string; passageId?: string | null; difficulty: 'easy' | 'medium' | 'hard'; text: string; options: string[] }
+export interface ExamQuestion { id: string; subject: string; topic: string; topicId?: string; sourceSectionId?: string; figureSvg?: string; imageFile?: string | null; passageId?: string | null; difficulty: 'easy' | 'medium' | 'hard'; text: string; options: string[] }
 export interface ExamAttempt { id: string; kind: string; expiresAt: string; questions: ExamQuestion[]; contentContract?: 'passage-v1' | null; passages?: { id: string; text: string }[] }
 export interface PlacementExam {
   id: string
@@ -24,7 +24,7 @@ export interface PlacementExam {
   canPurchase: boolean
   requestId: string | null
 }
-export interface ExamOutcome { result: DiagnosticResult; analysis: AIAnalysis; contentContract?: 'passage-v1' | null; passages?: { id: string; text: string }[]; review: { id: string; topic: string; correctAnswer: number; explanation: string; text?: string; options?: string[]; passageId?: string | null; figureSvg?: string | null }[] }
+export interface ExamOutcome { result: DiagnosticResult; analysis: AIAnalysis; contentContract?: 'passage-v1' | null; passages?: { id: string; text: string }[]; review: { id: string; topic: string; correctAnswer: number; explanation: string; text?: string; options?: string[]; passageId?: string | null; figureSvg?: string | null; imageFile?: string | null }[] }
 export interface CourseDirectory {
   courses: { code: string; title: string; englishTitle: string; sortOrder: number; active: boolean }[]
   topics: { id: string; courseCode: string; title: string }[] | null
@@ -160,11 +160,16 @@ export const cent = {
     const courses = Array.isArray(courseSelection) ? courseSelection : undefined
     const curriculum = kind === 'practice' ? await loadCurriculum() : null
     const passageAware = curriculum?.topics.some(t => (!course || t.courseCode === course) && (!topicId || t.id === topicId) && (!chapterId || t.chapterId === chapterId) && t.contentContract === 'passage-v1')
-    return post<ExamAttempt>('/attempts/', { kind, requestId, course, courses, topicId, versionId, chapterId, ...(passageAware ? { contentContract: 'passage-v1' } : {}) })
+    return post<ExamAttempt>('/attempts/', { kind, requestId, course, courses, topicId, versionId, chapterId, pauseWhenAway: true, ...(passageAware ? { contentContract: 'passage-v1' } : {}) })
   },
   submitExam: (id: string, answers: Record<string, number | null>) => post<ExamOutcome>(`/attempts/${id}/submit`, { answers }),
+  resumeExam: (id: string, signal?: AbortSignal) => centRequest<ExamAttempt>(`/attempts/${encodeURIComponent(id)}/resume`, { signal }),
+  examPresence: (id: string, presenceId: string, action: 'resume' | 'heartbeat' | 'pause') =>
+    centRequest<{ remainingMilliseconds: number; running: boolean }>(`/attempts/${encodeURIComponent(id)}/presence`, {
+      method: 'POST', body: JSON.stringify({ presenceId, action }), keepalive: action === 'pause',
+    }),
   reviewedAssessments: () => centRequest<{ id: string; subject: string; title: string; durationMinutes: number; questionCount: number }[]>('/reviewed-assessments/'),
-  startReviewedAssessment: (id: string, requestId: string) => post<ExamAttempt>(`/reviewed-assessments/${encodeURIComponent(id)}/start`, { requestId }),
+  startReviewedAssessment: (id: string, requestId: string) => post<ExamAttempt>(`/reviewed-assessments/${encodeURIComponent(id)}/start`, { requestId, pauseWhenAway: true }),
   outcome: (id: string) => centRequest<ExamOutcome>(`/attempts/${id}`),
   attempts: () => centRequest<{ id: string; kind: string; createdAt: string; resultJson: string }[]>('/attempts/'),
 }

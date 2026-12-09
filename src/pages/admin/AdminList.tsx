@@ -30,20 +30,21 @@ export function AdminPagination({ data, setPage, setPageSize }: {
     </select></label>}
   </div>
 }
-export function AdminList<T>({ path, title, description, filters = [], columns, row, action, summary, searchPlaceholder }: {
-  path: string; title: string; description: string; filters?: [string, string][]; columns: string[];
+export function AdminList<T>({ path, title, description, filters = [], questionTypes, columns, row, action, summary, searchPlaceholder }: {
+  path: string; title: string; description: string; filters?: [string, string][]; questionTypes?: [string, string][]; columns: string[];
   row: (item: T, reload: () => void) => ReactNode; action?: ReactNode; summary?: (data: Paged<T>, filtered: boolean) => ReactNode; searchPlaceholder?: string
 }) {
   const location = useLocation()
   const initialSearch = new URLSearchParams(location.search).get('search') || ''
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(20)
   const [search, setSearch] = useState(initialSearch), [draft, setDraft] = useState(initialSearch), [status, setStatus] = useState('')
-  const fetcher = useCallback(() => admin.list<T>(path, page, search, status, pageSize), [path, page, search, status, pageSize])
+  const [kind, setKind] = useState('')
+  const fetcher = useCallback(() => admin.list<T>(path, page, search, status, pageSize, kind), [path, page, search, status, pageSize, kind])
   const remote = useRemote(fetcher)
   const data = remote.data
   return <>
     <AdminPageHeader title={title} description={description}/>
-    {data && summary?.(data, !!(search || status))}
+    {data && summary?.(data, !!(search || status || kind))}
     <div className="admin-list-toolbar">
       {action && <div className="admin-list-toolbar-action">{action}</div>}
       <form className="admin-filters" role="search" onSubmit={e => { e.preventDefault(); setSearch(draft.trim()); setPage(1) }}>
@@ -53,8 +54,13 @@ export function AdminList<T>({ path, title, description, filters = [], columns, 
             <option value="">{path === 'users' ? 'همه نقش‌ها' : 'همه وضعیت‌ها'}</option>
             {filters.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>}
+        {questionTypes && <label className="admin-filter-select"><span>نوع سؤال</span>
+          <select value={kind} onChange={e => { setKind(e.target.value); setPage(1) }}>
+            <option value="">همه انواع سؤال</option>
+            {questionTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>}
         <button className="button button-primary" type="submit"><Search aria-hidden="true" size={17}/>جست‌وجو</button>
-        <AdminIconButton icon={RotateCcw} label="بازنشانی" onClick={() => { setSearch(''); setDraft(''); setStatus(''); setPage(1); remote.reload() }}/>
+        <AdminIconButton icon={RotateCcw} label="بازنشانی" onClick={() => { setSearch(''); setDraft(''); setStatus(''); setKind(''); setPage(1); remote.reload() }}/>
       </form>
     </div>
     <LoadState {...remote} retry={remote.reload}/>

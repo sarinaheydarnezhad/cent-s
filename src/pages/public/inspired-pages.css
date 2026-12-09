@@ -142,7 +142,6 @@
 .exam-guide .exam-guide-diagnostic,.exam-guide .course-link-card { background:var(--color-surface); }
 .exam-guide .course-link-card:hover { background:var(--color-learning-surface); }
 .subject-catalog-page .subject-course-heading { background:var(--color-learning-surface); }
-.subject-catalog-page .subject-course-stats { background:var(--color-page); }
 :is(.exam-guide,.subject-catalog-page) .button-primary { background:var(--color-action); color:var(--color-action-text); }
 :is(.exam-guide,.subject-catalog-page) .button-primary:hover { background:var(--color-action-hover); }
 :is(.ita-assessment,.exam-guide,.subject-catalog-page) .button-primary:active { background:var(--color-action-pressed); }

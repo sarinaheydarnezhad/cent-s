@@ -182,7 +182,7 @@
 .exam-question-toolbar strong { font-size: 1.25rem; }
 .exam-question-scroll { min-block-size: 0; flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .exam-question-scroll .assessment-question { border: 0; box-shadow: none; max-inline-size: 920px; margin-inline: auto; padding: clamp(12px, 3vw, 28px); }
-.exam-question-scroll .assessment-question > * + * { margin-block-start: 16px; }
+.exam-question-scroll :is(.assessment-question, .protected-questions-body) > :not(.protected-questions-watermarks) + :not(.protected-questions-watermarks) { margin-block-start: 16px; }
 .exam-question-passage { display: grid; gap: 12px; border-inline-start: 3px solid var(--color-action); padding-inline-start: 14px; line-height: 1.7; }
 .exam-question-scroll .options-list { display: grid; gap: 8px; }
 .exam-question-scroll .options-list .option { display: flex; text-align: start; align-items: baseline; gap: 10px; line-height: 1.6; }

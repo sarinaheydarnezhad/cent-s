@@ -72,10 +72,12 @@ try {
     const key = Object.keys(sessionStorage).find(k => k.startsWith('cent:exam:') && k.includes(':diagnostic:'))
     return { key, ...JSON.parse(sessionStorage.getItem(key)) }
   })
-  assert.ok(saved.attempt.questions.length >= 3)
-  assert.ok(saved.attempt.questions.every(q => q.subject === 'math' && q.topicId === topic.id && !('correctAnswer' in q)))
-  const expiresAt = saved.attempt.expiresAt
-  const current = saved.attempt.questions[0]
+  assert.deepEqual(Object.keys(saved).sort(), ['answers', 'expiresAt', 'id', 'key'])
+  const attempt = await request('/attempts/' + saved.id + '/resume', learner.token)
+  assert.ok(attempt.questions.length >= 3)
+  assert.ok(attempt.questions.every(q => q.subject === 'math' && q.topicId === topic.id && !('correctAnswer' in q)))
+  const expiresAt = attempt.expiresAt
+  const current = attempt.questions[0]
   const key = bank.find(q => q.id === current.id).correctAnswer
   await page.locator('.options-list button').nth(key).focus(); await page.keyboard.press('Space')
   assert.equal(await page.locator('.options-list button[aria-pressed=true]').count(), 1)
@@ -88,7 +90,7 @@ try {
   assert.equal(await page.locator('.options-list button[aria-pressed=true]').count(), 1)
   await page.reload(); await page.locator('.sim-question h2').waitFor()
   assert.equal(await page.locator('.options-list button[aria-pressed=true]').count(), 1)
-  assert.equal(await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)).attempt.expiresAt, saved.key), expiresAt)
+  assert.equal(await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)).expiresAt, saved.key), expiresAt)
   const visibleTimer = await page.locator('.assessment-timer').innerText()
   const seconds = visibleTimer.trim().split(':').map(Number).reduce((sum, value, i) => sum + value * (i === 0 ? 60 : 1), 0)
   assert.ok(Math.abs(seconds - Math.floor((Date.parse(expiresAt) - Date.now()) / 1000)) <= 2)
@@ -100,12 +102,12 @@ try {
   await shot(page, 'question-dark-390')
   await page.getByRole('button', { name: 'پاک‌کردن پاسخ', exact: true }).click()
   assert.equal(await page.locator('.options-list button[aria-pressed=true]').count(), 0)
-  assert.equal(await page.locator('[aria-label="پاسخ‌های آزمون"]').getAttribute('aria-valuenow'), String(100 / saved.attempt.questions.length))
+  assert.equal(await page.locator('[aria-label="پاسخ‌های آزمون"]').getAttribute('aria-valuenow'), String(100 / attempt.questions.length))
   // Preserve the existing null-entry progress semantics; do not change its calculation.
-  for (let i = 0; i < saved.attempt.questions.length; i++) {
-    const q = saved.attempt.questions[i]
+  for (let i = 0; i < attempt.questions.length; i++) {
+    const q = attempt.questions[i]
     await page.locator('.options-list button').nth(bank.find(item => item.id === q.id).correctAnswer).click()
-    if (i < saved.attempt.questions.length - 1) await page.getByRole('button', { name: 'بعدی', exact: true }).click()
+    if (i < attempt.questions.length - 1) await page.getByRole('button', { name: 'بعدی', exact: true }).click()
   }
   let failSubmission = true, submissions = 0
   await page.route('**/attempts/*/submit', async route => {
@@ -121,10 +123,10 @@ try {
   failSubmission = false
   await page.getByRole('button', { name: 'ثبت و دیدن نتیجه', exact: true }).click()
   await page.waitForURL('**/student/results/*'); await settle(page)
-  const outcome = await request(`/attempts/${saved.attempt.id}`, learner.token)
-  writeFileSync(`.preview-artifacts/phase5-${label}-fixture.json`, JSON.stringify({ learner, fresh, attemptId: saved.attempt.id }))
+  const outcome = await request(`/attempts/${attempt.id}`, learner.token)
+  writeFileSync(`.preview-artifacts/phase5-${label}-fixture.json`, JSON.stringify({ learner, fresh, attemptId: attempt.id }))
   assert.equal(outcome.result.percentage, 100)
-  assert.equal(outcome.result.correct, saved.attempt.questions.length)
+  assert.equal(outcome.result.correct, attempt.questions.length)
   assert.equal(await page.evaluate(key => sessionStorage.getItem(key), saved.key), null)
   assert.ok((await page.locator('.assessment-result-summary').innerText()).includes('100٪'))
   for (const value of [...outcome.analysis.priorityTopics, outcome.analysis.suggestedNextStep]) if (/\b[a-z]+:/.test(value)) mappings.push(value)
@@ -229,13 +231,16 @@ try {
     await page.getByRole('button', { name: 'شروع آزمون', exact: true }).click()
     await page.locator('.sim-question').waitFor()
     // Assertion-only media/long-scientific-text fixture; never captured as actual learner content.
-    await page.evaluate(() => {
-      const key = Object.keys(sessionStorage).find(k => k.startsWith('cent:exam:') && k.includes(':practice:'))
-      const saved = JSON.parse(sessionStorage.getItem(key))
-      saved.attempt.questions[0].text = 'برای تابع f(x) = x² + 2x، مقدار 10⁻³ mol·L⁻¹ را بررسی کن. '.repeat(12)
-      saved.attempt.questions[0].options[0] = 'x = (a + b) / c; 6.022 × 10²³ mol⁻¹ '.repeat(8)
-      saved.attempt.questions[0].figureSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 240"><rect width="900" height="240" fill="white"/><path d="M50 190H850M90 220V20M90 190Q400 150 820 30" fill="none" stroke="black" stroke-width="3"/></svg>'
-      sessionStorage.setItem(key, JSON.stringify(saved))
+    let deadline
+    await page.route('**/attempts/*/resume', async route => {
+      const response = await route.fetch()
+      const resumed = await response.json()
+      if (!response.ok()) { await route.fulfill({ response }); return }
+      resumed.questions[0].text = 'برای تابع f(x) = x² + 2x، مقدار 10⁻³ mol·L⁻¹ را بررسی کن. '.repeat(12)
+      resumed.questions[0].options[0] = 'x = (a + b) / c; 6.022 × 10²³ mol⁻¹ '.repeat(8)
+      resumed.questions[0].figureSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 240"><rect width="900" height="240" fill="white"/><path d="M50 190H850M90 220V20M90 190Q400 150 820 30" fill="none" stroke="black" stroke-width="3"/></svg>'
+      if (deadline) resumed.expiresAt = deadline
+      await route.fulfill({ response, json: resumed })
     })
     await page.reload(); await page.locator('.cent-question-figure').waitFor()
     await observe(page, 'long-scientific-question-diagram', 'dark')
@@ -245,9 +250,11 @@ try {
     const dimensions = await page.locator('.options-list button').evaluateAll(els => els.map(el => ({ width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height })))
     assert.ok(dimensions.every(d => d.height >= 44 && d.width >= 44))
     await page.clock.install()
-    await page.evaluate(() => {
-      const key = Object.keys(sessionStorage).find(k => k.startsWith('cent:exam:') && k.includes(':practice:'))
-      const saved = JSON.parse(sessionStorage.getItem(key)); saved.attempt.expiresAt = new Date(Date.now() + 60000).toISOString(); sessionStorage.setItem(key, JSON.stringify(saved))
+    deadline = await page.evaluate(() => new Date(Date.now() + 60000).toISOString())
+    await page.route('**/attempts/*/presence', async route => {
+      if (route.request().postDataJSON().action === 'pause') { await route.continue(); return }
+      const remainingMilliseconds = await page.evaluate(value => Math.max(0, Date.parse(value) - Date.now()), deadline)
+      await route.fulfill({ json: { remainingMilliseconds, running: remainingMilliseconds > 0 } })
     })
     await page.reload(); await page.locator('.sim-question').waitFor()
     await page.clock.fastForward(61000)

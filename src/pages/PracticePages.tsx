@@ -1,16 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { cent, type ExamAttempt } from '../services/cent'
+import { ApiError, cent, type ExamAttempt } from '../services/cent'
 import { useAppState } from '../state/AppState'
 import { LoadState, useRemote } from '../components/CentUI'
 import type { AnswerMap } from '../types'
 import { studyReturnPath } from '../services/study-return'
 import { ExamExperience } from '../components/ExamExperience'
 import { ReviewedAssessmentPicker } from '../components/ReviewedAssessmentPicker'
+import { useAttemptTimer } from '../services/useAttemptTimer'
 export { CentResultPage } from './AssessmentResults'
 export { PersonalResults as CentResultsPage } from './PersonalResults'
 
 export { StudentDashboard as CentDashboard } from './StudentDashboard'
+
+type SavedAttempt = { id: string; expiresAt: string; answers: AnswerMap }
+
+function forgetAttempt(key: string) {
+  try { sessionStorage.removeItem(key) } catch { /* Storage is optional. */ }
+}
+
+function readSavedAttempt(key: string): SavedAttempt | null {
+  try {
+    // Rewrite older entries in this tab so they no longer contain question text or images.
+    for (const entry of Object.keys(sessionStorage).filter(name => name.startsWith('cent:exam:'))) {
+      try {
+        const data = JSON.parse(sessionStorage.getItem(entry) || 'null') as (SavedAttempt & { attempt?: ExamAttempt }) | null
+        if (!data) continue
+        const { id, expiresAt } = data.attempt ?? data
+        if (typeof id !== 'string' || typeof expiresAt !== 'string') {
+          forgetAttempt(entry)
+        } else if (data.attempt) {
+          sessionStorage.setItem(entry, JSON.stringify({ id, expiresAt, answers: data.answers } satisfies SavedAttempt))
+        }
+      } catch { forgetAttempt(entry) }
+    }
+    return JSON.parse(sessionStorage.getItem(key) || 'null') as SavedAttempt | null
+  } catch { return null }
+}
 
 export function CentExamPage({ kind = 'diagnostic' }: { kind?: 'diagnostic' | 'simulator' | 'practice' }) {
   const { user, loading, setDiagnostic } = useAppState()
@@ -35,30 +61,53 @@ export function CentExamPage({ kind = 'diagnostic' }: { kind?: 'diagnostic' | 's
   const [index, setIndex] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [remaining, setRemaining] = useState(3600)
+  const [restoredKey, setRestoredKey] = useState('')
+  const timer = useAttemptTimer(restoredKey === storageKey ? attempt?.id : undefined)
+  const remaining = timer?.seconds ?? (attempt ? Math.max(1, Math.ceil((Date.parse(attempt.expiresAt) - Date.now()) / 1000)) : 3600)
+  const timingPaused = !!attempt && !timer?.running
+  const [restoreFailure, setRestoreFailure] = useState<{ key: string; message: string } | null>(null)
+  const [restoreRevision, setRestoreRevision] = useState(0)
   const activePlacement = placement.data?.exam
   const selectedCourses = isDiagnostic ? courses.filter(code => activePlacement?.courses.some(c => c.code === code)) : courses
   const requestId = useRef(crypto.randomUUID())
   const navigate = useNavigate()
   const location = useLocation()
   useEffect(() => {
-    let active = true
-    void Promise.resolve().then(() => { if (!active) return; try {
-      const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null') as { attempt: ExamAttempt; answers: AnswerMap } | null
-      if (saved && Date.parse(saved.attempt.expiresAt) > Date.now()) { setAttempt(saved.attempt); setAnswers(saved.answers) }
-      else sessionStorage.removeItem(storageKey)
-    } catch { try { sessionStorage.removeItem(storageKey) } catch { /* Storage is optional for legacy Practice. */ } }
-    })
-    return () => { active = false }
-  }, [storageKey])
-  useEffect(() => { if (attempt) sessionStorage.setItem(storageKey, JSON.stringify({ attempt, answers })) }, [attempt, answers, storageKey])
+    const request = new AbortController()
+    async function restore() {
+      const saved = readSavedAttempt(storageKey)
+      try {
+        const issued = saved ? await cent.resumeExam(saved.id, request.signal) : null
+        if (request.signal.aborted) return
+        setAttempt(issued)
+        setAnswers(issued ? saved?.answers ?? {} : {})
+        setIndex(0)
+        setRestoredKey(storageKey)
+      } catch (e) {
+        if (request.signal.aborted) return
+        if (e instanceof ApiError && e.status === 404) {
+          forgetAttempt(storageKey)
+          setAttempt(null)
+          setAnswers({})
+          setIndex(0)
+          setRestoredKey(storageKey)
+        } else setRestoreFailure({ key: storageKey, message: e instanceof Error ? e.message : 'بازیابی آزمون انجام نشد.' })
+      }
+    }
+    void Promise.resolve().then(() => { if (!request.signal.aborted && userId) return restore() })
+    return () => request.abort()
+  }, [storageKey, restoreRevision, userId])
   useEffect(() => {
-    if (!attempt) return
-    const tick = () => setRemaining(Math.max(0, Math.floor((Date.parse(attempt.expiresAt) - Date.now()) / 1000)))
-    tick(); const timer = window.setInterval(tick, 1000); return () => window.clearInterval(timer)
-  }, [attempt])
+    if (!attempt || restoredKey !== storageKey) return
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify({ id: attempt.id, expiresAt: attempt.expiresAt, answers } satisfies SavedAttempt))
+    } catch { /* The active attempt remains usable without storage. */ }
+  }, [attempt, answers, restoredKey, storageKey])
   if (loading) return <LoadState busy error="" retry={() => {}}/>
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }}/>
+  const restoreError = restoreFailure?.key === storageKey ? restoreFailure.message : ''
+  if (restoredKey !== storageKey) return <LoadState busy={!restoreError} error={restoreError}
+    retry={() => { setRestoreFailure(null); setRestoreRevision(value => value + 1) }}/>
   function changeCourses(selected: string[]) {
     const ordered = [...selected].sort()
     requestId.current = crypto.randomUUID()
@@ -88,17 +137,17 @@ export function CentExamPage({ kind = 'diagnostic' }: { kind?: 'diagnostic' | 's
     catch (e) { setError(e instanceof Error ? e.message : 'آزمون آماده نشد.') } finally { setBusy(false) }
   }
   async function submit() {
-    if (!attempt) return
+    if (!attempt || timingPaused || remaining <= 0) return
     setBusy(true); setError('')
     try {
       const outcome = await cent.submitExam(attempt.id, answers)
       setDiagnostic(outcome.result, outcome.analysis)
-      sessionStorage.removeItem(storageKey)
+      forgetAttempt(storageKey)
       navigate(`/student/results/${attempt.id}${returnToStudy ? `?returnTo=${encodeURIComponent(returnToStudy)}` : ''}`)
     } catch (e) { setError(e instanceof Error ? e.message : 'ثبت نتیجه انجام نشد؛ پاسخ‌هایت حفظ شده‌اند.'); setBusy(false) }
   }
   return <>{kind === 'practice' && !attempt && !assessment && !chapterId && <ReviewedAssessmentPicker/>}<ExamExperience kind={kind} returnToStudy={returnToStudy} catalog={catalog}
     chapter={chapterId ? { id: chapterId, title: catalog.data?.chapters.find(c => c.id === chapterId)?.title || 'فصل انتخاب‌شده' } : undefined}
     placement={isDiagnostic ? { exam: activePlacement, busy: placement.busy, error: placement.error, reload: placement.reload } : undefined}
-    courses={selectedCourses} setCourses={changeCourses} topic={topic} setTopic={changeTopic} attempt={attempt} answers={answers} setAnswers={setAnswers} index={index} setIndex={setIndex} busy={busy} error={error} remaining={remaining} start={start} submit={submit} restart={() => { sessionStorage.removeItem(storageKey); requestId.current = crypto.randomUUID(); setAttempt(null) }}/></>
+    courses={selectedCourses} setCourses={changeCourses} topic={topic} setTopic={changeTopic} attempt={attempt} answers={answers} setAnswers={setAnswers} index={index} setIndex={setIndex} busy={busy} timingPaused={timingPaused} error={error} remaining={remaining} start={start} submit={submit} restart={() => { forgetAttempt(storageKey); requestId.current = crypto.randomUUID(); setAttempt(null) }}/></>
 }

@@ -57,10 +57,11 @@ try {
   await page.locator('.sim-question h2').waitFor()
   await page.reload()
   await page.locator('.sim-question h2').waitFor()
-  const attempt = await page.evaluate(() => {
+  const attemptId = await page.evaluate(() => {
     const key = Object.keys(sessionStorage).find(k => k.startsWith('cent:exam:'))
-    return JSON.parse(sessionStorage.getItem(key)).attempt
+    return JSON.parse(sessionStorage.getItem(key)).id
   })
+  const attempt = await request(`/attempts/${attemptId}/resume`, learner.token)
   for (let i = 0; i < attempt.questions.length; i++) {
     await page.locator('.options-list button').first().click()
     await page.getByRole('button', { name: i === attempt.questions.length - 1 ? 'ثبت و دیدن نتیجه' : 'بعدی', exact: true }).click()

@@ -36,10 +36,11 @@ try {
   await page.goto(`${root}/diagnostic/test?course=math&topic=${skillId}`)
   await page.getByRole('button', { name: 'شروع آزمون', exact: true }).click()
   await page.locator('.sim-question h2').waitFor()
-  const started = await page.evaluate(() => {
+  const attemptId = await page.evaluate(() => {
     const key = Object.keys(sessionStorage).find(k => k.startsWith('cent:exam:'))
-    return JSON.parse(sessionStorage.getItem(key)).attempt
+    return JSON.parse(sessionStorage.getItem(key)).id
   })
+  const started = await request(`/attempts/${attemptId}/resume`, learner.token)
   assert.ok(started.questions.length >= 3)
   assert.ok(started.questions.every(q => q.subject === 'math' && q.topicId === skillId && !('correctAnswer' in q)))
   for (let i = 0; i < started.questions.length; i++) {

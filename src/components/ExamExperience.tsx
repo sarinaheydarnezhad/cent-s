@@ -1,3 +1,5 @@
+import { ProtectedQuestions } from './ProtectedQuestions'
+import { QuestionFigure } from './QuestionFigure'
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Clock3, ListChecks } from 'lucide-react'
@@ -8,13 +10,13 @@ import { AssessmentHero, AssessmentSkeleton, TopicLabel } from './AssessmentUI'
 import { ExamPurchase } from './ExamPurchase'
 import { Badge, Button, Notice, ProgressBar } from './UI'
 
-export function ExamExperience({ kind, returnToStudy, catalog, placement, chapter, courses, setCourses, topic, setTopic, attempt, answers, setAnswers, index, setIndex, busy, error, remaining, start, submit, restart }: {
+export function ExamExperience({ kind, returnToStudy, catalog, placement, chapter, courses, setCourses, topic, setTopic, attempt, answers, setAnswers, index, setIndex, busy, timingPaused = false, error, remaining, start, submit, restart }: {
   kind: 'diagnostic' | 'practice' | 'simulator'; returnToStudy: string | null; catalog: { data: Curriculum | null; busy: boolean; error: string; reload: () => void };
   placement?: { exam: PlacementExam | null | undefined; busy: boolean; error: string; reload: () => void };
   chapter?: { id: string; title: string };
   courses: string[]; setCourses: (courses: string[]) => void; topic: string; setTopic: (topic: string) => void;
   attempt: ExamAttempt | null; answers: AnswerMap; setAnswers: Dispatch<SetStateAction<AnswerMap>>; index: number; setIndex: Dispatch<SetStateAction<number>>;
-  busy: boolean; error: string; remaining: number; start: () => void; submit: () => void; restart: () => void;
+  busy: boolean; timingPaused?: boolean; error: string; remaining: number; start: () => void; submit: () => void; restart: () => void;
 }) {
   const isDiagnostic = kind === 'diagnostic'
   const title = chapter ? `تمرین فصل: ${chapter.title}` : isDiagnostic ? 'آزمون تعیین سطح' : kind === 'practice' ? 'تمرین مبحث' : 'آزمون شبیه‌ساز'
@@ -87,12 +89,13 @@ export function ExamExperience({ kind, returnToStudy, catalog, placement, chapte
       <div className="assessment-session-head"><h1>{title}</h1><div className="cent-exam-status"><span>سؤال {index + 1} از {attempt.questions.length}</span><span className="assessment-timer" aria-label="زمان باقی‌مانده"><Clock3 size={18} aria-hidden="true"/><bdi dir="ltr">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</bdi></span></div></div>
       {error && <Notice tone="error" live="assertive">{error}</Notice>}
       <ProgressBar tone="action" label="پاسخ‌های آزمون" value={100 * Object.keys(answers).length / attempt.questions.length}/>
+      {timingPaused && remaining > 0 && <Notice tone="info">زمان آزمون متوقف است. با بازگشت به این پنجره و اتصال به سرور، آزمون ادامه می‌یابد.</Notice>}
       <div className="assessment-taking-layout"><nav className="assessment-question-map" aria-label="جابه‌جایی بین سؤال‌ها"><h2>سؤال‌های آزمون</h2><p>نشانه ✓ یعنی پاسخی انتخاب شده.</p><div className="cent-exam-dots">{attempt.questions.map((q, i) => <button aria-label={`سؤال ${i + 1}${answers[q.id] != null ? '، پاسخ انتخاب شده' : ''}`} aria-current={i === index ? 'step' : undefined} className={i === index ? 'active' : answers[q.id] != null ? 'answered' : ''} key={q.id} onClick={() => setIndex(i)}>{i + 1}{answers[q.id] != null && <Check size={12} aria-hidden="true"/>}</button>)}</div></nav>
         <section className="card sim-question" aria-labelledby="assessment-question-title"><div className="assessment-question-meta"><TopicLabel value={question.topic} curriculum={catalog.data}/><Badge>{({ easy: 'آسان', medium: 'متوسط', hard: 'سخت' })[question.difficulty] || '\u062a\u062e\u0645\u06cc\u0646 \u0646\u0634\u062f\u0647'}</Badge></div>
-          {passage && <section aria-label="متن مرتبط با سؤال" lang="en" dir="ltr">{passage.text.split(/\n\s*\n/).map((paragraph, i) => <p key={i}>{paragraph}</p>)}</section>}
-          {missingPassage ? <Notice tone="error" live="assertive">متن مرتبط با این سؤال دریافت نشده است. تمرین را دوباره بارگذاری کن.</Notice> : <><h2 ref={heading} tabIndex={-1} id="assessment-question-title" dir="auto">{question.text}</h2>{question.figureSvg && <img className="cent-question-figure" alt="شکل سؤال" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(question.figureSvg)}`}/>}
-          <div className="options-list" lang={attempt.contentContract === 'passage-v1' ? 'en' : undefined} dir={attempt.contentContract === 'passage-v1' ? 'ltr' : undefined} role="group" aria-labelledby="assessment-question-title">{question.options.map((option, i) => <button key={i} aria-pressed={answers[question.id] === i} disabled={busy || remaining <= 0} className={answers[question.id] === i ? 'selected' : ''} onClick={() => setAnswers(a => ({ ...a, [question.id]: i }))}><span>{attempt.contentContract === 'passage-v1' ? String.fromCharCode(65 + i) : ['الف', 'ب', 'ج', 'د', 'هـ', 'و'][i] || i + 1}</span><b dir="auto">{option}</b><Check aria-hidden="true"/></button>)}</div></>}
-          <div className="question-actions"><button className="button button-ghost" disabled={index <= 0} onClick={() => setIndex(i => i - 1)}>قبلی</button><button className="button button-ghost" onClick={() => setAnswers(a => ({ ...a, [question.id]: null }))}>پاک‌کردن پاسخ</button>{index < attempt.questions.length - 1 ? <button className="button button-secondary" onClick={() => setIndex(i => i + 1)}>بعدی</button> : <button className="button button-primary" disabled={busy || remaining <= 0} aria-busy={busy} onClick={submit}>{busy ? 'در حال ثبت…' : 'ثبت و دیدن نتیجه'}</button>}</div>
+          <ProtectedQuestions attemptId={attempt.id}>{passage && <section aria-label="متن مرتبط با سؤال" lang="en" dir="ltr">{passage.text.split(/\n\s*\n/).map((paragraph, i) => <p key={i}>{paragraph}</p>)}</section>}
+          {missingPassage ? <Notice tone="error" live="assertive">متن مرتبط با این سؤال دریافت نشده است. تمرین را دوباره بارگذاری کن.</Notice> : <><h2 ref={heading} tabIndex={-1} id="assessment-question-title" dir="auto">{question.text}</h2><QuestionFigure imageFile={question.imageFile} figureSvg={question.figureSvg}/>
+          <div className="options-list" lang={attempt.contentContract === 'passage-v1' ? 'en' : undefined} dir={attempt.contentContract === 'passage-v1' ? 'ltr' : undefined} role="group" aria-labelledby="assessment-question-title">{question.options.map((option, i) => <button key={i} aria-pressed={answers[question.id] === i} disabled={busy || timingPaused || remaining <= 0} className={answers[question.id] === i ? 'selected' : ''} onClick={() => setAnswers(a => ({ ...a, [question.id]: i }))}><span>{attempt.contentContract === 'passage-v1' ? String.fromCharCode(65 + i) : ['الف', 'ب', 'ج', 'د', 'هـ', 'و'][i] || i + 1}</span><b dir="auto">{option}</b><Check aria-hidden="true"/></button>)}</div></>}</ProtectedQuestions>
+          <div className="question-actions"><button className="button button-ghost" disabled={index <= 0} onClick={() => setIndex(i => i - 1)}>قبلی</button><button className="button button-ghost" disabled={timingPaused} onClick={() => setAnswers(a => ({ ...a, [question.id]: null }))}>پاک‌کردن پاسخ</button>{index < attempt.questions.length - 1 ? <button className="button button-secondary" onClick={() => setIndex(i => i + 1)}>بعدی</button> : <button className="button button-primary" disabled={busy || timingPaused || remaining <= 0} aria-busy={busy} onClick={submit}>{busy ? 'در حال ثبت…' : 'ثبت و دیدن نتیجه'}</button>}</div>
           {remaining <= 0 && <Notice tone="warning">زمان آزمون پایان یافته است. <button className="button button-ghost" onClick={restart}>آزمون تازه</button></Notice>}
         </section></div>
     </>}

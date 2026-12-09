@@ -54,8 +54,9 @@ try {
     const key = Object.keys(sessionStorage).find(k => k.startsWith('cent:exam:') && k.includes(':simulator:'))
     return JSON.parse(sessionStorage.getItem(key))
   })
-  await page.locator('.options-list button').nth(bank.find(q => q.id === saved.attempt.questions[0].id).correctAnswer).click()
-  await page.getByRole('button', { name: `سؤال ${saved.attempt.questions.length}`, exact: true }).click()
+  const attempt = await request(`/attempts/${saved.id}/resume`, learner.token)
+  await page.locator('.options-list button').nth(bank.find(q => q.id === attempt.questions[0].id).correctAnswer).click()
+  await page.getByRole('button', { name: `سؤال ${attempt.questions.length}`, exact: true }).click()
   let release
   const gate = new Promise(resolve => { release = resolve })
   let submissions = 0
@@ -68,13 +69,13 @@ try {
   release()
   await page.waitForURL('**/student/results/*')
   await page.locator('.assessment-result-summary').waitFor()
-  const outcome = await request(`/attempts/${saved.attempt.id}`, learner.token)
+  const outcome = await request(`/attempts/${attempt.id}`, learner.token)
   assert.equal(outcome.result.correct, 1)
   assert.equal(outcome.result.incorrect, 0)
-  assert.equal(outcome.result.unanswered, saved.attempt.questions.length - 1)
+  assert.equal(outcome.result.unanswered, attempt.questions.length - 1)
   assert.ok((await page.locator('.assessment-score-ring strong').innerText()).includes(String(outcome.result.percentage)))
   const study = '/student/study/11111111-1111-4111-8111-111111111111?page=2'
-  await page.goto(root + `/student/results/${saved.attempt.id}?returnTo=${encodeURIComponent(study)}`)
+  await page.goto(root + `/student/results/${attempt.id}?returnTo=${encodeURIComponent(study)}`)
   assert.ok((await page.getByRole('link', { name: 'بازگشت به مطالعه', exact: true }).getAttribute('href')).endsWith(study))
   assert.deepEqual(errors, [])
   writeFileSync(`docs/refinement/evidence/phase-5/simulator-${process.env.ITATEST_PHASE5_LABEL || 'development'}-result.json`, JSON.stringify({ success: true, checks: ['Existing mock-paid subscription enables actual simulator', 'Course change resets topic', 'Start failure retry retains exact request identity and configuration', 'Busy submission disables choices/action and sends one request', 'Real partial-answer server score and unanswered counts', 'Validated study return retained'], total: outcome.result.total, correct: outcome.result.correct, unanswered: outcome.result.unanswered, percentage: outcome.result.percentage, browserErrors: errors }, null, 2))
