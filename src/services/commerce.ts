@@ -1,7 +1,40 @@
-import { ApiError, cent, type Library } from './cent'
+import { ApiError, cent, centApiBase, type Library } from './cent'
 
 export const rial = (value: number) => `${new Intl.NumberFormat('fa-IR').format(value)} ریال`
 export const numberFa = (value: number) => new Intl.NumberFormat('fa-IR').format(value)
+
+export function openPaymentPage(url: URL) {
+  if (url.origin !== 'https://gateway.zibal.ir' || !/^\/start\/[1-9]\d{0,18}$/.test(url.pathname)) {
+    window.location.assign(url.href)
+    return
+  }
+  // Zibal checks the storefront origin. Keep the rest of the checkout URL private.
+  const link = document.createElement('a')
+  link.referrerPolicy = 'origin'
+  link.href = url.href
+  link.click()
+}
+
+export function zibalCallbackUrl(query: URLSearchParams, origin: string) {
+  const trackId = query.get('trackId') ?? ''
+  const orderId = query.get('orderId') ?? ''
+  if (!/^[1-9]\d{0,18}$/.test(trackId) || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(orderId)) return null
+  const url = new URL(`${centApiBase}/payments/zibal/callback`, origin)
+  url.search = new URLSearchParams({ trackId, orderId }).toString()
+  return url
+}
+
+export function paymentProviderLabel(provider: string) {
+  switch (provider) {
+    case 'NO_PAYMENT': return 'بدون پرداخت'
+    case 'MOCK': return 'پرداخت آزمایشی'
+    case 'SANDBOX': return 'زرین‌پال · محیط آزمایشی'
+    case 'ZARINPAL': return 'زرین‌پال'
+    case 'ZIBAL_SANDBOX': return 'زیبال · محیط آزمایشی'
+    case 'ZIBAL': return 'زیبال'
+    default: return 'اطلاعات روش پرداخت در دسترس نیست'
+  }
+}
 export function ownsTraining(library: Library | null, trainingId?: string | null) {
   return !!trainingId && !!library?.entitlements.some(e => e.kind === 'TRAINING' && e.trainingId === trainingId && !e.revokedAt && e.expiresAt === null)
 }

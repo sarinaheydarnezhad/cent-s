@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { BookOpen, Bookmark, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, CircleX, ClipboardList, Clock3, ReceiptText, ShoppingCart, Tag } from 'lucide-react'
 import { cent, dateFa, session, type Library, type PurchaseOrder } from '../services/cent'
-import { checkPayment, paymentFeedback } from '../services/commerce'
+import { checkPayment, paymentFeedback, zibalCallbackUrl } from '../services/commerce'
 import { useAppState } from '../state/AppState'
 import { useRemote } from '../components/CentUI'
 import { Badge, Button, EmptyState, Notice, Skeleton } from '../components/UI'
@@ -18,6 +18,16 @@ import { durationLabel, subjectsApi, subjectState, toman } from '../services/sub
 import { cartKey, cartQuoteKey, updateCourseCart } from '../state/courseCart'
 
 export { LibraryPage, NotesPage } from './ReadingLibrary'
+
+export function ZibalCallbackPage() {
+  const [query] = useSearchParams()
+  const callback = zibalCallbackUrl(query, window.location.origin)?.href
+  useEffect(() => { if (callback) window.location.replace(callback) }, [callback])
+  return <main className="commerce-result-page" dir="rtl">
+    {callback ? <Notice live="polite">در حال بررسی پرداخت زیبال…</Notice> :
+      <Notice tone="error" action={<Link to="/student/profile">سوابق خرید</Link>}>اطلاعات بازگشت از درگاه ناقص است.</Notice>}
+  </main>
+}
 
 function OrderReceipt({ order, library, failure, accessFailed }: {
   order: PurchaseOrder; library: Library | null; failure: unknown; accessFailed: boolean

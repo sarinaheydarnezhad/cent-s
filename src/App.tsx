@@ -8,7 +8,7 @@ import { ExamPage } from './pages/public/ExamPage'
 import { DiagnosticIntroPage } from './pages/public/DiagnosticIntroPage'
 import { LoginPage } from './pages/public/LoginPage'
 import { NotFoundPage } from './pages/public/NotFoundPage'
-import { AccountPage, CentCheckoutResult, LibraryPage, NotesPage } from './pages/CommercePages'
+import { AccountPage, CentCheckoutResult, LibraryPage, NotesPage, ZibalCallbackPage } from './pages/CommercePages'
 import { CheckoutPage, DevelopmentPaymentPage, SubjectCatalogPage } from './pages/SubjectCommercePages'
 import { StudyReader } from './pages/StudyReader'
 import { ReadinessPage } from './pages/ReadinessPage'
@@ -33,6 +33,7 @@ export default function App() {
       <Route path="/checkout/development" element={<DevelopmentPaymentPage/>}/>
       <Route path="/checkout/success" element={<CentCheckoutResult/>}/><Route path="/login" element={<LoginPage/>}/>
     </Route>
+    <Route path="/checkout/zibal-callback" element={<ZibalCallbackPage/>}/>
     <Route path="/diagnostic/test" element={<div className="student-space student-exam-workspace"><CentExamPage/></div>}/>
     <Route element={<ProtectedRoute role="STUDENT"/>}>
       <Route path="/student/mock-exams/before/:versionId" element={<MockBeforePage/>}/>

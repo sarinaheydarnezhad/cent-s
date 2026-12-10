@@ -1,7 +1,7 @@
 import { ArrowLeft, CreditCard, Layers3 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { dateFa, type Library, type PurchaseOrder } from '../services/cent'
-import { numberFa, ownsTraining, rial, subscriptionIntervals } from '../services/commerce'
+import { numberFa, ownsTraining, paymentProviderLabel, rial, subscriptionIntervals } from '../services/commerce'
 import { Badge, Button, EmptyState, Notice, Skeleton } from './UI'
 import { toman } from '../services/subjects'
 
@@ -22,7 +22,7 @@ export function SubscriptionSummary({ library }: { library: Library }) {
   </section>
 }
 export function OrderSummary({ order }: { order: PurchaseOrder }) {
-  return <dl className="commerce-order-facts"><div><dt>نوع خرید</dt><dd>{order.kind === 'TRAINING' ? 'آموزش تکی' : order.kind === 'SUBSCRIPTION' ? 'اشتراک مطالعه' : order.kind === 'EXAM_ATTEMPT' ? 'یک بار شرکت در آزمون' : 'خرید آموزشی'}{order.durationDays ? ` · ${numberFa(order.durationDays)} روز` : ''}</dd></div><div><dt>مبلغ سفارش</dt><dd>{rial(order.provider === 'NO_PAYMENT' ? 0 : order.amountRial)}</dd></div><div><dt>تاریخ سفارش</dt><dd>{dateFa(order.createdAt)}</dd></div><div><dt>روش پرداخت</dt><dd>{order.provider === 'NO_PAYMENT' ? 'بدون پرداخت' : order.provider === 'MOCK' ? 'پرداخت آزمایشی' : order.provider === 'SANDBOX' ? 'زرین‌پال · محیط آزمایشی' : order.provider === 'ZARINPAL' ? 'زرین‌پال' : 'اطلاعات روش پرداخت در دسترس نیست'}</dd></div><div><dt>شناسه سفارش</dt><dd><bdi className="commerce-reference">{order.id}</bdi></dd></div>{order.reference && <div><dt>کد پیگیری پرداخت</dt><dd><bdi className="commerce-reference">{order.reference}</bdi></dd></div>}</dl>
+  return <dl className="commerce-order-facts"><div><dt>نوع خرید</dt><dd>{order.kind === 'TRAINING' ? 'آموزش تکی' : order.kind === 'SUBSCRIPTION' ? 'اشتراک مطالعه' : order.kind === 'EXAM_ATTEMPT' ? 'یک بار شرکت در آزمون' : 'خرید آموزشی'}{order.durationDays ? ` · ${numberFa(order.durationDays)} روز` : ''}</dd></div><div><dt>مبلغ سفارش</dt><dd>{rial(order.provider === 'NO_PAYMENT' ? 0 : order.amountRial)}</dd></div><div><dt>تاریخ سفارش</dt><dd>{dateFa(order.createdAt)}</dd></div><div><dt>روش پرداخت</dt><dd>{paymentProviderLabel(order.provider)}</dd></div><div><dt>شناسه سفارش</dt><dd><bdi className="commerce-reference">{order.id}</bdi></dd></div>{order.reference && <div><dt>کد پیگیری پرداخت</dt><dd><bdi className="commerce-reference">{order.reference}</bdi></dd></div>}</dl>
 }
 export function OrderHistory({ orders, library }: { orders: PurchaseOrder[]; library: Library | null }) {
   if (!orders.length) return <EmptyState title="هنوز خریدی ثبت نکرده‌ای" description="سفارش‌ها و وضعیت پرداختت اینجا نمایش داده می‌شن." action={<Link className="button button-secondary" to="/package">دیدن منابع آموزشی</Link>}/>

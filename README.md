@@ -39,8 +39,8 @@ See [AUTHENTICATION.md](AUTHENTICATION.md) for configuration, API contracts, sec
 - A `TRAINING` product grants permanent online access to one training after verified payment.
 - A `SUBSCRIPTION` product grants a configured number of days of access to trainings marked as included, plus simulator practice. Renewals extend the current end date. There is no automatic bank debit.
 - Access is checked by the backend on every page request. Saved notes remain readable after a subscription expires; editing a lesson's notes requires access to that lesson.
-- Prices are stored and sent to Zarinpal in **rials**; the storefront displays **tomans**.
-- Real checkout requires server-side Zarinpal configuration. Development mock payments require both the Development environment and an explicit server flag. Sandbox and mock revenue are excluded from live revenue.
+- Prices are stored and sent to the payment gateway in **rials**. The storefront displays **tomans**.
+- Zibal needs the storefront origin for payment and returns to `/checkout/zibal-callback`, which forwards to the configured Cent API. Deploy this route before selecting Zibal on the API. Merchant credentials belong in the backend environment. Sandbox and mock revenue are excluded from live revenue.
 
 ## Uploading and reading lesson files
 

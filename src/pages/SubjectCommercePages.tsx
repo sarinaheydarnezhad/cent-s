@@ -9,7 +9,7 @@ import { Badge, Button, Card, Notice, Skeleton } from '../components/UI'
 import { PanelPageHeader } from '../components/PanelPageHeader'
 import { CourseIcon } from '../components/CourseIcon'
 import { DiscountCodeForm } from '../components/DiscountCodeForm'
-import { hasCoursePurchase } from '../services/commerce'
+import { hasCoursePurchase, openPaymentPage } from '../services/commerce'
 import { CommerceLoading } from '../components/CommerceUI'
 import { CoursePurchaseOptions, PlanPrice } from '../components/CoursePurchaseOptions'
 import { cartHash, cartKey, useAddToCourseCart, useCourseCart } from '../state/courseCart'
@@ -214,7 +214,7 @@ export function SubjectCheckoutPage() {
       }
       const url = new URL(response.redirectUrl)
       if (url.origin === location.origin) navigate(url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ''), '') + url.search)
-      else location.assign(url.href)
+      else openPaymentPage(url)
     } catch (e) { respectRetryAfter(e); setError(e instanceof Error ? e.message : 'نتیجهٔ درخواست مشخص نیست؛ همین خرید را دوباره بررسی کن.') }
     finally { submitting.current = false; setBusy(false) }
   }
