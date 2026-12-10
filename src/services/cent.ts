@@ -1,6 +1,7 @@
 import type { AIAnalysis, DiagnosticResult, SessionUser } from '../types'
 
 export interface Training { id: string; title: string; description: string; includedInSubscription: boolean; published: boolean }
+export interface StudyGoal { dailyPages: number; studyDays: number[]; examDate: string | null }
 export interface StudyDocument { id: string; trainingId: string; sourceId?: string | null; courseCode?: string; title: string; pageCount: number; sortOrder: number; published?: boolean }
 export interface StudyNote { id: string; documentId: string; documentTitle?: string; page: number; anchorY: number; anchorJson?: string | null; body: string; revision: number; updatedAt: string }
 export interface StudyProgress { documentId: string; lastPage: number; furthestPage: number; updatedAt: string }
@@ -126,6 +127,8 @@ async function loadCurriculum(): Promise<Curriculum> {
 }
 export const cent = {
   me: () => centRequest<SessionUser>('/me'),
+  studyGoal: () => centRequest<StudyGoal>('/me/study-goal'),
+  saveStudyGoal: (goal: StudyGoal) => centRequest<StudyGoal>('/me/study-goal', { method: 'PUT', body: JSON.stringify(goal) }),
   updateName: (name: string) => centRequest<SessionUser>('/me', {
     method: 'PATCH', body: JSON.stringify({ name }), signal: AbortSignal.timeout(15_000),
   }),

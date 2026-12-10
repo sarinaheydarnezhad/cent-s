@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { BookOpen, BriefcaseBusiness, CalendarDays, ChevronLeft, CreditCard, Info, Layers, PillBottle, Settings, ShoppingCart, Tag } from 'lucide-react'
+import { BookOpen, BriefcaseBusiness, CalendarDays, CheckCircle2, ChevronLeft, CreditCard, Info, Layers, PillBottle, Settings, ShoppingCart, Tag } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { cent, courseTitle, dateFa, session } from '../services/cent'
 import { subjectsApi, subjectState, toman, durationLabel, type SubjectQuote } from '../services/subjects'
@@ -284,12 +284,16 @@ export function SubjectAccessList() {
       <Link className="button button-secondary" to="/package">انتخاب درس یا تمدید<ChevronLeft size={17} aria-hidden="true"/></Link>
     </header>
     <CommerceLoading {...remote} retry={remote.reload}/>
+    {!remote.busy && !remote.error && !!remote.data?.length && <div className="student-profile-access-summary">
+      <CheckCircle2 size={19} aria-hidden="true"/>
+      <span>{new Set(remote.data.filter(item => subjectState(item, now) === 'فعال').map(item => item.subjectId)).size.toLocaleString('fa-IR')} درس با دسترسی فعال داری؛ اعتبار هر درس رو در فهرست زیر ببین.</span>
+    </div>}
     {!remote.busy && !remote.error && !remote.data?.length && <p className="student-profile-empty">هنوز دسترسی درسی ثبت نشده.</p>}
     {!!remote.data?.length && <ul className="commerce-intervals student-profile-access">
       {remote.data.map(a => {
         const status = subjectState(a, now)
         return <li key={a.id}>
-          <div className="student-profile-course-title"><strong>{courseTitle(courses.data, a.subjectId)}</strong><Badge tone={status === 'فعال' ? 'success' : 'neutral'}>{status}</Badge></div>
+          <div className="student-profile-course-title"><strong><CourseIcon code={a.subjectId}/>{courseTitle(courses.data, a.subjectId)}</strong><Badge tone={status === 'فعال' ? 'success' : 'neutral'}>{status}</Badge></div>
           <span className="student-profile-course-dates">{dateFa(a.startsAt)} {a.expiresAt ? 'تا ' + dateFa(a.expiresAt) : '· دسترسی دائمی'}</span>
         </li>
       })}

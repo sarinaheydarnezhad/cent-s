@@ -2,19 +2,19 @@ import { IdentitySettings } from '../components/IdentitySettings'
 import { AppearanceControl } from '../components/AppearanceControl'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
-import { BookOpen, Bookmark, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, CircleUserRound, CircleX, ClipboardList, Clock3, ReceiptText, ShoppingCart, Tag } from 'lucide-react'
+import { BookOpen, Bookmark, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, CircleX, ClipboardList, Clock3, ReceiptText, ShoppingCart, Tag } from 'lucide-react'
 import { cent, dateFa, session, type Library, type PurchaseOrder } from '../services/cent'
 import { checkPayment, paymentFeedback } from '../services/commerce'
 import { useAppState } from '../state/AppState'
 import { useRemote } from '../components/CentUI'
 import { Badge, Button, EmptyState, Notice, Skeleton } from '../components/UI'
-import { StudentPageHeader } from '../components/StudentPageHeader'
+import { ProfileStudyGoal } from '../components/ProfileStudyGoal'
 import { PanelPageHeader } from '../components/PanelPageHeader'
 import { CommerceLoading, OrderSummary, SubscriptionSummary, OrderHistory } from '../components/CommerceUI'
 import { useCommerceAccess } from '../services/useCommerceAccess'
 import { usePaymentCooldown } from '../services/usePaymentCooldown'
 import { SubjectAccessList } from './SubjectCommercePages'
-import { durationLabel, subjectsApi, toman } from '../services/subjects'
+import { durationLabel, subjectsApi, subjectState, toman } from '../services/subjects'
 import { cartKey, cartQuoteKey, updateCourseCart } from '../state/courseCart'
 
 export { LibraryPage, NotesPage } from './ReadingLibrary'
@@ -150,19 +150,41 @@ export function AccountPage() {
   const { user } = useAppState()
   const access = useCommerceAccess()
   const remote = useRemote(cent.orders)
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const activeAccess = access.library?.subjectAccess?.filter(grant => subjectState({ ...grant, id: '', orderId: '' }, now) === 'فعال')
+  const activeCount = new Set(activeAccess?.map(grant => grant.subjectId)).size
+  const expiresAt = activeAccess?.flatMap(grant => grant.expiresAt ? [grant.expiresAt] : []).sort()[0]
   return <div className="commerce-account student-profile">
-    <StudentPageHeader title="حساب کاربری من" description={user?.name && <bdi>{user.name}</bdi>} icon={CircleUserRound}>
-      <AppearanceControl/>
-      <Link className="button button-secondary" to="/student/content"><BookOpen size={18} aria-hidden="true"/>کتابخانهٔ من</Link>
-      <Link className="button button-secondary" to="/student/mock-exams"><ClipboardList size={18} aria-hidden="true"/>آزمون‌های من</Link>
-    </StudentPageHeader>
-    <IdentitySettings/>
-    <div className="student-profile-ledger">
-      <div className="student-profile-access-column">
+    <header className="student-profile-hero">
+      <div className="student-profile-avatar" aria-hidden="true">{user?.name?.trim().slice(0, 1) || 'م'}</div>
+      <div className="student-profile-intro">
+        <span className="eyebrow">حساب کاربری من</span>
+        <h1>{user?.name || 'پروفایل من'}</h1>
+        {user?.phone && <p><bdi dir="ltr">{user.phone}</bdi></p>}
+        {!access.busy && !access.error && access.library && <div className="student-profile-meta">
+          <Badge tone="learning">{activeCount.toLocaleString('fa-IR')} درس فعال</Badge>
+          {!!activeCount && <Badge tone="neutral">{expiresAt ? 'اولین پایان اعتبار: ' + dateFa(expiresAt) : 'دسترسی دائمی'}</Badge>}
+        </div>}
+      </div>
+      <div className="student-profile-hero-actions">
+        <Link className="button button-secondary" to="/student/mock-exams"><ClipboardList size={18} aria-hidden="true"/>آزمون‌های من</Link>
+        <Link className="button button-secondary" to="/student/content"><BookOpen size={18} aria-hidden="true"/>کتابخانهٔ من</Link>
+        <AppearanceControl/>
+      </div>
+    </header>
+    <div className="student-profile-columns">
+      <div className="student-profile-main-column">
+        {user && <ProfileStudyGoal key={user.id} library={access.busy || access.error ? null : access.library}/>}
         <SubjectAccessList/>
         <CommerceLoading {...access} retry={access.reload}/>
         {access.library?.entitlements.some(e => e.kind === 'SUBSCRIPTION') && <SubscriptionSummary library={access.library}/>}
       </div>
+      <div className="student-profile-side-column">
+      <IdentitySettings/>
       <section className="student-profile-panel" aria-labelledby="student-order-history">
         <header className="student-profile-section-heading">
           <span className="student-profile-icon" data-color="clay"><ReceiptText size={22} aria-hidden="true"/></span>
@@ -171,6 +193,7 @@ export function AccountPage() {
         <CommerceLoading {...remote} retry={remote.reload}/>
         {remote.data && !remote.busy && !remote.error && <OrderHistory orders={remote.data} library={access.error || access.busy ? null : access.library}/>}
       </section>
+      </div>
     </div>
   </div>
 }

@@ -13,6 +13,7 @@ export function IdentitySettings() {
   const [busy, setBusy] = useState(false)
   const [method, setMethod] = useState<'phone'>()
   const [linked, setLinked] = useState(false)
+  const [nameDraft, setNameDraft] = useState<string | null>(null)
   const [nameStatus, setNameStatus] = useState<{ error: boolean; message: string }>()
   useEffect(() => {
     if (!nameStatus || nameStatus.error) return
@@ -52,6 +53,7 @@ export function IdentitySettings() {
     setNameStatus(undefined)
     try {
       await updateName(name)
+      setNameDraft(null)
       setNameStatus({ error: false, message: 'نامت ذخیره شد.' })
     } catch (error) {
       setNameStatus({ error: true, message: error instanceof ApiError ? error.message : 'ذخیره نام ممکن نشد. دوباره تلاش کنید.' })
@@ -70,8 +72,8 @@ export function IdentitySettings() {
         <h2 id="personal-details-title">اطلاعات شخصی</h2>
       </header>
       <form className="cent-form" onSubmit={saveName}>
-        <InputField key={user.name} label="نام و نام خانوادگی" name="name" defaultValue={user.name} autoComplete="name" maxLength={120} required disabled={busy}/>
-        <Button type="submit" disabled={busy}>ذخیره نام</Button>
+        <InputField label="نام و نام خانوادگی" name="name" value={nameDraft ?? user.name} onChange={event => setNameDraft(event.target.value)} autoComplete="name" maxLength={120} required disabled={busy}/>
+        <Button type="submit" disabled={busy || !(nameDraft ?? user.name).trim() || (nameDraft ?? user.name).trim() === user.name}>ذخیره نام</Button>
         {nameStatus?.error && <Notice tone="error" live="assertive">{nameStatus.message}</Notice>}
       </form>
     </section>
