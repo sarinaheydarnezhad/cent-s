@@ -116,7 +116,7 @@ try {
   assert.equal(await page.getByRole('link', { name: 'شروع ارزیابی سطح' }).count(), 0)
   assert.equal(await page.getByText('تمرین نشده', { exact: true }).count(), 2)
   await page.getByRole('link', { name: 'تمرین: پایه‌های محاسباتی', exact: true }).click(); await settle()
-  assert.equal(await page.getByRole('combobox').count(), 0)
+  assert.equal(await page.getByRole('combobox').count(), 3)
   await page.getByRole('button', { name: 'شروع آزمون', exact: true }).click()
   await page.getByRole('button', { name: /چهار/ }).click()
   await page.getByRole('button', { name: 'ثبت و دیدن نتیجه' }).click(); await settle()

@@ -49,6 +49,19 @@ describe('course reading progress', () => {
 })
 
 describe('purchased student studies', () => {
+  it('keeps canonical practice chapters without a study document and counts direct chapter questions', () => {
+    const data: Curriculum = { ...curriculum,
+      chapters: [...curriculum.chapters,
+        { id: 'canonical', courseCode: 'math', title: 'اعداد و عبارت‌های جبری', sourceId: 'practice-source', practiceOnly: true, questionCount: 68 }],
+    }
+    const purchased = purchasedCurriculum(data, { ...library, subjectAccess: [{ ...grant, subjectId: 'math' }] }, now)
+    const report = chapterPracticeReport(purchased, ['canonical'])
+    expect(report[0].chapters.map(c => c.id)).toEqual(['canonical'])
+    expect(report[0].chapters[0].questionCount).toBe(68)
+    expect(report[0].chapters[0].title).toBe('فصل ۱: اعداد و عبارت‌های جبری')
+    expect(report[0].totalChapters).toBe(1)
+    expect(report[0].progressPercentage).toBe(100)
+  })
   it('connects each purchased course to its published uploaded lessons even without source IDs', () => {
     const uploaded = { ...curriculum, documents: [
       { ...curriculum.documents[0], id: 'later', sourceId: null, title: 'Published later lesson', sortOrder: 2 },

@@ -1,3 +1,4 @@
+import { PracticeScopePicker } from './PracticeScopePicker'
 import { ProtectedQuestions } from './ProtectedQuestions'
 import { QuestionFigure } from './QuestionFigure'
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
@@ -10,10 +11,11 @@ import { AssessmentHero, AssessmentSkeleton, TopicLabel } from './AssessmentUI'
 import { ExamPurchase } from './ExamPurchase'
 import { Badge, Button, Notice, ProgressBar } from './UI'
 
-export function ExamExperience({ kind, returnToStudy, catalog, placement, chapter, courses, setCourses, topic, setTopic, attempt, answers, setAnswers, index, setIndex, busy, timingPaused = false, error, remaining, start, submit, restart }: {
+export function ExamExperience({ kind, returnToStudy, catalog, placement, chapter, setChapter, courses, setCourses, topic, setTopic, attempt, answers, setAnswers, index, setIndex, busy, timingPaused = false, error, remaining, start, submit, restart }: {
   kind: 'diagnostic' | 'practice' | 'simulator'; returnToStudy: string | null; catalog: { data: Curriculum | null; busy: boolean; error: string; reload: () => void };
   placement?: { exam: PlacementExam | null | undefined; busy: boolean; error: string; reload: () => void };
   chapter?: { id: string; title: string };
+  setChapter?: (chapter: string) => void;
   courses: string[]; setCourses: (courses: string[]) => void; topic: string; setTopic: (topic: string) => void;
   attempt: ExamAttempt | null; answers: AnswerMap; setAnswers: Dispatch<SetStateAction<AnswerMap>>; index: number; setIndex: Dispatch<SetStateAction<number>>;
   busy: boolean; timingPaused?: boolean; error: string; remaining: number; start: () => void; submit: () => void; restart: () => void;
@@ -40,7 +42,7 @@ export function ExamExperience({ kind, returnToStudy, catalog, placement, chapte
       {error && <Notice tone="error" live="assertive">{error}</Notice>}
       <section className="card assessment-setup"><div><h2>{placementExam?.title || 'با آرامش شروع کن'}</h2>
         <div className="assessment-config">
-          {chapter ? <p>{catalog.data?.courses.find(c => c.code === course)?.title} · {chapter.title}</p> : isDiagnostic ? placementExam && <fieldset className="assessment-course-picker" disabled={busy}>
+          {kind === 'practice' && setChapter ? <PracticeScopePicker curriculum={catalog.data} course={course} chapter={chapter?.id || ''} topic={topic} busy={busy} setCourses={setCourses} setChapter={setChapter} setTopic={setTopic}/> : chapter ? <p>{catalog.data?.courses.find(c => c.code === course)?.title} · {chapter.title}</p> : isDiagnostic ? placementExam && <fieldset className="assessment-course-picker" disabled={busy}>
             <legend>درس‌ها</legend>
             <Button size="small" variant={courses.length ? 'secondary' : 'primary'} aria-pressed={!courses.length}
               onClick={() => setCourses([])}>همه درس‌ها</Button>
@@ -75,7 +77,7 @@ export function ExamExperience({ kind, returnToStudy, catalog, placement, chapte
             : <Notice>{placementExam.subscriptionOnly ? 'برای شروع این آزمون به اشتراک فعال نیاز داری.' : 'شروع آزمون در حال حاضر در دسترس نیست.'}</Notice>)}
         </> : <>
           {catalog.busy ? <AssessmentSkeleton label="در حال دریافت گزینه‌های آزمون…"/> : <LoadState {...catalog} retry={catalog.reload}/>}
-          <button className="button button-primary" disabled={busy} aria-busy={busy} onClick={start}>{busy ? 'در حال آماده‌سازی…' : 'شروع آزمون'}</button>
+          <button className="button button-primary" disabled={busy || kind === 'practice' && !!setChapter && (!course || !chapter || catalog.busy || !!catalog.error)} aria-busy={busy} onClick={start}>{busy ? 'در حال آماده‌سازی…' : 'شروع آزمون'}</button>
         </>}
       </div><aside className="assessment-instructions"><h3>پیش از شروع</h3>
         {isDiagnostic ? placementExam && <>

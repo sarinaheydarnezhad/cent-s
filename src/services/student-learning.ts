@@ -1,3 +1,4 @@
+import { chapterTitle, practiceChapters } from './practice-scope'
 import { ApiError, cent, type Curriculum, type Library, type MasteryReport } from './cent'
 
 function purchasedCourses(curriculum: Curriculum, library: Library, now: number) {
@@ -17,7 +18,7 @@ export function purchasedCurriculum(curriculum: Curriculum, library: Library, no
     ? codes.has(document.courseCode) : trainingIds.has(document.trainingId)))
   const sources = new Set(documents.map(document => document.sourceId).filter(Boolean))
   const chapters = curriculum.chapters.filter(chapter => codes.has(chapter.courseCode) &&
-    (!chapter.sourceId || sources.has(chapter.sourceId)))
+    (chapter.practiceOnly || !chapter.sourceId || sources.has(chapter.sourceId)))
   const chapterIds = new Set(chapters.map(chapter => chapter.id))
   return {
     ...curriculum,
@@ -60,9 +61,10 @@ export function chapterPracticeReport(curriculum: Curriculum, practiced: string[
     const documents = curriculum.documents.filter(document => document.published !== false && (document.courseCode
       ? document.courseCode === course.code : document.trainingId === course.trainingId))
       .sort((a, b) => a.sortOrder - b.sortOrder)
-    const chapters = curriculum.chapters.filter(chapter => chapter.courseCode === course.code)
-      .map(chapter => ({ ...chapter, practiced: completed.has(chapter.id),
-        questionCount: curriculum.topics.filter(topic => topic.chapterId === chapter.id).reduce((sum, topic) => sum + topic.questionCount, 0) }))
+    const chapters = practiceChapters(curriculum, course.code)
+      .map((chapter, index) => ({ ...chapter, title: chapter.practiceOnly ? chapterTitle(chapter.title, index + 1) : chapter.title,
+        practiced: completed.has(chapter.id),
+        questionCount: chapter.questionCount ?? curriculum.topics.filter(topic => topic.chapterId === chapter.id).reduce((sum, topic) => sum + topic.questionCount, 0) }))
     const practicedChapters = chapters.filter(chapter => chapter.practiced).length
     return { ...course, documents, chapters, practicedChapters, totalChapters: chapters.length,
       progressPercentage: chapters.length ? Math.round(100 * practicedChapters / chapters.length) : 0 }
