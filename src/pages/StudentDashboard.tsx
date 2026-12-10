@@ -35,7 +35,6 @@ export function StudentDashboard() {
   const analysis = assessment.data?.outcome.analysis
   const guidance = analysis && recommendationText(analysis.suggestedNextStep, curriculum.data)
   const priorities = analysis?.priorityTopics.map(value => ({ value, ...recommendationText(value, curriculum.data), topic: recommendationTopic(value, curriculum.data) })) || []
-  const unmapped = [...new Set([...(guidance?.unresolved || []), ...priorities.flatMap(value => value.unresolved)])]
   const resources = library.data?.documents.slice(0, 2) || []
   const notes = library.data?.notes.reduce((sum, note) => sum + note.count, 0)
   const firstName = user?.name.trim().split(/\s+/)[0]
@@ -72,7 +71,6 @@ export function StudentDashboard() {
           {analysis.status === 'FAILED' && <Notice tone="warning">راهنمایی این نتیجه کامل نشده. نتیجه ثبت‌شده‌ات رو می‌تونی در بخش «آخرین نتیجه من» ببینی.</Notice>}
           {guidance?.text && !guidance.unresolved.length ? <p dir="auto">{guidance.text}</p> : !guidance?.text ? <p>برای این نتیجه، پیشنهاد متنی در دسترس نیست. می‌تونی جزئیات نتیجه‌ات رو ببینی.</p> : null}
           <div className="student-priority-list">{priorities.map(priority => priority.topic ? <Link key={priority.value} to={`/student/practice?course=${priority.topic.courseCode}&topic=${priority.topic.id}`}><BookOpen size={18} aria-hidden="true"/><span dir="auto">{priority.text}</span><ChevronLeft size={16} aria-hidden="true"/></Link> : !priority.unresolved.length ? <span key={priority.value} dir="auto">{priority.text}</span> : null)}</div>
-          {unmapped.length > 0 && <div className="student-mapping-note"><p>{curriculum.busy ? 'داریم نام مباحث پیشنهادی رو دریافت می‌کنیم.' : 'نام بعضی مباحث پیشنهادی فعلاً در دسترس نیست؛ می‌تونی از کتابخانه به مطالعه ادامه بدی.'}</p><details><summary>جزئیات مباحث نامشخص</summary><p>شناسه‌های اصلی برای پیگیری:</p>{unmapped.map(code => <bdi key={code} dir="ltr">{code} </bdi>)}{guidance?.unresolved.length ? <p dir="auto">{guidance.text}</p> : null}</details></div>}
           <Link className="button button-primary" to="/student/content">رفتن به مطالعه <ArrowLeft size={17} aria-hidden="true"/></Link>
         </> : <><h3>از شناخت مسیرت شروع کن</h3><p>با ارزیابی سطح، مباحثی رو که به مرور نیاز دارن بشناس و قدم بعدی‌ات رو پیدا کن.</p><Link className="button button-primary" to="/diagnostic/test">شروع ارزیابی سطح <ArrowLeft size={17} aria-hidden="true"/></Link></>}
       </Card>

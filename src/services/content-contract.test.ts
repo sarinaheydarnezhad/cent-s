@@ -36,6 +36,15 @@ describe('content contract selection', () => {
     await cent.startExam('diagnostic', 'request', ['math', 'physics'], undefined, 'custom-version')
     expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({
       kind: 'diagnostic', requestId: 'request', courses: ['math', 'physics'], versionId: 'custom-version',
+      pauseWhenAway: true,
+    })
+  })
+  it('uses versioned practice for a chapter with only direct chapter questions', async () => {
+    const fetcher = mockFetch()
+    await cent.startExam('practice', 'request', 'biology', undefined, undefined, 'biology-chapter')
+    expect(JSON.parse(fetcher.mock.calls.at(-1)![1].body)).toEqual({
+      kind: 'practice', requestId: 'request', course: 'biology', chapterId: 'biology-chapter',
+      contentContract: 'passage-v1', pauseWhenAway: true,
     })
   })
   it('routes topic assessments to Practice and course placement to the placement exam', () => {

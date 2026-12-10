@@ -33,7 +33,7 @@ export function courseTitle(directory: CourseDirectory | null, code: string) {
   return directory?.courses.find(course => course.code === code)?.title ?? code
 }
 
-export interface Curriculum { syllabusRevisionId?: string | null; courses: { code: string; title: string; trainingId: string; supportsLegacyAssessment?: boolean; sampleFileName?: string | null }[]; chapters: { id: string; title: string; courseCode: string; sourceId?: string }[]; topics: { id: string; chapterId: string; courseCode: string; title: string; questionCount: number; contentContract?: 'passage-v1' | null }[]; documents: StudyDocument[] }
+export interface Curriculum { syllabusRevisionId?: string | null; courses: { code: string; title: string; trainingId: string; supportsLegacyAssessment?: boolean; sampleFileName?: string | null }[]; chapters: { id: string; title: string; courseCode: string; sourceId?: string; sortOrder?: number; questionCount?: number; practiceOnly?: boolean }[]; topics: { id: string; chapterId: string; courseCode: string; title: string; questionCount: number; contentContract?: 'passage-v1' | null; practiceOnly?: boolean }[]; documents: StudyDocument[] }
 export interface MasteryTopic { id: string; chapterId: string; title: string; evidenceQuestions: number; availableQuestions: number; accuracyPercentage: number | null; masteryPercentage: number | null; status: string }
 export interface MasteryReport { courses: { code: string; title: string; totalTopics: number; assessedTopics: number; coveragePercentage: number; confirmedProgressPercentage: number; assessedAccuracyPercentage: number | null; topics: MasteryTopic[] }[] }
 export interface SourceSection { id: string; topicId: string | null; heading: string; sortOrder: number; text: string; pilotHtml?: string | null; delivery?: string | null; pilot?: boolean; contentRevision?: string; watermark?: string; assets?: { id: string; mime: string; alt: string }[]; findings?: string[]; subject?: string }
@@ -159,7 +159,7 @@ export const cent = {
     const course = typeof courseSelection === 'string' ? courseSelection : undefined
     const courses = Array.isArray(courseSelection) ? courseSelection : undefined
     const curriculum = kind === 'practice' ? await loadCurriculum() : null
-    const passageAware = curriculum?.topics.some(t => (!course || t.courseCode === course) && (!topicId || t.id === topicId) && (!chapterId || t.chapterId === chapterId) && t.contentContract === 'passage-v1')
+    const passageAware = !!chapterId || curriculum?.topics.some(t => (!course || t.courseCode === course) && (!topicId || t.id === topicId) && (!chapterId || t.chapterId === chapterId) && t.contentContract === 'passage-v1')
     return post<ExamAttempt>('/attempts/', { kind, requestId, course, courses, topicId, versionId, chapterId, pauseWhenAway: true, ...(passageAware ? { contentContract: 'passage-v1' } : {}) })
   },
   submitExam: (id: string, answers: Record<string, number | null>) => post<ExamOutcome>(`/attempts/${id}/submit`, { answers }),

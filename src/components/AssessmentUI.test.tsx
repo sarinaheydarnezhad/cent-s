@@ -76,7 +76,9 @@ describe('assessment presentation boundaries', () => {
     expect(html).not.toContain('math:unknown')
     expect(html).not.toContain('topic:unknown')
     expect(html).toContain('راهنمایی این نتیجه کامل نشده')
-    expect(html).toContain('نام مبحث در دسترس نیست')
+    expect(html).not.toContain('نام مبحث در دسترس نیست')
+    expect(html).not.toContain('نام بعضی مباحث')
+    expect(html).toContain('برای ادامه، یک درس از کتابخانه انتخاب کن')
   })
   it('pairs a supplied ring with visible percentage and its correct-answer meaning', () => {
     const html = renderToStaticMarkup(<ResultRing value={37.5}/>)
