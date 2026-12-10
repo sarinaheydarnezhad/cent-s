@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CreditCard } from 'lucide-react'
 import { session } from '../services/cent'
+import { openPaymentPage } from '../services/commerce'
 import { mockExams, type ExamDiscount } from '../services/mock-exams'
 import { toman } from '../services/subjects'
 import { DiscountCodeForm } from './DiscountCodeForm'
@@ -39,7 +40,7 @@ export function ExamPurchase({ examId, priceRial, noPayment = false, onPaying }:
       const order = await mockExams.checkout(examId, applied)
       if (session.get() !== token) return
       if (order.provider === 'NO_PAYMENT') navigate(`/checkout/success?order=${order.id}`)
-      else window.location.assign(order.redirectUrl)
+      else openPaymentPage(new URL(order.redirectUrl))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'ورود به درگاه پرداخت ممکن نشد.')
     } finally { submitting.current = false; setPaying(false); onPaying?.(false) }
