@@ -1,0 +1,6 @@
+Generated with the built-in image_gen tool.
+Asset: public/images/student-profile-watercolor.webp
+Transparent background; converted to WebP for the website.
+
+Final prompt:
+Use case: illustration-story. Asset: a decorative illustration for Itatest's student profile banner, displayed below the banner buttons in a calm Persian study dashboard. Create a refined hand-drawn graphite pencil and watercolor vignette: an open study notebook with blank pages, two softly stacked books, a slender pencil, and a small olive sprig, with a distant understated Italian arch silhouette suggesting a student's journey toward studying in Italy. Wide horizontal composition, about 2.5:1, all objects clustered into a single coherent small still life. Visible delicate pencil strokes, airy translucent watercolor washes, organic edges. Brand palette: muted deep teal, sage green, warm ivory, very restrained terracotta accents. Quiet, mature editorial illustration, light and uncluttered; not cartoon icons, no heavy outlines, no gradients or 3D rendering. Genuine transparent background outside the painted vignette, including soft translucent wash edges, for both light and dark UI. No text, letters, labels, logos or watermark. Leave modest transparent padding around the silhouette.

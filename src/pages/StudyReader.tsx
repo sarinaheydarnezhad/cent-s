@@ -38,6 +38,7 @@ function Reader({ id }: { id: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const pendingNoteAnchor = useRef<{ page: number; y: number } | null>(null)
   const initializedLesson = useRef(false)
+  const pendingProgressSave = useRef<(() => void) | null>(null)
   const newNoteId = useRef<string>(crypto.randomUUID())
   const pageStage = useRef<HTMLDivElement>(null)
   const draftKeyPrefix = `cent:draft:${user?.id}:${id}:`
@@ -149,10 +150,31 @@ function Reader({ id }: { id: string }) {
     return () => { disposed = true; controller.abort(); if (url) URL.revokeObjectURL(url) }
   }, [id, page, watermark, retryPage, sourceId, originalFile])
 
+  useEffect(() => () => {
+    pendingProgressSave.current?.()
+    pendingProgressSave.current = null
+  }, [id, page])
+
   useEffect(() => {
-    if (!page || pageBusy || pageError) return
-    const timer = window.setTimeout(() => { void cent.progress(id, page).catch(() => setSaveState('محل مطالعه ذخیره نشد؛ اتصال را بررسی کنید.')) }, 1200)
-    return () => window.clearTimeout(timer)
+    if (!page || pageBusy || pageError) { pendingProgressSave.current = null; return }
+    let active = true
+    let saved = false
+    const savePosition = () => {
+      if (saved) return
+      saved = true
+      void cent.progress(id, page).catch(() => { if (active) setSaveState('محل مطالعه ذخیره نشد؛ اتصال را بررسی کنید.') })
+    }
+    pendingProgressSave.current = savePosition
+    const timer = window.setTimeout(savePosition, 1200)
+    const flushWhenHidden = () => { if (document.hidden) savePosition() }
+    document.addEventListener('visibilitychange', flushWhenHidden)
+    window.addEventListener('pagehide', savePosition)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', flushWhenHidden)
+      window.removeEventListener('pagehide', savePosition)
+    }
   }, [id, page, pageBusy, pageError])
 
   function storeDraft(body: string, y = anchorY, anchor = anchorJson) {

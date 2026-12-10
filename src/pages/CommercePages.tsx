@@ -14,7 +14,7 @@ import { CommerceLoading, OrderSummary, SubscriptionSummary, OrderHistory } from
 import { useCommerceAccess } from '../services/useCommerceAccess'
 import { usePaymentCooldown } from '../services/usePaymentCooldown'
 import { SubjectAccessList } from './SubjectCommercePages'
-import { durationLabel, subjectsApi, subjectState, toman } from '../services/subjects'
+import { durationLabel, subjectsApi, toman } from '../services/subjects'
 import { cartKey, cartQuoteKey, updateCourseCart } from '../state/courseCart'
 
 export { LibraryPage, NotesPage } from './ReadingLibrary'
@@ -160,25 +160,14 @@ export function AccountPage() {
   const { user } = useAppState()
   const access = useCommerceAccess()
   const remote = useRemote(cent.orders)
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
-    return () => window.clearInterval(timer)
-  }, [])
-  const activeAccess = access.library?.subjectAccess?.filter(grant => subjectState({ ...grant, id: '', orderId: '' }, now) === 'فعال')
-  const activeCount = new Set(activeAccess?.map(grant => grant.subjectId)).size
-  const expiresAt = activeAccess?.flatMap(grant => grant.expiresAt ? [grant.expiresAt] : []).sort()[0]
   return <div className="commerce-account student-profile">
     <header className="student-profile-hero">
+      <img className="panel-heading-art student-profile-banner-art" src={import.meta.env.BASE_URL + 'images/admin-colosseum.webp'} width="1080" height="360" alt="" aria-hidden="true"/>
       <div className="student-profile-avatar" aria-hidden="true">{user?.name?.trim().slice(0, 1) || 'م'}</div>
       <div className="student-profile-intro">
         <span className="eyebrow">حساب کاربری من</span>
         <h1>{user?.name || 'پروفایل من'}</h1>
         {user?.phone && <p><bdi dir="ltr">{user.phone}</bdi></p>}
-        {!access.busy && !access.error && access.library && <div className="student-profile-meta">
-          <Badge tone="learning">{activeCount.toLocaleString('fa-IR')} درس فعال</Badge>
-          {!!activeCount && <Badge tone="neutral">{expiresAt ? 'اولین پایان اعتبار: ' + dateFa(expiresAt) : 'دسترسی دائمی'}</Badge>}
-        </div>}
       </div>
       <div className="student-profile-hero-actions">
         <Link className="button button-secondary" to="/student/mock-exams"><ClipboardList size={18} aria-hidden="true"/>آزمون‌های من</Link>

@@ -109,6 +109,34 @@ export function OriginalLessonViewer({ documentId, file, title, page = 1, sectio
 
   useEffect(() => { alignLesson() }, [page, sectionTitle, notePosition])
 
+  const reportHtmlPosition = useEffectEvent((doc: Document) => {
+    if (preview || pdfNavigationPaused || !navigateToPage || !sections?.length) return
+    const headings = [...doc.querySelectorAll('h1,h2,h3,h4')]
+    const nav = doc.querySelector('.topnav')
+    const offset = nav && doc.defaultView?.getComputedStyle(nav).position === 'sticky' ? nav.getBoundingClientRect().height : 0
+    const positions = sections.flatMap(section => {
+      const title = normalizeTitle(section.title)
+      const heading = headings.find(item => normalizeTitle(item.textContent ?? '') === title)
+        ?? headings.find(item => title && normalizeTitle(item.textContent ?? '').includes(title))
+      return heading && heading.getClientRects().length ? [{ page: section.startPage, top: heading.getBoundingClientRect().top }] : []
+    }).sort((a, b) => a.top - b.top)
+    if (!positions.length) return
+    const next = positions.filter(position => position.top <= offset + 80).at(-1)?.page ?? 1
+    if (next === page) return
+    // Scrolling has already positioned the lesson; avoid jumping back to its heading.
+    linkedPage.current = next
+    if (!navigateToPage(next)) linkedPage.current = null
+  })
+  useEffect(() => {
+    if (!frameDocument || preview) return
+    let scheduled = 0
+    const onScroll = () => {
+      if (!scheduled) scheduled = requestAnimationFrame(() => { scheduled = 0; reportHtmlPosition(frameDocument) })
+    }
+    frameDocument.addEventListener('scroll', onScroll, { passive: true })
+    return () => { frameDocument.removeEventListener('scroll', onScroll); cancelAnimationFrame(scheduled) }
+  }, [frameDocument, preview])
+
   useEffect(() => {
     const doc = frameDocument
     if (!doc) return

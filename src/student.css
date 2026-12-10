@@ -416,57 +416,25 @@
   object-fit: contain;
   object-position: left bottom;
 }
-/* Course cards mirror the reference's closed and expanded chapter states. */
-.student-space .readiness-page .readiness-courses { align-items: start; gap: 24px; }
+/* Compact preparation cards: subject, progress, then practice. */
+.student-space .readiness-page .readiness-courses { align-items: stretch; gap: 16px; }
 .student-space .readiness-page .assessment-course.card {
-  padding: clamp(16px, 2vw, 26px);
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
   border: 1px solid var(--color-border-interactive);
-  border-radius: 22px;
+  border-radius: 16px;
   box-shadow: none;
 }
-.readiness-page .assessment-course-heading { align-items: start; gap: 16px; margin-block-end: 26px; }
-.readiness-page .course-icon.assessment-subject-icon { width: 58px; border-radius: 14px; }
-.readiness-page .assessment-course-heading h2 { font-size: 1.35rem; font-weight: 700; line-height: 1.7; margin-block-end: 4px; }
-.readiness-page .assessment-course-heading .ui-badge { font-size: .9rem; padding: 5px 13px; border-radius: 99px; }
-.readiness-page .assessment-value-label { font-size: 1.05rem; margin-block-end: 12px; }
-.readiness-page .assessment-value-label b { font-size: 1.2rem; }
-.readiness-page .progress-track { height: 10px; margin: 0; border-radius: 99px; }
-.readiness-page .assessment-actions { margin-block: 24px; }
-.readiness-page .assessment-actions .button { min-width: 136px; min-height: 48px; gap: 16px; border-radius: 12px; font-size: 1.1rem; font-weight: 700; }
-.readiness-page .readiness-lessons > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 56px;
-  padding: 10px 16px;
-  border: 1px solid var(--color-border-interactive);
-  border-radius: 12px;
-  background: var(--color-surface-subtle);
-  font-size: 1.15rem;
-  font-weight: 700;
-  line-height: 1.8;
-  letter-spacing: normal;
-  list-style: none;
-}
-.readiness-lessons > summary::-webkit-details-marker { display: none; }
-.readiness-lessons > summary svg { flex: none; }
-.readiness-lessons[open] > summary svg { transform: rotate(180deg); }
-.readiness-lessons > summary:focus-visible { outline: 2px solid var(--color-link); outline-offset: 3px; }
-.readiness-lesson-list { padding-inline: 8px; }
-.readiness-page .readiness-topic { flex-wrap: nowrap; gap: 12px; padding-block: 10px; }
-.readiness-page .readiness-topic:first-child { border-block-start: 0; }
-.readiness-page .readiness-topic h3 { flex: 1; min-width: 0; font-size: 1rem; font-weight: 600; line-height: 1.9; }
-.readiness-page .readiness-topic h3 a { color: var(--color-text); }
-.readiness-page .readiness-topic h3 a:hover { color: var(--color-link); }
-.readiness-page .readiness-lesson-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
-.readiness-page .readiness-lesson-actions .button { min-width: 66px; padding-inline: 10px; font-weight: 700; }
-.readiness-page .readiness-lesson-actions .button-secondary { border-color: transparent; background: var(--color-learning-surface); color: var(--color-learning-text); border-radius: 12px; }
-.readiness-page .readiness-lesson-actions .button-secondary:hover { border-color: var(--color-learning-text); }
-.readiness-page .readiness-lesson-actions .button-ghost { color: var(--color-learning-text); }
-@media (max-width: 620px) {
-  .readiness-page .readiness-topic { flex-wrap: wrap; gap: 4px 12px; }
-  .readiness-page .readiness-topic h3 { flex-basis: 100%; }
-  .readiness-page .readiness-lesson-actions { margin-inline-start: auto; }
-  .readiness-page .assessment-course-heading { margin-block-end: 20px; }
+.readiness-page .assessment-course-heading { align-items: center; gap: 12px; margin-block-end: 18px; }
+.readiness-page .course-icon.assessment-subject-icon { width: 40px; flex-shrink: 0; border-radius: 10px; }
+.readiness-page .assessment-course-heading h2 { font-size: 1.0625rem; font-weight: 700; line-height: 1.6; margin: 0; }
+.readiness-page .readiness-course-meta { margin: 4px 0 0; color: var(--color-text-secondary); font-size: .75rem; line-height: 1.8; }
+.readiness-page .assessment-value-label { color: var(--color-text-secondary); font-size: .8125rem; margin-block-end: 8px; }
+.readiness-page .assessment-value-label b { color: var(--color-text); font-size: .9375rem; font-weight: 600; }
+.readiness-page .progress-track { height: 6px; margin: 0; border-radius: 99px; }
+.readiness-page .assessment-actions { justify-content: flex-end; margin-block: 16px 0; }
+.readiness-page .assessment-actions .button { min-width: 100px; min-height: 44px; padding: 8px 16px; gap: 12px; border-radius: 10px; font-size: .875rem; font-weight: 600; }
+@media (min-width: 1180px) {
+  .student-space .readiness-page .readiness-courses { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

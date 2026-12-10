@@ -42,7 +42,17 @@ try {
       getComputedStyle(button).color === getComputedStyle(button.querySelector('.button-label')).color), 'Primary action label preserves its button contrast')
     for (const heading of ['هدف مطالعه', 'دسترسی درس‌های من', 'اطلاعات شخصی', 'روش‌های ورود', 'سوابق خرید']) await page.getByRole('heading', { name: heading, exact: true }).waitFor()
     assert.equal(await page.locator('.student-profile-access li').count(), 6)
-    assert.ok((await page.locator('.student-profile-meta').innerText()).includes('۶ درس فعال'))
+    assert.equal(await page.locator('.student-profile-meta').count(), 0)
+    const art = page.locator('.student-profile-banner-art')
+    await art.evaluate(image => image.decode())
+    assert.ok(await art.evaluate(image => image.naturalWidth > 0))
+    const artworkBounds = await art.boundingBox()
+    const actionBounds = await page.locator('.student-profile-hero-actions').boundingBox()
+    assert.ok(artworkBounds.x < actionBounds.x + actionBounds.width && artworkBounds.x + artworkBounds.width > actionBounds.x
+      && artworkBounds.y < actionBounds.y + actionBounds.height && artworkBounds.y + artworkBounds.height > actionBounds.y,
+    'Buttons overlap the Italian illustration inside the banner')
+    assert.ok((await art.getAttribute('src')).endsWith('/images/admin-colosseum.webp'))
+    assert.equal(await art.evaluate(image => getComputedStyle(image).position), 'absolute')
     await goalCard.getByRole('button', { name: '۲۰', exact: true }).click()
     await goalCard.getByRole('button', { name: 'جمعه', exact: true }).click()
     await page.getByLabel('تا آزمون چند روز مونده؟').fill('120')

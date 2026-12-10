@@ -20,6 +20,7 @@ import './course-catalog.css'
 import './admin.css'
 import './student-profile.css'
 import './student-space.css'
+import './student-dashboard.css'
 import './mock-exam-workspace.css'
 
 

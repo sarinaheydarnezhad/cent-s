@@ -2,6 +2,7 @@ import type { AIAnalysis, DiagnosticResult, SessionUser } from '../types'
 
 export interface Training { id: string; title: string; description: string; includedInSubscription: boolean; published: boolean }
 export interface StudyGoal { dailyPages: number; studyDays: number[]; examDate: string | null }
+export interface StudyActivity { streakDays: number; studiedToday: boolean }
 export interface StudyDocument { id: string; trainingId: string; sourceId?: string | null; courseCode?: string; title: string; pageCount: number; sortOrder: number; published?: boolean }
 export interface StudyNote { id: string; documentId: string; documentTitle?: string; page: number; anchorY: number; anchorJson?: string | null; body: string; revision: number; updatedAt: string }
 export interface StudyProgress { documentId: string; lastPage: number; furthestPage: number; updatedAt: string }
@@ -125,16 +126,32 @@ async function loadCurriculum(): Promise<Curriculum> {
   }
   return data
 }
+// Keep navigation back to the dashboard behind any last-position save in flight.
+let pendingStudyProgress: Promise<unknown> = Promise.resolve()
+function saveStudyProgress(id: string, page: number) {
+  const token = session.get()
+  const request = pendingStudyProgress.then(() => {
+    if (session.get() !== token) throw new Error('Study session changed before progress was saved.')
+    return centRequest<StudyProgress>(`/documents/${id}/progress`, {
+      method: 'PUT', body: JSON.stringify({ page }), keepalive: true,
+    })
+  })
+  pendingStudyProgress = request.catch(() => {})
+  void request.then(() => window.dispatchEvent(new Event('cent:study-progress')), () => {})
+  return request
+}
+
 export const cent = {
   me: () => centRequest<SessionUser>('/me'),
   studyGoal: () => centRequest<StudyGoal>('/me/study-goal'),
+  studyActivity: () => centRequest<StudyActivity>('/me/study-activity'),
   saveStudyGoal: (goal: StudyGoal) => centRequest<StudyGoal>('/me/study-goal', { method: 'PUT', body: JSON.stringify(goal) }),
   updateName: (name: string) => centRequest<SessionUser>('/me', {
     method: 'PATCH', body: JSON.stringify({ name }), signal: AbortSignal.timeout(15_000),
   }),
   logout: () => post<void>('/auth/logout', {}),
   status: () => centRequest<{ payments: string }>('/status'),
-  library: () => centRequest<Library>('/me/library'),
+  library: async () => { await pendingStudyProgress; return centRequest<Library>('/me/library') },
   orders: () => centRequest<PurchaseOrder[]>('/me/orders'),
   notes: () => centRequest<StudyNote[]>('/me/notes'),
   document: (id: string) => centRequest<StudyData>(`/documents/${id}`),
@@ -155,7 +172,7 @@ export const cent = {
   page: (id: string, page: number, signal: AbortSignal) => centRequest<Blob>(`/documents/${id}/pages/${page}`, { signal }),
   saveNote: (note: Pick<StudyNote, 'id' | 'documentId' | 'page' | 'anchorY' | 'anchorJson' | 'body' | 'revision'>) => centRequest<StudyNote>(`/notes/${note.id}`, { method: 'PUT', body: JSON.stringify(note) }),
   deleteNote: (note: StudyNote) => centRequest<void>(`/notes/${note.id}?revision=${note.revision}`, { method: 'DELETE' }),
-  progress: (id: string, page: number) => centRequest<StudyProgress>(`/documents/${id}/progress`, { method: 'PUT', body: JSON.stringify({ page }) }),
+  progress: saveStudyProgress,
   verify: (id: string) => post<{ paid: boolean }>(`/me/orders/${id}/verify`, {}),
   placementExam: () => centRequest<{ exam: PlacementExam | null }>('/placement-exam'),
   startExam: async (kind: string, requestId: string, courseSelection?: string | string[], topicId?: string, versionId?: string, chapterId?: string) => {

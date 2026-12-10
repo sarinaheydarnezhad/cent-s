@@ -7,14 +7,17 @@
 }
 .student-profile-main-column, .student-profile-side-column, .account-settings { display: grid; gap: var(--space-panel); min-width: 0; }
 .student-profile-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 20px;
-  padding: clamp(20px, 3vw, 30px);
+  gap: 16px;
+  padding: clamp(18px, 2.5vw, 24px);
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-card);
-  background: linear-gradient(125deg, var(--color-surface), var(--color-learning-surface));
+  background: var(--color-surface);
   box-shadow: var(--shadow-small);
 }
 .student-profile-avatar { display: grid; place-items: center; flex: none; width: 76px; height: 76px; border-radius: 23px; background: var(--color-action); color: var(--color-action-text); font-size: 2rem; font-weight: 800; }
@@ -22,9 +25,8 @@
 .student-profile-intro h1 { margin: 3px 0; font-size: clamp(1.5rem, 3vw, 1.9rem); line-height: 1.5; overflow-wrap: anywhere; }
 .student-profile-intro p { margin: 0; font-size: .9rem; }
 .student-profile-intro .eyebrow { font-size: .78rem; color: var(--color-text-secondary); }
-.student-profile-meta, .student-profile-hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.student-profile-meta { margin-block-start: 10px; }
-.student-profile-hero-actions { margin-inline-start: auto; }
+.student-profile-hero-actions { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-inline-start: auto; max-width: 100%; }
+.student-profile-hero .student-profile-banner-art { display: block; width: min(45%, 480px); height: 100%; object-fit: contain; object-position: left bottom; }
 .student-profile-hero-actions .button { background: var(--color-surface); }
 .student-profile .student-profile-subtitle { margin: 4px 0 0; font-size: .84rem; line-height: 1.9; color: var(--color-text-secondary); }
 .student-profile-panel {
@@ -147,6 +149,7 @@
 @media (max-width: 1050px) {
   .student-profile-columns { grid-template-columns: minmax(0, 1fr); }
   .student-profile-hero-actions { margin-inline-start: 0; width: 100%; }
+  .student-profile-hero .student-profile-banner-art { width: min(75%, 480px); }
 }
 @media (max-width: 430px) {
   .student-profile-section-heading .button { margin-inline-start: 0; }
