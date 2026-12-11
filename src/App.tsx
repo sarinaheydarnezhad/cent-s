@@ -6,6 +6,7 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { HomePage } from './pages/public/HomePage'
 import { ExamPage } from './pages/public/ExamPage'
 import { DiagnosticIntroPage } from './pages/public/DiagnosticIntroPage'
+import { DiagnosticEntry } from './pages/public/DiagnosticEntry'
 import { LoginPage } from './pages/public/LoginPage'
 import { NotFoundPage } from './pages/public/NotFoundPage'
 import { AccountPage, CentCheckoutResult, LibraryPage, NotesPage, ZibalCallbackPage } from './pages/CommercePages'
@@ -28,13 +29,14 @@ export default function App() {
     <Route element={<PublicLayout/>}>
       <Route path="/" element={<HomePage/>}/><Route path="/exam" element={<ExamPage/>}/>
       <Route path="/courses/:code" element={<CourseDetails/>}/>
+      <Route path="/diagnostic/journey" element={<Navigate to="/diagnostic/test" replace/>}/>
       <Route path="/diagnostic/intro" element={<DiagnosticIntroPage/>}/><Route path="/diagnostic/results" element={<Navigate to="/student/results" replace/>}/>
       <Route path="/package" element={<SubjectCatalogPage/>}/><Route path="/checkout" element={<CheckoutPage/>}/>
       <Route path="/checkout/development" element={<DevelopmentPaymentPage/>}/>
       <Route path="/checkout/success" element={<CentCheckoutResult/>}/><Route path="/login" element={<LoginPage/>}/>
     </Route>
     <Route path="/checkout/zibal-callback" element={<ZibalCallbackPage/>}/>
-    <Route path="/diagnostic/test" element={<div className="student-space student-exam-workspace"><CentExamPage/></div>}/>
+    <Route path="/diagnostic/test/*" element={<DiagnosticEntry/>}/>
     <Route element={<ProtectedRoute role="STUDENT"/>}>
       <Route path="/student/mock-exams/before/:versionId" element={<MockBeforePage/>}/>
       <Route path="/student/mock-exams/:id" element={<MockAttemptPage/>}/>

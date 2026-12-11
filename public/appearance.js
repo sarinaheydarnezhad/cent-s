@@ -2,9 +2,8 @@
 ;(function (host) {
   const key = 'itatest:appearance:v1'
   const valid = value => value === 'light' || value === 'dark'
-  const media = host.matchMedia('(prefers-color-scheme: dark)')
   const listeners = new Set()
-  const initial = () => media.matches ? 'dark' : 'light'
+  const initial = () => 'light'
   let preference = initial()
   try {
     const saved = host.localStorage.getItem(key)

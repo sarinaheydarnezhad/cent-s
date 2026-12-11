@@ -20,13 +20,13 @@ function boot(saved: string | null = null, dark = false, blocked = false) {
   return { owner: (host as typeof host & { ItatestAppearance: Window['ItatestAppearance'] }).ItatestAppearance, root, meta, store, events, media }
 }
 describe('single startup/runtime appearance owner', () => {
-  it.each([false, true])('resolves and saves initial OS preference, dark=%s before React', dark => {
+  it.each([false, true])('defaults to light even when the OS is dark=%s before React', dark => {
     const app = boot(null, dark)
-    expect(app.owner.getPreference()).toBe(dark ? 'dark' : 'light')
-    expect(app.store.get('itatest:appearance:v1')).toBe(dark ? 'dark' : 'light')
-    expect(app.root.dataset.theme).toBe(dark ? 'dark' : 'light')
+    expect(app.owner.getPreference()).toBe('light')
+    expect(app.store.get('itatest:appearance:v1')).toBe('light')
+    expect(app.root.dataset.theme).toBe('light')
     expect(app.root.style.colorScheme).toBe(app.root.dataset.theme)
-    expect(app.root.style.backgroundColor).toBe(dark ? '#182127' : '#F5F7F7')
+    expect(app.root.style.backgroundColor).toBe('#F5F7F7')
   })
   it.each(['light', 'dark'] as const)('restores explicit %s independently of system', selected => {
     expect(boot(selected, selected === 'light').root.dataset.theme).toBe(selected)
@@ -47,14 +47,14 @@ describe('single startup/runtime appearance owner', () => {
   })
   it('survives blocked storage for startup and changes', () => {
     const app = boot('light', true, true)
-    expect(app.root.dataset.theme).toBe('dark')
+    expect(app.root.dataset.theme).toBe('light')
     expect(() => app.owner.setPreference('light')).not.toThrow()
     expect(app.root.dataset.theme).toBe('light')
   })
   it('ignores invalid saved and runtime values', () => {
     const app = boot('invalid', true)
     app.owner.setPreference('invalid' as 'light')
-    expect(app.owner.getPreference()).toBe('dark')
+    expect(app.owner.getPreference()).toBe('light')
   })
   it('notifies subscribers and cleans up subscriptions', () => {
     const app = boot(); let calls = 0
@@ -67,13 +67,13 @@ describe('single startup/runtime appearance owner', () => {
     app.events.storage({ key: 'itatest:appearance:v1', newValue: 'light' })
     expect(app.root.dataset.theme).toBe('light')
     app.events.storage({ key: null, newValue: null })
-    expect(app.root.dataset.theme).toBe('dark')
-    expect(app.meta.content).toBe('#182127')
+    expect(app.root.dataset.theme).toBe('light')
+    expect(app.meta.content).toBe('#F5F7F7')
   })
   it.each([false, true])('migrates stored System to a concrete preference, dark=%s', dark => {
     const app = boot('system', dark)
-    expect(app.owner.getPreference()).toBe(dark ? 'dark' : 'light')
-    expect(app.store.get('itatest:appearance:v1')).toBe(dark ? 'dark' : 'light')
+    expect(app.owner.getPreference()).toBe('light')
+    expect(app.store.get('itatest:appearance:v1')).toBe('light')
   })
   it('rejects runtime System without changing the current preference', () => {
     const app = boot('light', true)
