@@ -110,7 +110,7 @@ export function ExamDraftPreview({ draft }: { draft: ExamDraft }) {
   </div>
 }
 
-export function AdminExamDraftEditor({ initial, initialKind = 'simulator', existing, referenceExam = existing, revisionDraft = false, inline = false, activeDiagnostic, close, saved }: {
+export function AdminExamDraftEditor({ initial, initialKind = 'simulator', existing, referenceExam = existing, revisionDraft = false, inline = false, activeDiagnostic, onRevisionChange, close, saved }: {
   initial?: ExamDraft
   initialKind?: ExamKind
   existing?: { id: string; revision: number }
@@ -118,6 +118,7 @@ export function AdminExamDraftEditor({ initial, initialKind = 'simulator', exist
   revisionDraft?: boolean
   inline?: boolean
   activeDiagnostic?: ActiveDiagnostic | null
+  onRevisionChange?: (revision: number) => void
   close: () => void
   saved: (id: string) => void
 }) {
@@ -127,7 +128,7 @@ export function AdminExamDraftEditor({ initial, initialKind = 'simulator', exist
   const directory = useRemote(cent.coursesWithTopics)
   const [kind, setKind] = useState<ExamKind>(initial?.template?.kind ?? initialKind)
   const [label, setLabel] = useState(initial?.label ?? '')
-  const [revision, setRevision] = useState(referenceExam?.revision)
+  const revision = referenceExam?.revision
   const [linked, setLinked] = useState(() => new Set(initial?.questions.map(q => q.bankQuestionId)))
   const [questions, setQuestions] = useState<DraftQuestion[]>(initial?.questions.filter(q => q.bankQuestionId && q.subjectId) ?? [])
   const [bank, setBank] = useState<string | null>(null)
@@ -137,6 +138,9 @@ export function AdminExamDraftEditor({ initial, initialKind = 'simulator', exist
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<DraftQuestion | null>(null)
+  const reveal = useCallback((element: HTMLDivElement | null) => {
+    element?.scrollIntoView({ block: 'start' })
+  }, [])
   const template = templates.data?.find(item => item.kind === kind)
   const blockedDiagnostic = kind === 'diagnostic' && (!existing || initial?.template?.kind !== 'diagnostic') ? activeDiagnostic : null
   const input = {
@@ -211,8 +215,11 @@ export function AdminExamDraftEditor({ initial, initialKind = 'simulator', exist
     <Button form={formId} type="submit" loading={busy} disabled={!template || !!blockedDiagnostic}>{preview ? 'ذخیره و تنظیم قیمت' : 'تأیید و پیش‌نمایش'}</Button></>
   const form = <>
     <form id={formId} className="cent-form admin-exam-editor" onSubmit={confirm}>
+      {error && <div key={error} ref={reveal} className="admin-exam-editor-anchor">
+        <Notice tone="error" live="assertive"><span className="admin-exam-import-error">{error}</span></Notice>
+      </div>}
       {blockedDiagnostic && <ActiveDiagnosticNotice exam={blockedDiagnostic}/>}
-      {preview ? <ExamDraftPreview draft={preview}/> : <>
+      {preview ? <div ref={reveal} className="admin-exam-editor-anchor"><ExamDraftPreview draft={preview}/></div> : <>
         <label>عنوان آزمون<input data-dialog-initial required maxLength={120} value={label} onChange={event => setLabel(event.target.value)}/></label>
         <label>کاربرد آزمون<select value={kind} onChange={event => {
           setKind(event.target.value as ExamKind); setQuestions([]); setBank(null); setExcelSection(null); setWorkbooks({}); setError('')
@@ -271,18 +278,18 @@ export function AdminExamDraftEditor({ initial, initialKind = 'simulator', exist
         {template && questions.filter(q => !template.sections.some(s => s.subjectId === q.subjectId)).length > 0 &&
           <Notice tone="warning">ساختار آزمون تغییر کرده است. سؤال‌های بخش‌های حذف‌شده در نسخه جدید ثبت نمی‌شوند.</Notice>}
       </>}
-      {error && <Notice tone="error" live="assertive"><span className="admin-exam-import-error">{error}</span></Notice>}
     </form>
     {editing && <ExamQuestionEdit question={editing} examId={linked.has(editing.bankQuestionId) ? referenceExam?.id : undefined} revision={revision} close={() => setEditing(null)} saved={(updated, nextRevision) => {
       setQuestions(items => items.map(item => item.id === editing.id ? updated : item))
       if (nextRevision != null) {
-        setRevision(nextRevision)
+        onRevisionChange?.(nextRevision)
         setLinked(items => new Set([...Array.from(items).filter(id => id !== editing.bankQuestionId), updated.bankQuestionId]))
       }
       setEditing(null)
     }}/>}
   </>
-  return inline ? <section className="admin-panel"><h2>{editorTitle}</h2>{description && <p>{description}</p>}{form}<div className="admin-actions">{actions}</div></section> :
+  return inline ? <section className="admin-panel"><h2>{editorTitle}</h2>{description && <p>{description}</p>}
+    <div className="admin-actions admin-exam-editor-actions">{actions}</div>{form}</section> :
     <Dialog open title={editorTitle} onClose={close} dismissible={!busy} description={description} actions={actions}>{form}</Dialog>
 }
 
@@ -295,6 +302,7 @@ export function ExamQuestionEdit({ question, examId, revision, fixedOptionCount,
   saved: (question: DraftQuestion, revision: number | null) => void
 }) {
   const load = useCallback(() => centRequest<Paged<AdminQuestion>>('/admin/question-bank?id=' + encodeURIComponent(question.bankQuestionId!)), [question.bankQuestionId])
+  const formId = useId()
   const bank = useRemote(load)
   const [copyId] = useState(() => crypto.randomUUID())
   const [text, setText] = useState(question.text)
@@ -325,10 +333,13 @@ export function ExamQuestionEdit({ question, examId, revision, fixedOptionCount,
       setError(cause instanceof Error ? cause.message : 'ذخیره سؤال انجام نشد.')
     } finally { setBusy(false) }
   }
-  return <Dialog open title="ویرایش سؤال و پاسخ‌ها" onClose={close} dismissible={!busy}>
+  return <Dialog open title="ویرایش سؤال و پاسخ‌ها" onClose={close} dismissible={!busy}
+    actions={<><Button variant="secondary" disabled={busy} onClick={close}>انصراف</Button>
+      {source && <Button form={formId} type="submit" loading={busy}>{scope === 'copy' ? 'ذخیره به‌عنوان سؤال جدید' : 'ذخیره سؤال مشترک'}</Button>}</>}>
     <LoadState {...bank} retry={bank.reload}/>
     {bank.data && !source && <Notice tone="error">سؤال در بانک پیدا نشد.</Notice>}
-    {source && <form className="cent-form" onSubmit={save}>
+    {source && <form id={formId} className="cent-form admin-exam-question-editor" onSubmit={save}>
+      {error && <Notice tone="error" live="assertive">{error}</Notice>}
       <fieldset disabled={busy} className="admin-exam-question">
         <legend>دامنه تغییر</legend>
         <label className="cent-checkbox"><input type="radio" name="question-scope" checked={scope === 'copy'} onChange={() => setScope('copy')}/>ساخت سؤال جدید برای این آزمون</label>
@@ -346,8 +357,6 @@ export function ExamQuestionEdit({ question, examId, revision, fixedOptionCount,
         <option value="">انتخاب گزینه صحیح</option>{options.map((_, index) => <option value={index} key={index}>{number(index + 1)}</option>)}
       </select></label>
       <label>توضیح پاسخ<textarea dir="auto" value={explanation} maxLength={8000} disabled={busy} onChange={event => setExplanation(event.target.value)}/></label>
-      {error && <Notice tone="error" live="assertive">{error}</Notice>}
-      <Button type="submit" loading={busy}>{scope === 'copy' ? 'ذخیره به‌عنوان سؤال جدید' : 'ذخیره سؤال مشترک'}</Button>
     </form>}
   </Dialog>
 }
@@ -379,6 +388,7 @@ function ExamQuestionPicker({ kind, section, label, selected, onAdd, disabled }:
     <Button variant="secondary" onClick={searchBank}>جست‌وجو</Button>
     <LoadState {...remote} retry={remote.reload}/>
     {remote.data && <>
+      <AdminPagination data={remote.data} setPage={setPage}/>
       {!remote.data.items.length && <p>سؤالی با این کاربرد و موضوع پیدا نشد.</p>}
       {remote.data.items.map(row => {
         const added = selected.some(question => question.bankQuestionId === row.id)
@@ -387,7 +397,6 @@ function ExamQuestionPicker({ kind, section, label, selected, onAdd, disabled }:
           <Button disabled={added || disabled} variant="secondary" size="small" onClick={() => onAdd(row)}>{added ? 'انتخاب‌شده' : 'افزودن به بخش'}</Button>
         </div>
       })}
-      <AdminPagination data={remote.data} setPage={setPage}/>
     </>}
   </section>
 }
@@ -427,12 +436,17 @@ export function ExamTemplatesDialog({ close }: { close: () => void }) {
   const nextSubject = activeCourses.find(course => !template?.sections.some(s => s.subjectId === course.code))?.code
   return <Dialog open title="ساختار آزمون‌ها" onClose={close} dismissible={!busy}
     actions={<Button form={formId} type="submit" disabled={!edited || !edited.sections.length} loading={busy}>ذخیره ساختار</Button>}>
-    <form id={formId} className="cent-form" onSubmit={save}>
+    <form id={formId} className="cent-form admin-exam-template-editor" onSubmit={save}>
       <label>کاربرد آزمون<select value={kind} disabled={busy} onChange={event => {
         setKind(event.target.value as ExamKind); setEdited(null); setMessage(''); setError('')
       }}>{Object.entries(examKinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <LoadState {...templates} retry={templates.reload}/>
       <LoadState {...directory} retry={directory.reload}/>
+      {template && nextSubject && <Button variant="secondary" disabled={busy} onClick={() => update([...template.sections, {
+        subjectId: nextSubject, topic: null, questionCount: 10, durationMinutes: 30,
+      }])}><Plus size={16} aria-hidden="true"/>افزودن بخش</Button>}
+      {message && <Notice live="polite">{message}</Notice>}
+      {error && <Notice tone="error" live="assertive">{error}</Notice>}
       {template?.sections.map((section, index) => {
         const change = (fields: Partial<Section>) => update(template.sections.map((row, position) => position === index ? { ...row, ...fields } : row))
         return <fieldset key={section.subjectId} className="admin-exam-question" disabled={busy}>
@@ -465,11 +479,6 @@ export function ExamTemplatesDialog({ close }: { close: () => void }) {
           </div>
         </fieldset>
       })}
-      {template && nextSubject && <Button variant="secondary" disabled={busy} onClick={() => update([...template.sections, {
-        subjectId: nextSubject, topic: null, questionCount: 10, durationMinutes: 30,
-      }])}><Plus size={16} aria-hidden="true"/>افزودن بخش</Button>}
-      {message && <Notice live="polite">{message}</Notice>}
-      {error && <Notice tone="error" live="assertive">{error}</Notice>}
     </form>
   </Dialog>
 }

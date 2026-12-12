@@ -47,6 +47,10 @@ export function AdminAssessmentsPage() {
       </div>}/>
     <LoadState {...remote} retry={remote.reload}/>
     {activeDiagnostic && <ActiveDiagnosticNotice exam={activeDiagnostic}/>}
+    {remote.data && (page > 0 || more) && <nav className="admin-actions admin-exam-review-actions" aria-label="صفحه‌بندی نسخه‌های آزمون">
+      <Button variant="secondary" disabled={page === 0} onClick={() => setPage(value => value - 1)}>صفحه قبل</Button>
+      <Button variant="secondary" disabled={!more} onClick={() => setPage(value => value + 1)}>صفحه بعد</Button>
+    </nav>}
     {remote.data && (rows.length ? <AdminTable label="نسخه‌های آزمون">
       <thead><tr><th>نسخه</th><th>وضعیت</th><th>شروع جدید</th><th>پیکربندی</th><th className="admin-action-cell">اقدامات</th></tr></thead>
       <tbody>{rows.map(row => {
@@ -68,10 +72,6 @@ export function AdminAssessmentsPage() {
         </tr>
       })}</tbody>
     </AdminTable> : <EmptyState title="نسخه آزمونی در این صفحه ثبت نشده است" description="برای ساخت پیش‌نویس، افزودن آزمون را انتخاب کنید."/>)}
-    {remote.data && (page > 0 || more) && <nav className="admin-actions" aria-label="صفحه‌بندی نسخه‌های آزمون">
-      <Button variant="secondary" disabled={page === 0} onClick={() => setPage(value => value - 1)}>صفحه قبل</Button>
-      <Button variant="secondary" disabled={!more} onClick={() => setPage(value => value + 1)}>صفحه بعد</Button>
-    </nav>}
 
     {selection === 'templates' && <ExamTemplatesDialog close={() => setSelection(null)}/>}
     {(selection === 'simulator' || selection === 'diagnostic') &&
@@ -92,7 +92,12 @@ export function AdminAssessmentReviewPage() {
   const activeDiagnostic = assessment?.activeDiagnostic
   const blockedPublication = assessment?.draft?.template?.kind === 'diagnostic' && activeDiagnostic?.id !== id ? activeDiagnostic : null
   const edit = params.get('edit') === '1' && !!assessment?.draft && assessment.version.status !== 'ARCHIVED'
+  const simulator = (assessment?.version.kind ?? assessment?.draft?.template?.kind) === 'simulator'
   const changeMode = (editing: boolean) => setParams(editing ? { edit: '1' } : {})
+  function updateRevision(revision: number) {
+    remote.setData(current => current?.version.id === id && current.version.revision < revision
+      ? { ...current, version: { ...current.version, revision } } : current)
+  }
   function saved(savedId: string) {
     if (savedId === id) { changeMode(false); remote.reload() }
     else navigate(`/admin/assessments/${encodeURIComponent(savedId)}`)
@@ -113,21 +118,28 @@ export function AdminAssessmentReviewPage() {
     {error && <Notice tone="error" live="assertive">{error}</Notice>}
     {assessment && <>
       <p>{statusLabel(assessment.version.status)} · {number(assessment.attempts)} تلاش ثبت‌شده · {assessment.version.availableForNewStarts ? 'آماده شروع' : 'شروع جدید بسته'}</p>
-      {edit && assessment.draft ? <AdminExamDraftEditor key={id} inline initial={assessment.draft}
-        activeDiagnostic={activeDiagnostic}
-        existing={assessment.draft.template && assessment.version.status === 'DRAFT' ? assessment.version : undefined}
-        referenceExam={assessment.draft.template ? assessment.version : undefined}
-        revisionDraft={!assessment.draft.template || assessment.version.status !== 'DRAFT'}
-        close={() => { changeMode(false); remote.reload() }} saved={saved}/> : assessment.draft ? <>
-        {assessment.version.status === 'DRAFT' && assessment.draft.template && (blockedPublication
-          ? <ActiveDiagnosticNotice exam={blockedPublication}/>
-          : <ExamPricing key={id} version={assessment.version} published={remote.reload}/>)}
-        {assessment.version.status !== 'DRAFT' && <p>{assessment.version.packageOnly ? 'فقط در بسته‌های آموزشی' : accessLabel(assessment.draft)}</p>}
+      {edit && assessment.draft ? <>
+        {simulator && <ExamPricing key={`pricing-${id}`} version={assessment.version} draft={assessment.draft}
+          editing onSaved={(revision, pricing) => remote.setData(current => current?.version.id === id && current.draft
+            ? { ...current, version: { ...current.version, revision: Math.max(revision, current.version.revision), packageOnly: pricing.packageOnly },
+              draft: { ...current.draft, ...pricing } } : current)}/>}
+        <AdminExamDraftEditor key={id} inline initial={assessment.draft}
+          activeDiagnostic={activeDiagnostic}
+          existing={assessment.draft.template && assessment.version.status === 'DRAFT' ? assessment.version : undefined}
+          referenceExam={assessment.draft.template ? assessment.version : undefined}
+          onRevisionChange={updateRevision}
+          revisionDraft={!assessment.draft.template || assessment.version.status !== 'DRAFT'}
+          close={() => { changeMode(false); remote.reload() }} saved={saved}/>
+      </> : assessment.draft ? <>
         {assessment.version.status !== 'ARCHIVED' && <div className="admin-actions admin-exam-review-actions">
-          <Button onClick={() => changeMode(true)}>ویرایش سؤال‌ها و پاسخ‌ها</Button>
+          <Button onClick={() => changeMode(true)}>ویرایش آزمون</Button>
           {assessment.version.status === 'PUBLISHED' && <Button variant="secondary" onClick={() => setOperation('archive')}>بایگانی آزمون</Button>}
         </div>}
-        {assessment.version.status === 'ARCHIVED' && (assessment.version.kind ?? assessment.draft.template?.kind) === 'simulator' &&
+        {assessment.version.status === 'DRAFT' && assessment.draft.template && (blockedPublication
+          ? <ActiveDiagnosticNotice exam={blockedPublication}/>
+          : <ExamPricing key={id} version={assessment.version} draft={assessment.draft} onSaved={remote.reload}/>)}
+        {assessment.version.status !== 'DRAFT' && <p>{assessment.version.packageOnly ? 'فقط در بسته‌های آموزشی' : accessLabel(assessment.draft)}</p>}
+        {assessment.version.status === 'ARCHIVED' && simulator &&
           <div className="admin-actions admin-exam-review-actions"><Button onClick={() => setOperation('unarchive')}>خروج از بایگانی</Button></div>}
         <section className="admin-panel"><ExamDraftPreview draft={assessment.draft}/></section>
       </> : <section className="admin-panel">
@@ -150,35 +162,49 @@ function accessLabel(draft: ExamDraft) {
     `هر تلاش ${number(draft.priceRial / 10)} تومان`
 }
 
-function ExamPricing({ version, published }: { version: AdminAssessment; published: () => void }) {
-  const [mode, setMode] = useState('free')
-  const [price, setPrice] = useState('')
-  const [discount, setDiscount] = useState('')
+type ExamAccess = { priceRial: number; discountPriceRial: number | null; subscriptionOnly: boolean; packageOnly: boolean }
+
+function ExamPricing({ version, draft, editing = false, onSaved }: {
+  version: AssessmentDetail['version']
+  draft: ExamDraft
+  editing?: boolean
+  onSaved: (revision: number, pricing: ExamAccess) => void
+}) {
+  const [mode, setMode] = useState(version.packageOnly ? 'package' : draft.subscriptionOnly ? 'subscription' : draft.priceRial ? 'paid' : 'free')
+  const [price, setPrice] = useState(draft.priceRial ? String(draft.priceRial / 10) : '')
+  const [discount, setDiscount] = useState(draft.discountPriceRial ? String(draft.discountPriceRial / 10) : '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  async function publish(event: FormEvent<HTMLFormElement>) {
+  const [message, setMessage] = useState('')
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    setBusy(true); setError('')
+    setBusy(true); setError(''); setMessage('')
+    const pricing = { priceRial: mode === 'paid' ? Math.round(Number(price) * 10) : 0,
+      discountPriceRial: mode === 'paid' && discount !== '' ? Math.round(Number(discount) * 10) : null,
+      subscriptionOnly: mode === 'subscription', packageOnly: mode === 'package' }
     try {
-      await centRequest(`/admin/assessment-drafts/${encodeURIComponent(version.id)}/publish`, {
-        method: 'POST', body: JSON.stringify({ revision: version.revision, priceRial: mode === 'paid' ? Number(price) * 10 : 0,
-          discountPriceRial: mode === 'paid' && discount !== '' ? Number(discount) * 10 : null, subscriptionOnly: mode === 'subscription' }),
+      const result = await centRequest<{ revision: number }>(`/admin/assessment-drafts/${encodeURIComponent(version.id)}/${editing ? 'pricing' : 'publish'}`, {
+        method: editing ? 'PUT' : 'POST',
+        body: JSON.stringify({ revision: version.revision, ...pricing }),
       })
-      published()
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'انتشار آزمون انجام نشد.') }
+      onSaved(result.revision, pricing)
+      if (editing) setMessage('روش دسترسی آزمون ذخیره شد.')
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'ذخیره تنظیمات آزمون انجام نشد.') }
     finally { setBusy(false) }
   }
-  return <form className="cent-form admin-exam-question" onSubmit={publish}>
+  return <form className="cent-form admin-exam-question" onSubmit={submit} onChange={() => setMessage('')}>
     <label>دسترسی به آزمون<select value={mode} disabled={busy} onChange={event => setMode(event.target.value)}>
       <option value="free">رایگان</option><option value="paid">پرداخت برای هر بار شرکت</option><option value="subscription">مشمول اشتراک</option>
+      {(version.kind ?? draft.template?.kind) === 'simulator' && <option value="package">فقط در بسته‌های آموزشی</option>}
     </select></label>
     {mode === 'paid' && <>
-      <label>قیمت هر بار شرکت (تومان)<input required type="number" min={1} max={200000000} value={price} onChange={event => setPrice(event.target.value)}/></label>
-      <label>قیمت با تخفیف (تومان، اختیاری)<input type="number" min={1} max={Number(price) - 1} value={discount} onChange={event => setDiscount(event.target.value)}/></label>
+      <label>قیمت هر بار شرکت (تومان)<input required type="number" min={0.1} step={0.1} max={200000000} disabled={busy} value={price} onChange={event => setPrice(event.target.value)}/></label>
+      <label>قیمت با تخفیف (تومان، اختیاری)<input type="number" min={0.1} step={0.1} max={(Math.round(Number(price) * 10) - 1) / 10} disabled={busy} value={discount} onChange={event => setDiscount(event.target.value)}/></label>
     </>}
     {error && <Notice tone="error" live="assertive">{error}</Notice>}
-    <Button type="submit" loading={busy}>انتشار آزمون</Button>
+    {message && <Notice tone="success" live="polite">{message}</Notice>}
+    <Button type="submit" loading={busy}>{editing ? 'ذخیره روش دسترسی' : 'انتشار آزمون'}</Button>
   </form>
 }
 
@@ -197,6 +223,12 @@ function OfficialVersion({ detail, setOperation, reload }: { detail: AssessmentD
   const durationMinutes = definition.sections.reduce((total, section) => total + section.durationSeconds, 0) / 60
   return <>
     <h3>{definition.label}</h3>
+    <div className="admin-actions admin-exam-review-actions">
+      {(version.status === 'DRAFT' || version.status === 'PUBLISHED' && !version.availableForNewStarts) &&
+        <Button onClick={() => setOperation('publish')}>انتشار نسخه</Button>}
+      {version.status !== 'ARCHIVED' && <Button variant="secondary" onClick={() => setOperation('archive')}>بایگانی نسخه</Button>}
+      {version.status === 'ARCHIVED' && <Button onClick={() => setOperation('unarchive')}>خروج از بایگانی</Button>}
+    </div>
     <section aria-label="تعریف ثبت‌شده آزمون">
       <h3>تعریف ثبت‌شده آزمون</h3>
       <dl className="admin-exam-facts">
@@ -229,11 +261,5 @@ function OfficialVersion({ detail, setOperation, reload }: { detail: AssessmentD
     })}
     {editing && <ExamQuestionEdit question={editing} examId={version.id} revision={version.revision} fixedOptionCount={5}
       close={() => setEditing(null)} saved={() => { setEditing(null); reload() }}/>}
-    <div className="admin-actions">
-      {(version.status === 'DRAFT' || version.status === 'PUBLISHED' && !version.availableForNewStarts) &&
-        <Button onClick={() => setOperation('publish')}>انتشار نسخه</Button>}
-      {version.status !== 'ARCHIVED' && <Button variant="secondary" onClick={() => setOperation('archive')}>بایگانی نسخه</Button>}
-      {version.status === 'ARCHIVED' && <Button onClick={() => setOperation('unarchive')}>خروج از بایگانی</Button>}
-    </div>
   </>
 }
