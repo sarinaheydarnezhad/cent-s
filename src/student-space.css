@@ -159,6 +159,7 @@
 .student-exam-option svg { flex: none; color: var(--color-success); }
 .student-exam-badges { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .student-exam-badges .ui-badge { display: inline-flex; align-items: center; gap: 6px; }
+.student-exam-badges svg { color: currentColor; }
 .student-exam-configuration {
   display: grid;
   margin-block-start: 16px;
@@ -197,6 +198,7 @@
 }
 .student-exam-rules ::marker { color: var(--color-success); }
 .student-exam-entry { display: grid; gap: 8px; justify-items: start; }
+.student-exam-entry-locked { padding-block-start: var(--space-4); }
 .student-my-exams .student-exam-entry p { margin: 0; }
 .student-exam-art { display: none; }
 @container student-exam (min-width: 410px) {

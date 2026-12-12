@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { CalendarDays, ChevronDown, Tag } from 'lucide-react'
-import { durationLabel, payablePrice, toman, type SalePlan } from '../services/subjects'
+import { durationLabel, payablePrice, priceLabel, toman, type SalePlan } from '../services/subjects'
 import { Button } from './UI'
 
 export function PlanPrice({ plan }: { plan: SalePlan }) {
   return <span className="commerce-plan-price">
     {plan.salePriceRial !== null && <del aria-label="قیمت اصلی">{toman(plan.priceRial)}</del>}
-    <strong>{toman(payablePrice(plan))}</strong>
+    <strong>{priceLabel(payablePrice(plan))}</strong>
   </span>
 }
 
@@ -22,7 +22,7 @@ export function CoursePurchaseOptions({ title, plans, onAdd, disabled, variant }
     <label>{isPackage ? <span className="subject-package-duration"><CalendarDays size={20} aria-hidden="true"/>مدت دسترسی</span> : 'مدت دسترسی'}
       <span className="commerce-plan-select">
         <select aria-label={'مدت دسترسی ' + title} value={plan.months} onChange={event => setMonths(Number(event.target.value))}>
-          {plans.map(item => <option key={item.months} value={item.months}>{durationLabel(item.months)} · {toman(isPackage ? item.priceRial : payablePrice(item))}</option>)}
+          {plans.map(item => <option key={item.months} value={item.months}>{durationLabel(item.months)} · {payablePrice(item) === 0 ? 'رایگان' : toman(isPackage ? item.priceRial : payablePrice(item))}</option>)}
         </select>
         <ChevronDown size={18} aria-hidden="true"/>
       </span>

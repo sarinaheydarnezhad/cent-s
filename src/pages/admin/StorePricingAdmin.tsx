@@ -1,16 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { centRequest } from '../../services/cent'
-import { durationLabel, payablePrice, toman, type SalePlan, type StorePackage } from '../../services/subjects'
+import { durationLabel, payablePrice, priceLabel, type SalePlan, type StorePackage } from '../../services/subjects'
 import { LoadState, useRemote } from '../../components/CentUI'
 import { AdminIconButton, AdminTable } from './AdminUI'
-import { Button, Notice } from '../../components/UI'
 
 const terms = [...Array.from({ length: 12 }, (_, index) => index + 1), 0]
-const emptyPlan = (months: number): SalePlan => ({ months, priceRial: 0, salePriceRial: null })
+const emptyPlan = (months: number): SalePlan => ({ months, priceRial: Number.NaN, salePriceRial: null })
 const rial = (value: string) => Math.round(Number(value) * 10)
 
-export function PricingPlansEditor({ plans, onChange, disabled }: { plans: SalePlan[]; onChange: (plans: SalePlan[]) => void; disabled?: boolean }) {
+export function PricingPlansEditor({ plans, onChange, disabled, allowFree = false }: {
+  plans: SalePlan[]; onChange: (plans: SalePlan[]) => void; disabled?: boolean; allowFree?: boolean
+}) {
   const remaining = terms.filter(term => plans.every(plan => plan.months !== term))
+  const minimum = allowFree ? 0 : 0.1
   function update(index: number, plan: SalePlan) {
     onChange(plans.map((current, i) => i === index ? plan : current))
   }
@@ -21,9 +23,13 @@ export function PricingPlansEditor({ plans, onChange, disabled }: { plans: SaleP
         {terms.filter(term => term === plan.months || remaining.includes(term)).map(term =>
           <option key={term} value={term}>{durationLabel(term)}</option>)}
       </select></label>
-      <label>قیمت اصلی (تومان)<input type="number" required min={0.1} max={100000000000} step={0.1}
-        value={plan.priceRial ? plan.priceRial / 10 : ''} onChange={event => update(index, { ...plan, priceRial: rial(event.target.value) })}/></label>
-      <label>قیمت با تخفیف (تومان، اختیاری)<input type="number" min={0.1} max={Math.max(0.1, (plan.priceRial - 1) / 10)} step={0.1}
+      <label>قیمت اصلی (تومان)<input type="number" required min={minimum} max={100000000000} step={0.1}
+        value={Number.isFinite(plan.priceRial) ? plan.priceRial / 10 : ''} onChange={event => {
+          const priceRial = event.target.value === '' ? Number.NaN : rial(event.target.value)
+          update(index, { ...plan, priceRial, salePriceRial: allowFree && priceRial === 0 ? null : plan.salePriceRial })
+        }}/>{allowFree && <small>قیمت صفر یعنی بسته رایگان است.</small>}</label>
+      <label>قیمت با تخفیف (تومان، اختیاری)<input type="number" min={minimum} max={Math.max(minimum, (plan.priceRial - 1) / 10 || 0)} step={0.1}
+        disabled={allowFree && !(plan.priceRial > 0)}
         value={plan.salePriceRial === null ? '' : plan.salePriceRial / 10}
         onChange={event => update(index, { ...plan, salePriceRial: event.target.value === '' ? null : rial(event.target.value) })}/></label>
       <button type="button" className="button button-secondary button-small" onClick={() => onChange(plans.filter((_, i) => i !== index))}>حذف مدت</button>
@@ -33,82 +39,25 @@ export function PricingPlansEditor({ plans, onChange, disabled }: { plans: SaleP
 }
 
 interface PackageCourse { subjectId: string; title: string; available: boolean }
-export interface SimulatorProduct { id: string; title: string; revision: number; priceRial: number; discountPriceRial: number | null; packageOnly: boolean; available: boolean }
-export const loadSimulatorProducts = () => centRequest<SimulatorProduct[]>('/admin/simulator-products')
-
-export function SimulatorProductsAdmin({ remote }: { remote: ReturnType<typeof useRemote<SimulatorProduct[]>> }) {
-  const [draft, setDraft] = useState<SimulatorProduct | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [saved, setSaved] = useState('')
-
-  async function save(event: FormEvent) {
-    event.preventDefault()
-    if (!draft || busy) return
-    setBusy(true); setError(''); setSaved('')
-    try {
-      await centRequest(`/admin/simulator-products/${encodeURIComponent(draft.id)}/pricing`, {
-        method: 'PUT', body: JSON.stringify({ revision: draft.revision, priceRial: draft.priceRial,
-          discountPriceRial: draft.discountPriceRial, packageOnly: draft.packageOnly }),
-      })
-      setDraft(null)
-      setSaved('قیمت و دسترسی آزمون ذخیره شد.')
-      remote.reload()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'قیمت آزمون ذخیره نشد.')
-    } finally { setBusy(false) }
-  }
-
-  return <section className="admin-panel">
-    <h2>تست‌های شبیه‌ساز</h2>
-    <LoadState {...remote} retry={remote.reload}/>
-    {draft && <form className="cent-form" onSubmit={save}>
-      <h3>{draft.title}</h3>
-      <label className="cent-checkbox"><input type="checkbox" checked={draft.packageOnly} disabled={busy} onChange={event => {
-        const packageOnly = event.target.checked
-        setDraft({ ...draft, packageOnly, priceRial: packageOnly ? 0 : draft.priceRial, discountPriceRial: packageOnly ? null : draft.discountPriceRial })
-      }}/> فقط در بسته‌های آموزشی</label>
-      {!draft.packageOnly && <div className="form-grid">
-        <label>قیمت تک‌آزمون (تومان)<input type="number" required min={0} max={200000000} step={0.1} disabled={busy}
-          value={draft.priceRial / 10} onChange={event => {
-            const priceRial = rial(event.target.value)
-            setDraft({ ...draft, priceRial, discountPriceRial: (draft.discountPriceRial ?? 0) < priceRial ? draft.discountPriceRial : null })
-          }}/><small>قیمت صفر یعنی آزمون رایگان است.</small></label>
-        {draft.priceRial > 1 && <label>قیمت با تخفیف (تومان، اختیاری)<input type="number" disabled={busy} min={0.1}
-          max={(draft.priceRial - 1) / 10} step={0.1} value={draft.discountPriceRial === null ? '' : draft.discountPriceRial / 10}
-          onChange={event => setDraft({ ...draft, discountPriceRial: event.target.value ? rial(event.target.value) : null })}/></label>}
-      </div>}
-      {error && <Notice tone="error">{error}</Notice>}
-      <div className="admin-actions">
-        <Button type="submit" loading={busy}>ذخیره</Button>
-        <Button variant="secondary" disabled={busy} onClick={() => { setDraft(null); setError('') }}>انصراف</Button>
-      </div>
-    </form>}
-    {saved && <p role="status">{saved}</p>}
-    {remote.data?.length ? <AdminTable label="تست‌های شبیه‌ساز">
-      <thead><tr><th>آزمون</th><th>فروش و دسترسی</th><th>اقدامات</th></tr></thead>
-      <tbody>{remote.data.map(exam => <tr key={exam.id}>
-        <td>{exam.title}</td>
-        <td>{!exam.available ? 'غیرفعال' : exam.packageOnly ? 'فقط در بسته' : exam.priceRial ? toman(exam.discountPriceRial ?? exam.priceRial) : 'رایگان'}</td>
-        <td><AdminIconButton action="edit" label={`قیمت‌گذاری ${exam.title}`} disabled={!exam.available || busy || remote.busy}
-          onClick={() => { setDraft(exam); setError(''); setSaved('') }}/></td>
-      </tr>)}</tbody>
-    </AdminTable> : remote.data && <p>آزمون شبیه‌ساز منتشرشده‌ای برای فروش ثبت نشده است.</p>}
-  </section>
-}
+interface SimulatorProduct { id: string; title: string; available: boolean }
+const loadSimulatorProducts = () => centRequest<SimulatorProduct[]>('/admin/simulator-products')
 
 const loadPackages = () => centRequest<StorePackage[]>('/admin/store-packages')
 const newPackage = (): StorePackage => ({ id: crypto.randomUUID(), title: '', subjectIds: [], examVersionIds: [], plans: [emptyPlan(1)], active: false })
 
-export function StorePackagesAdmin({ courses, exams }: { courses: PackageCourse[]; exams: SimulatorProduct[] }) {
+export function StorePackagesAdmin({ courses }: { courses: PackageCourse[] }) {
   const remote = useRemote(loadPackages)
+  const simulators = useRemote(loadSimulatorProducts)
+  const exams = simulators.data ?? []
   const [draft, setDraft] = useState<StorePackage | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const selectedExams = draft?.examVersionIds ?? []
+  const canSave = draft && draft.plans.length > 0 && (draft.subjectIds.length === 0
+    ? selectedExams.length > 0 : draft.subjectIds.length + selectedExams.length >= 2)
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!draft || busy) return
+    if (!draft || !canSave || busy) return
     setBusy(true)
     setMessage('')
     try {
@@ -126,7 +75,7 @@ export function StorePackagesAdmin({ courses, exams }: { courses: PackageCourse[
     <LoadState {...remote} retry={remote.reload}/>
     {draft && <form className="cent-form" onSubmit={save}>
       <label>عنوان بسته<input value={draft.title} required maxLength={200} onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>
-      <fieldset disabled={busy}><legend>درس‌های بسته</legend>
+      <fieldset disabled={busy}><legend>درس‌های بسته (اختیاری برای بسته آزمون)</legend>
         {courses.map(course => <label className="cent-checkbox" key={course.subjectId}>
           <input type="checkbox" checked={draft.subjectIds.includes(course.subjectId)} onChange={event => setDraft({
             ...draft, subjectIds: event.target.checked ? [...draft.subjectIds, course.subjectId] : draft.subjectIds.filter(id => id !== course.subjectId)
@@ -134,7 +83,9 @@ export function StorePackagesAdmin({ courses, exams }: { courses: PackageCourse[
           {course.title}{course.available ? '' : ' · فروش درس تأیید نشده'}
         </label>)}
       </fieldset>
-      {(exams.length > 0 || selectedExams.length > 0) && <fieldset disabled={busy}><legend>تست‌های شبیه‌ساز بسته</legend>
+      <fieldset disabled={busy}><legend>تست‌های شبیه‌ساز بسته</legend>
+        <LoadState {...simulators} retry={simulators.reload}/>
+        {simulators.data && exams.length === 0 && <p>آزمون شبیه‌ساز قابل فروش پیدا نشد.</p>}
         <p>هر آزمون شامل یک بار شرکت در مدت اعتبار بسته است.</p>
         {[...exams, ...selectedExams.filter(id => !exams.some(exam => exam.id === id)).map(id => ({
           id, title: 'آزمون غیرفعال', available: false,
@@ -143,11 +94,11 @@ export function StorePackagesAdmin({ courses, exams }: { courses: PackageCourse[
             onChange={event => setDraft({ ...draft, examVersionIds: event.target.checked ? [...selectedExams, exam.id] : selectedExams.filter(id => id !== exam.id) })}/>
           {exam.title}{exam.available ? '' : ' · غیرفعال'}
         </label>)}
-      </fieldset>}
-      <PricingPlansEditor plans={draft.plans} onChange={plans => setDraft({ ...draft, plans })}/>
+      </fieldset>
+      <PricingPlansEditor allowFree plans={draft.plans} onChange={plans => setDraft({ ...draft, plans })}/>
       <label className="cent-checkbox"><input type="checkbox" checked={draft.active} onChange={event => setDraft({ ...draft, active: event.target.checked })}/> فروش بسته فعال باشد</label>
       <div className="admin-row-actions">
-        <button type="submit" className="button button-primary" disabled={busy || !draft.subjectIds.length || draft.subjectIds.length + selectedExams.length < 2 || !draft.plans.length}>ذخیره بسته</button>
+        <button type="submit" className="button button-primary" disabled={busy || !canSave}>ذخیره بسته</button>
         <button type="button" className="button button-secondary" disabled={busy} onClick={() => { setDraft(null); setMessage('') }}>انصراف</button>
       </div>
     </form>}
@@ -157,7 +108,7 @@ export function StorePackagesAdmin({ courses, exams }: { courses: PackageCourse[
       <tbody>{remote.data.map(pack => <tr key={pack.id}><td>{pack.title}</td>
         <td>{pack.subjectIds.map(id => courses.find(course => course.subjectId === id)?.title ?? id).join('، ')}</td>
         <td>{pack.examTitles?.join('، ') || '—'}</td>
-        <td>{pack.plans.map(plan => <div key={plan.months}>{durationLabel(plan.months)} · {toman(payablePrice(plan))}</div>)}</td>
+        <td>{pack.plans.map(plan => <div key={plan.months}>{durationLabel(plan.months)} · {priceLabel(payablePrice(plan))}</div>)}</td>
         <td>{!pack.active ? 'غیرفعال' : pack.examsAvailable !== false && pack.subjectIds.every(id => courses.some(course => course.subjectId === id && course.available)) ? 'فعال' : 'محتوای بسته در دسترس نیست'}</td>
         <td><AdminIconButton action="edit" label={`ویرایش بستهٔ ${pack.title}`} disabled={busy} onClick={() => { setDraft(pack); setMessage('') }}/></td>
       </tr>)}</tbody>

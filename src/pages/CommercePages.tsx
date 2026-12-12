@@ -14,7 +14,7 @@ import { CommerceLoading, OrderSummary, SubscriptionSummary, OrderHistory } from
 import { useCommerceAccess } from '../services/useCommerceAccess'
 import { usePaymentCooldown } from '../services/usePaymentCooldown'
 import { SubjectAccessList } from './SubjectCommercePages'
-import { durationLabel, subjectsApi, toman } from '../services/subjects'
+import { durationLabel, priceLabel, subjectsApi, toman } from '../services/subjects'
 import { cartKey, cartQuoteKey, updateCourseCart } from '../state/courseCart'
 
 export { LibraryPage, NotesPage } from './ReadingLibrary'
@@ -42,6 +42,8 @@ function OrderReceipt({ order, library, failure, accessFailed }: {
   const fetchDetails = useCallback(() => isCourseOrder ? subjectsApi.detail(order.id) : Promise.resolve(null), [isCourseOrder, order.id])
   const details = useRemote(fetchDetails)
   const quote = details.data?.quote
+  const includesExams = quote?.items?.some(item => (item.examVersionIds?.length ?? 0) > 0)
+  const hasCourses = isCourseOrder && (!quote || quote.lines.length > 0)
   const [showInfo, setShowInfo] = useState(false)
   const infoId = useId()
 
@@ -61,7 +63,7 @@ function OrderReceipt({ order, library, failure, accessFailed }: {
   const status = paid ? (noPayment ? 'سفارش ثبت شد' : 'پرداختت تأیید شد') :
     order.status === 'FAILED' ? 'پرداخت ناموفق بود' : order.status === 'CANCELLED' ? 'از پرداخت انصراف داده شد' : 'هنوز تأیید پرداخت نرسیده'
   const statusNote = noPayment ? 'این سفارش بدون پرداخت ثبت شده است.' :
-    paid ? (isExam ? 'یک بار شرکت در آزمون به حساب شما اضافه شد.' : 'پرداخت این سفارش تأیید شده است.') :
+    paid ? (includesExams ? 'دسترسی آزمون‌های این بسته فعال شد.' : isExam ? 'یک بار شرکت در آزمون به حساب شما اضافه شد.' : 'پرداخت این سفارش تأیید شده است.') :
     failed ? 'اگر مبلغی کسر شده، همین سفارش را دوباره بررسی کنید.' : 'اگر پرداخت رو انجام داده‌ای، ابتدا همین سفارش رو دوباره بررسی کن.'
   const itemLabel = isExam ? 'یک بار شرکت در آزمون' : isSubscription ? 'اشتراک مطالعه' : 'دورهٔ آموزشی'
   const lines = quote?.items?.length ? quote.items.map(item => ({
@@ -92,7 +94,7 @@ function OrderReceipt({ order, library, failure, accessFailed }: {
           {lines.map(line => <li key={line.key}>
             <span className="commerce-receipt-item-icon">{line.package ? <Tag size={22} aria-hidden="true"/> : <BookOpen size={22} aria-hidden="true"/>}</span>
             <div className="commerce-receipt-item-copy"><strong>{line.title}</strong><span>{line.description}</span>{line.members && <span>{line.members}</span>}</div>
-            <span className="commerce-receipt-amount">{toman(line.amount)}</span>
+            <span className="commerce-receipt-amount">{priceLabel(line.amount)}</span>
           </li>)}
         </ul>}
         <p className="commerce-receipt-date"><CalendarDays size={21} aria-hidden="true"/>تاریخ ثبت سفارش <time dateTime={order.createdAt}>{dateFa(order.createdAt)}</time></p>
@@ -103,11 +105,13 @@ function OrderReceipt({ order, library, failure, accessFailed }: {
           <dl>
             <div><dt>جمع قیمت اصلی</dt><dd>{quote ? toman(quote.subtotalRial) : '—'}</dd></div>
             <div><dt>تخفیف</dt><dd>{quote ? toman(quote.discountRial) : '—'}</dd></div>
-            <div className="commerce-receipt-total"><dt>{paid ? 'مبلغ پرداخت‌شده' : 'مبلغ سفارش'}</dt><dd>{toman(noPayment ? 0 : order.amountRial)}</dd></div>
+            <div className="commerce-receipt-total"><dt>{paid ? 'مبلغ پرداخت‌شده' : 'مبلغ سفارش'}</dt><dd>{priceLabel(noPayment ? 0 : order.amountRial)}</dd></div>
           </dl>
         </section>
-        {(isCourseOrder || readable) && <Link className="button button-secondary" to="/student/content"><Bookmark size={20} aria-hidden="true"/>کتابخانهٔ من</Link>}
-        {(isExam || (paid && isSubscription)) && <Link className="button button-secondary" to="/student/mock-exams">{isSubscription ? 'مشاهده آزمون‌های اشتراک' : 'بازگشت به آزمون‌ها'}</Link>}
+        {(hasCourses || readable) && <Link className="button button-secondary" to="/student/content"><Bookmark size={20} aria-hidden="true"/>کتابخانهٔ من</Link>}
+        {(isExam || (paid && (isSubscription || includesExams))) && <Link className="button button-secondary" to="/student/mock-exams">
+          {isSubscription ? 'مشاهده آزمون‌های اشتراک' : includesExams ? 'مشاهده آزمون‌های بسته' : 'بازگشت به آزمون‌ها'}
+        </Link>}
       </div>
     </div>
     {paid && library && isSubscription && <SubscriptionSummary library={library}/>}

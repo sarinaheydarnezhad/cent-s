@@ -20,6 +20,7 @@ const translations = {
     agree: 'I understand and agree to the rules.', cancel: 'Cancel', close: 'Close dialog', confirm: 'Confirm', exit: 'Exit', next: 'Next',
     textSize: 'Larger question text', demoQuestion: 'Which number comes after 4?', demoFeedback: 'Correct. You can change your answer before submitting.',
     noAttempt: 'This demo does not start a timed attempt.', unavailable: 'This exam is unavailable or requires a valid entry.',
+    packageRequired: 'To start this exam, purchase a package that includes it.', viewPackages: 'View packages',
     startError: 'The test could not be started. Please try again.',
     question: 'Question', previous: 'Previous question', following: 'Next question', clear: 'Clear answer',
     sections: 'Sections', answers: 'Answer choices', remaining: 'Remaining section time', scroll: 'Scroll to view full content',
@@ -46,6 +47,7 @@ const translations = {
     agree: 'Ho letto e accetto le regole.', cancel: 'Annulla', close: 'Chiudi finestra', confirm: 'Conferma', exit: 'Esci', next: 'Avanti',
     textSize: 'Testo delle domande più grande', demoQuestion: 'Quale numero viene dopo il 4?', demoFeedback: 'Esatto. Puoi cambiare risposta prima della consegna.',
     noAttempt: 'La demo non avvia un tentativo a tempo.', unavailable: 'Questo test non è disponibile o richiede un accesso valido.',
+    packageRequired: 'Per iniziare questo test, acquista un pacchetto che lo include.', viewPackages: 'Vedi i pacchetti',
     startError: 'Impossibile avviare il test. Riprova.',
     question: 'Domanda', previous: 'Domanda precedente', following: 'Domanda successiva', clear: 'Cancella risposta',
     sections: 'Sezioni', answers: 'Opzioni di risposta', remaining: 'Tempo residuo della sezione', scroll: 'Scorri per leggere tutto il contenuto',
@@ -152,9 +154,9 @@ function MockBefore({ id }: { id: string }) {
   const [error, setError] = useState('')
   const configuration = remote.data?.configuration
   const access = remote.data?.access
-  const attemptCredit = access?.packageAttemptId || access?.orderId
+  const attemptCredit = access?.packageAttemptId ?? (configuration?.packageOnly ? null : access?.orderId)
   const needsCredit = configuration?.packageOnly || (configuration?.priceRial ?? 0) > 0
-  const retake = retakeOf ?? access?.latestResultAttemptId ?? undefined
+  const retake = configuration?.packageOnly ? undefined : retakeOf ?? access?.latestResultAttemptId ?? undefined
   const canStart = configuration?.availableForNewStarts && (!needsCredit || !!attemptCredit || !!retake)
   if (configuration?.kind === 'diagnostic') return <Navigate to="/diagnostic/test" replace/>
   if (access?.activeAttemptId) return <Navigate to={`/student/mock-exams/${access.activeAttemptId}`} replace/>
@@ -191,7 +193,9 @@ function MockBefore({ id }: { id: string }) {
       </ul></section>
       <p>{t.after}</p>
       <LoadState {...remote} retry={remote.reload}/>
-      {configuration && !canStart && <Notice tone="warning">{t.unavailable}</Notice>}
+      {configuration && !canStart && (configuration.packageOnly && !attemptCredit
+        ? <Notice tone="warning" action={<Link className="button button-secondary" to="/package#store-packages">{t.viewPackages}</Link>}>{t.packageRequired}</Notice>
+        : <Notice tone="warning">{t.unavailable}</Notice>)}
       <div className="exam-start-footer">
         <Button disabled={!canStart || remaining > 0} onClick={() => { setAgreed(false); setError(''); setPanel('rules') }}>
           {remaining > 0 ? <><Clock size={18} aria-hidden="true"/>{t.wait}: {examTime(remaining)}</> : retake ? t.retake : t.start}

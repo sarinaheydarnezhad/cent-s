@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { BookOpen, BriefcaseBusiness, CalendarDays, CheckCircle2, ChevronLeft, CreditCard, Info, Layers, PillBottle, Settings, ShoppingCart, Tag } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { cent, courseTitle, dateFa, session } from '../services/cent'
-import { subjectsApi, subjectState, toman, durationLabel, type SubjectQuote } from '../services/subjects'
+import { subjectsApi, subjectState, toman, durationLabel, priceLabel, type SubjectQuote } from '../services/subjects'
 import { useRemote } from '../components/CentUI'
 import { Badge, Button, Card, Notice, Skeleton } from '../components/UI'
 import { PanelPageHeader } from '../components/PanelPageHeader'
@@ -77,7 +77,7 @@ export function SubjectCatalogPage() {
           <div className="subject-course-content">
             <ul className="subject-package-inclusions">{pack.subjectIds.map(id =>
               <li key={id}><bdi>{subjects.find(subject => subject.subjectId === id)?.title ?? id}</bdi></li>)}
-              {pack.examTitles?.map((title, index) => <li key={pack.examVersionIds?.[index] ?? index}><bdi>{title}</bdi> · یک بار شرکت در آزمون</li>)}
+              {pack.examTitles?.map((title, index) => <li key={pack.examVersionIds?.[index] ?? index}><bdi>{title}</bdi></li>)}
             </ul>
             {!pack.purchasable && <Badge tone="warning">{pack.plans.length ? 'محتوای بسته هنوز آماده نیست' : 'قیمت بسته هنوز تعیین نشده است'}</Badge>}
             {containsOwnedCourse && <Badge tone="warning">به یکی از درس‌های این بسته از قبل دسترسی داری.</Badge>}
@@ -133,7 +133,7 @@ function QuoteItems({ quote, showIcons = false }: { quote: SubjectQuote; showIco
         <QuoteItemTitle title={item.title} code={showIcons ? item.selection.isPackage ? 'package' : item.selection.id : undefined}/>
         <span>{durationLabel(item.plan.months)}</span>
         <PlanPrice plan={item.plan}/>
-        {item.selection.isPackage && <span className="subject-checkout-package-courses">
+        {item.selection.isPackage && item.subjectIds.length > 0 && <span className="subject-checkout-package-courses">
           {quote.lines.filter(line => item.subjectIds.includes(line.subjectId)).map(line => line.title).join('، ')}
         </span>}
       </li>) : quote.lines.map(line => <li key={line.subjectId}>
@@ -162,7 +162,7 @@ function QuoteTotals({ quote, noPayment = false, showDiscountIcon = false }: {
       <dd>{toman(-quote.codeDiscount.amountRial)}</dd>
     </div>}
     <div className="subject-checkout-total">
-      <dt>مبلغ پرداخت</dt><dd><strong>{toman(noPayment ? 0 : quote.payableRial)}</strong></dd>
+      <dt>مبلغ پرداخت</dt><dd><strong>{priceLabel(noPayment ? 0 : quote.payableRial)}</strong></dd>
     </div>
   </dl>
 }
@@ -233,7 +233,7 @@ export function SubjectCheckoutPage() {
         </section>
         <section className="subject-checkout-panel subject-checkout-payment" aria-labelledby="checkout-payment-title">
           <h2 id="checkout-payment-title"><CreditCard aria-hidden="true"/>جمع‌بندی پرداخت</h2>
-          {!orderId && !expired && <DiscountCodeForm key={`${user.id}:${id}`} appliedCode={quote.codeDiscount?.code}
+          {!orderId && !expired && (baseQuote?.payableRial ?? 0) > 0 && <DiscountCodeForm key={`${user.id}:${id}`} appliedCode={quote.codeDiscount?.code}
             disabled={busy} apply={applyDiscount} remove={() => { setDiscounted(null); setError('') }}/>}
           <QuoteTotals quote={quote} noPayment={noPayment} showDiscountIcon/>
           <p className="subject-checkout-validity"><CalendarDays size={20} aria-hidden="true"/>

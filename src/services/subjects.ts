@@ -4,7 +4,7 @@ export interface ContentCounts { chapters: number; topics: number; lessons: numb
 export interface SalePlan { months: number; priceRial: number; salePriceRial: number | null }
 export interface StorePackage { id: string; title: string; subjectIds: string[]; plans: SalePlan[]; active: boolean; examVersionIds?: string[]; examTitles?: string[]; examsAvailable?: boolean }
 export interface CartSelection { id: string; months: number; isPackage: boolean }
-export interface CartItem { selection: CartSelection; title: string; subjectIds: string[]; plan: SalePlan }
+export interface CartItem { selection: CartSelection; title: string; subjectIds: string[]; plan: SalePlan; examVersionIds?: string[] | null }
 export interface Subject { subjectId: string; title: string; englishTitle: string; description: string; trainingId: string | null; priceRial: number; available: boolean; status: string; published: ContentCounts; reviewed: ContentCounts; draft: ContentCounts; plans: SalePlan[] }
 export interface SubjectAccess { id: string; subjectId: string; orderId: string; startsAt: string; expiresAt: string | null; revokedAt: string | null }
 export interface AppliedDiscount { id: string; code: string; amountRial: number }
@@ -12,6 +12,7 @@ export interface SubjectQuote { id: string; subjectIds: string[]; distinctCount:
 const post = <T>(path: string, body: unknown) => centRequest<T>(path, { method: 'POST', body: JSON.stringify(body) })
 export const toman = (rial: number) => `${new Intl.NumberFormat('fa-IR').format(rial / 10)} تومان`
 export const durationLabel = (months: number) => months === 0 ? 'دائمی' : `${months.toLocaleString('fa-IR')} ماه`
+export const priceLabel = (amountRial: number) => amountRial === 0 ? 'رایگان' : toman(amountRial)
 export const payablePrice = (plan: SalePlan) => plan.salePriceRial ?? plan.priceRial
 export const subjectState = (a: SubjectAccess, now = Date.now()) => a.revokedAt ? 'لغوشده' : a.expiresAt && Date.parse(a.expiresAt) <= now ? 'پایان‌یافته' : Date.parse(a.startsAt) > now ? 'دورهٔ بعدی' : 'فعال'
 export const subjectsApi = {

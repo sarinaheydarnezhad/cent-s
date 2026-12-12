@@ -8,7 +8,7 @@ export interface StudyNote { id: string; documentId: string; documentTitle?: str
 export interface StudyProgress { documentId: string; lastPage: number; furthestPage: number; updatedAt: string }
 export interface Entitlement { id: string; orderId?: string; kind: 'TRAINING' | 'SUBSCRIPTION' | 'SUBJECT_ORDER'; trainingId: string | null; startsAt: string; expiresAt: string | null; revokedAt: string | null }
 export interface Library { trainings: Training[]; documents: StudyDocument[]; notes: { documentId: string; count: number }[]; progress: StudyProgress[]; entitlements: Entitlement[]; subjectAccess?: { subjectId: string; startsAt: string; expiresAt: string | null; revokedAt: string | null }[]; hasSubscription: boolean; readableTrainingIds: string[]; readableDocumentIds?: string[] }
-export interface PurchaseOrder { id: string; title: string; kind: string; amountRial: number; status: string; provider: string; reference: string | null; createdAt: string; paidAt?: string | null; productId?: string; requestId?: string; trainingId?: string | null; durationDays?: number | null }
+export interface PurchaseOrder { id: string; title: string; kind: string; amountRial: number; status: string; provider: string; reference: string | null; createdAt: string; paidAt?: string | null; productId?: string | null; requestId?: string; trainingId?: string | null; durationDays?: number | null }
 export interface CheckoutResponse { id: string; redirectUrl: string; status?: string; amountRial?: number; provider?: string }
 export interface OriginalLessonFile { name: string; format: 'html' | 'pdf'; revision: string }
 interface ReaderContent { revision: string; payload: string }

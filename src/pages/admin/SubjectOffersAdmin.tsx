@@ -7,7 +7,7 @@ import { durationLabel, payablePrice, toman, type SalePlan } from '../../service
 import { LoadState, useRemote } from '../../components/CentUI'
 import { ConfirmationDialog, Dialog } from '../../components/Dialog'
 import { Button, Notice } from '../../components/UI'
-import { loadSimulatorProducts, PricingPlansEditor, SimulatorProductsAdmin, StorePackagesAdmin } from './StorePricingAdmin'
+import { PricingPlansEditor, StorePackagesAdmin } from './StorePricingAdmin'
 
 interface Offer { subjectId: string; title: string; available: boolean; saleReady?: boolean; plans: SalePlan[] }
 const loadOffers = () => centRequest<Offer[]>('/admin/subject-offers')
@@ -16,7 +16,6 @@ export function SubjectOffersAdmin() {
   const [draft, setDraft] = useState<Offer | null>(null)
   const [pricingError, setPricingError] = useState('')
   const pricingFormId = useId()
-  const simulators = useRemote(loadSimulatorProducts)
   async function prepareCourses() {
     if (busy) return
     setBusy(true); setMessage('')
@@ -48,8 +47,7 @@ export function SubjectOffersAdmin() {
     finally { setBusy(false) }
   }
   return <>
-    <SimulatorProductsAdmin remote={simulators}/>
-    <StorePackagesAdmin exams={simulators.data ?? []} courses={(remote.data ?? []).map(offer => ({ ...offer, available: offer.saleReady ?? offer.available }))}/>
+    <StorePackagesAdmin courses={(remote.data ?? []).map(offer => ({ ...offer, available: offer.saleReady ?? offer.available }))}/>
     <section className="admin-panel">
       <div className="cent-section-head">
         <h2>قیمت و مدت دسترسی دوره‌های تکی</h2>

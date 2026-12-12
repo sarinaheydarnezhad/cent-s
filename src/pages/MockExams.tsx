@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ChartNoAxesColumn, ChevronLeft, ChevronRight, ClipboardCheck, FileText, Flag, FlaskConical, ListChecks, LogOut, MessageSquareCheck, Play, RotateCcw, ShoppingCart, TicketCheck } from 'lucide-react'
+import { ChartNoAxesColumn, ChevronLeft, ChevronRight, ClipboardCheck, FileText, Flag, FlaskConical, ListChecks, LockKeyhole, LogOut, MessageSquareCheck, Play, RotateCcw, ShoppingCart, TicketCheck } from 'lucide-react'
 import { useAppState } from '../state/AppState'
 import { LoadState, useRemote } from '../components/CentUI'
 import { ProtectedQuestions } from '../components/ProtectedQuestions'
@@ -15,12 +15,13 @@ import { toman } from '../services/subjects'
 import { ExamAgreement, ExamLanguages, ExamWorkspace, examPreference, examSubject, examTime, saveExamPreference, useExamLanguage, type ExamText, type ExamLanguage } from './MockExamFlow'
 
 const examNumber = new Intl.NumberFormat('fa-IR')
+const examName = new Intl.Collator('fa-IR', { numeric: true })
 
 function useExamDetails(examId: string | undefined) {
   const load = useCallback(async () => {
     if (!examId) return null
     const configuration = await mockExams.configuration(examId)
-    const access = configuration.kind !== 'diagnostic' ? await mockExams.access(examId) : null
+    const access = await mockExams.access(examId)
     return { configuration, access }
   }, [examId])
   return useRemote(load)
@@ -33,14 +34,19 @@ export function MockExamsPage() {
   const courses = useRemote(cent.courses)
   const [selectedId, setSelectedId] = useState<string>()
   const [busy, setBusy] = useState(false)
-  const visible = versions.data?.versions.filter(v => v.availableForNewStarts) ?? []
-  const selected = visible.find(version => version.examVersionId === selectedId) ?? visible[0]
+  const visible = versions.data?.versions
+    .filter(v => v.availableForNewStarts && v.kind !== 'diagnostic')
+    .sort((a, b) => examName.compare(b.label, a.label)) ?? []
+  const selected = visible.find(version => version.examVersionId === selectedId) ??
+    visible.find(version => !version.packageOnly || version.packageLocked === false) ?? visible[0]
   const examId = selected?.examVersionId
   const details = useExamDetails(examId)
   const current = details.data?.configuration.examVersionId === examId ? details.data : null
   const { configuration, access } = current ?? {}
+  const packageLocked = !!(configuration?.packageOnly ?? selected?.packageOnly) &&
+    (current ? !access?.packageAttemptId : selected?.packageLocked !== false)
   const paid = (configuration?.priceRial ?? 0) > 0
-  const attemptCredit = access?.packageAttemptId || access?.orderId
+  const attemptCredit = access?.packageAttemptId ?? (configuration?.packageOnly ? null : access?.orderId)
   const latestResult = access?.latestResultAttemptId
   function selectExam(id: string) {
     if (busy || id === examId) return
@@ -56,14 +62,22 @@ export function MockExamsPage() {
         <span className="student-exam-option-name"><ListChecks size={22} aria-hidden="true"/><strong dir="auto">{v.label}</strong></span>
         <span className="student-exam-badges" id={`exam-version-${v.examVersionId}-badges`}>
           <Badge tone="neutral"><FlaskConical size={16} aria-hidden="true"/>{examKinds[v.kind ?? 'simulator']}</Badge>
-          {v.packageOnly ? <Badge><TicketCheck size={16} aria-hidden="true"/>در بسته آموزشی</Badge> :
+          {v.packageOnly ? (v.examVersionId === examId ? packageLocked : v.packageLocked !== false)
+            ? <Badge tone="warning"><LockKeyhole size={16} aria-hidden="true"/>قفل است · نیاز به بسته آموزشی</Badge>
+            : <Badge><TicketCheck size={16} aria-hidden="true"/>دسترسی از بسته آموزشی</Badge> :
             v.subscriptionOnly ? <Badge><TicketCheck size={16} aria-hidden="true"/>مشمول اشتراک</Badge> :
             (v.priceRial ?? 0) > 0 ? <Badge><ShoppingCart size={16} aria-hidden="true"/>خرید تک‌آزمون</Badge> : v.kind && <Badge>رایگان</Badge>}
         </span>
       </button>)}</div>}
       {versions.data && visible.length === 0 && <p>آزمونی برای شروع در دسترس نیست. تلاش‌های قبلی را در تاریخچه ببینید.</p>}
       {examId && !configuration && <LoadState busy={details.busy} error={details.error} retry={details.reload}/>}
-      {configuration && <section className="student-exam-configuration" aria-label="شرایط آزمون">
+      {packageLocked && <div className="student-exam-entry student-exam-entry-locked">
+        <Notice tone="warning">برای شرکت در این آزمون، بستهٔ شامل آن را خریداری کنید.</Notice>
+        <Link className="button button-primary" to="/package#store-packages">مشاهده بسته‌های آموزشی</Link>
+        {access?.activeAttemptId && <Link className="button button-secondary" to={`/student/mock-exams/${access.activeAttemptId}`}>ادامه آزمون</Link>}
+        {latestResult && <Link className="button button-secondary" to={`/student/mock-exams/${latestResult}/result`}>آخرین نتیجه</Link>}
+      </div>}
+      {configuration && !packageLocked && <section className="student-exam-configuration" aria-label="شرایط آزمون">
         <div className="student-exam-detail">
           <h2 className="student-exam-title"><span className="student-exam-icon"><FileText aria-hidden="true"/></span><span dir="auto">{configuration.label}</span></h2>
           <ol className="student-exam-sections" role="list">
@@ -87,13 +101,11 @@ export function MockExamsPage() {
             {paid && !latestResult && (noPayment ? <p>ثبت یک بار شرکت بدون پرداخت</p> :
               <p>هزینه هر تلاش{' '}{configuration.discountPriceRial && <><del>{toman(configuration.priceRial!)}</del>{' '}</>}
                 <strong>{toman(configuration.discountPriceRial ?? configuration.priceRial!)}</strong></p>)}
-            {configuration.kind === 'diagnostic' ? <Link className="button button-primary" to="/diagnostic/test"><Play size={18} aria-hidden="true"/>انتخاب درس‌های تعیین سطح</Link>
-              : access?.activeAttemptId ? <Link className="button button-primary" to={`/student/mock-exams/${access.activeAttemptId}`}>ادامه آزمون</Link>
-              : latestResult ? <Link className="button button-primary"
+            {access?.activeAttemptId ? <Link className="button button-primary" to={`/student/mock-exams/${access.activeAttemptId}`}>ادامه آزمون</Link>
+              : latestResult && !configuration.packageOnly ? <Link className="button button-primary"
                 to={`/student/mock-exams/before/${encodeURIComponent(configuration.examVersionId)}?retake=${encodeURIComponent(latestResult)}`}>
                 <RotateCcw size={18} aria-hidden="true"/>شرکت دوباره در آزمون
               </Link>
-              : configuration.packageOnly && !attemptCredit ? <Link className="button button-primary" to="/package#store-packages">مشاهده بسته‌های آموزشی</Link>
               : paid && !attemptCredit ? access?.canPurchase === false
                 ? <Notice tone="warning">فروش تک‌آزمون در دسترس نیست.</Notice>
                 : <ExamPurchase key={configuration.examVersionId} examId={configuration.examVersionId}
