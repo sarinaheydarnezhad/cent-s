@@ -98,20 +98,20 @@ export function MockExamsPage() {
           </ul>
           <div className="student-exam-entry">
             {!configuration.availableForNewStarts && <Notice tone="warning">شروع این نسخه تا تأیید محتوا، دسترسی و آماده‌سازی سرویس فعال نیست.</Notice>}
-            {paid && !latestResult && (noPayment ? <p>ثبت یک بار شرکت بدون پرداخت</p> :
-              <p>هزینه هر تلاش{' '}{configuration.discountPriceRial && <><del>{toman(configuration.priceRial!)}</del>{' '}</>}
+            {paid && !latestResult && !attemptCredit && (noPayment ? <p>فعال‌سازی دسترسی بدون پرداخت</p> :
+              <p>هزینه دسترسی به آزمون{' '}{configuration.discountPriceRial && <><del>{toman(configuration.priceRial!)}</del>{' '}</>}
                 <strong>{toman(configuration.discountPriceRial ?? configuration.priceRial!)}</strong></p>)}
             {access?.activeAttemptId ? <Link className="button button-primary" to={`/student/mock-exams/${access.activeAttemptId}`}>ادامه آزمون</Link>
-              : latestResult && !configuration.packageOnly ? <Link className="button button-primary"
+              : latestResult ? <Link className="button button-primary"
                 to={`/student/mock-exams/before/${encodeURIComponent(configuration.examVersionId)}?retake=${encodeURIComponent(latestResult)}`}>
                 <RotateCcw size={18} aria-hidden="true"/>شرکت دوباره در آزمون
               </Link>
               : paid && !attemptCredit ? access?.canPurchase === false
                 ? <Notice tone="warning">فروش تک‌آزمون در دسترس نیست.</Notice>
                 : <ExamPurchase key={configuration.examVersionId} examId={configuration.examVersionId}
-                  priceRial={configuration.discountPriceRial ?? configuration.priceRial!} noPayment={noPayment} onPaying={setBusy}/>
+                  priceRial={configuration.discountPriceRial ?? configuration.priceRial!} noPayment={noPayment} onPaying={setBusy} repeatable/>
               : <>
-                {attemptCredit && <Notice>{access?.packageAttemptId ? 'یک بار شرکت از بستهٔ آموزشی در دسترس است.' : 'یک بار شرکت در آزمون در دسترس است.'}</Notice>}
+                {attemptCredit && <Notice>{access?.packageAttemptId ? 'تا پایان اعتبار بسته می‌توانید چند بار در آزمون شرکت کنید.' : 'دسترسی به آزمون و تلاش‌های مجدد فعال است.'}</Notice>}
                 {configuration.availableForNewStarts && <Link className="button button-primary" to={`/student/mock-exams/before/${encodeURIComponent(configuration.examVersionId)}`}><Play size={18} aria-hidden="true"/>شروع آزمون</Link>}
               </>}
             {latestResult && <Link className="button button-secondary" to={`/student/mock-exams/${latestResult}/result`}>آخرین نتیجه</Link>}

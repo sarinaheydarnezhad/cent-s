@@ -86,7 +86,7 @@ export function StorePackagesAdmin({ courses }: { courses: PackageCourse[] }) {
       <fieldset disabled={busy}><legend>تست‌های شبیه‌ساز بسته</legend>
         <LoadState {...simulators} retry={simulators.reload}/>
         {simulators.data && exams.length === 0 && <p>آزمون شبیه‌ساز قابل فروش پیدا نشد.</p>}
-        <p>هر آزمون شامل یک بار شرکت در مدت اعتبار بسته است.</p>
+        <p>در مدت اعتبار بسته، شرکت دوباره در آزمون‌ها نامحدود است.</p>
         {[...exams, ...selectedExams.filter(id => !exams.some(exam => exam.id === id)).map(id => ({
           id, title: 'آزمون غیرفعال', available: false,
         }))].map(exam => <label className="cent-checkbox" key={exam.id}>

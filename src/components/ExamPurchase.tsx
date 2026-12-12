@@ -8,11 +8,12 @@ import { toman } from '../services/subjects'
 import { DiscountCodeForm } from './DiscountCodeForm'
 import { Button, Notice } from './UI'
 
-export function ExamPurchase({ examId, priceRial, noPayment = false, onPaying }: {
+export function ExamPurchase({ examId, priceRial, noPayment = false, onPaying, repeatable = false }: {
   examId: string
   priceRial: number
   noPayment?: boolean
   onPaying?: (busy: boolean) => void
+  repeatable?: boolean
 }) {
   const navigate = useNavigate()
   const submitting = useRef(false)
@@ -53,7 +54,9 @@ export function ExamPurchase({ examId, priceRial, noPayment = false, onPaying }:
     {error && <Notice tone="error" live="assertive">{error}</Notice>}
     <Button loading={paying} disabled={applying} onClick={() => void checkout()}>
       <CreditCard size={19} aria-hidden="true"/>
-      {payable === 0 ? 'ثبت یک بار شرکت بدون پرداخت' : `خرید یک بار شرکت · ${toman(payable)}`}
+      {repeatable
+        ? payable === 0 ? 'فعال‌سازی دسترسی بدون پرداخت' : `خرید دسترسی به آزمون · ${toman(payable)}`
+        : payable === 0 ? 'ثبت یک بار شرکت بدون پرداخت' : `خرید یک بار شرکت · ${toman(payable)}`}
     </Button>
   </div>
 }

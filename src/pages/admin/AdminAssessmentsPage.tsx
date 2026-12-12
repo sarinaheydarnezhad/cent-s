@@ -138,7 +138,7 @@ export function AdminAssessmentReviewPage() {
         {assessment.version.status === 'DRAFT' && assessment.draft.template && (blockedPublication
           ? <ActiveDiagnosticNotice exam={blockedPublication}/>
           : <ExamPricing key={id} version={assessment.version} draft={assessment.draft} onSaved={remote.reload}/>)}
-        {assessment.version.status !== 'DRAFT' && <p>{assessment.version.packageOnly ? 'فقط در بسته‌های آموزشی' : accessLabel(assessment.draft)}</p>}
+        {assessment.version.status !== 'DRAFT' && <p>{assessment.version.packageOnly ? 'فقط در بسته‌های آموزشی' : accessLabel(assessment.draft, simulator)}</p>}
         {assessment.version.status === 'ARCHIVED' && simulator &&
           <div className="admin-actions admin-exam-review-actions"><Button onClick={() => setOperation('unarchive')}>خروج از بایگانی</Button></div>}
         <section className="admin-panel"><ExamDraftPreview draft={assessment.draft}/></section>
@@ -155,11 +155,12 @@ export function AdminAssessmentReviewPage() {
   </>
 }
 
-function accessLabel(draft: ExamDraft) {
+function accessLabel(draft: ExamDraft, simulator: boolean) {
   if (draft.subscriptionOnly) return 'مشمول اشتراک'
   if (!draft.priceRial) return 'رایگان'
-  return draft.discountPriceRial ? `هر تلاش ${number(draft.discountPriceRial / 10)} تومان، قیمت اصلی ${number(draft.priceRial / 10)} تومان` :
-    `هر تلاش ${number(draft.priceRial / 10)} تومان`
+  const label = simulator ? 'هزینه دسترسی' : 'هر تلاش'
+  return draft.discountPriceRial ? `${label} ${number(draft.discountPriceRial / 10)} تومان، قیمت اصلی ${number(draft.priceRial / 10)} تومان` :
+    `${label} ${number(draft.priceRial / 10)} تومان`
 }
 
 type ExamAccess = { priceRial: number; discountPriceRial: number | null; subscriptionOnly: boolean; packageOnly: boolean }
@@ -176,6 +177,7 @@ function ExamPricing({ version, draft, editing = false, onSaved }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const simulator = (version.kind ?? draft.template?.kind) === 'simulator'
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -195,11 +197,11 @@ function ExamPricing({ version, draft, editing = false, onSaved }: {
   }
   return <form className="cent-form admin-exam-question" onSubmit={submit} onChange={() => setMessage('')}>
     <label>دسترسی به آزمون<select value={mode} disabled={busy} onChange={event => setMode(event.target.value)}>
-      <option value="free">رایگان</option><option value="paid">پرداخت برای هر بار شرکت</option><option value="subscription">مشمول اشتراک</option>
-      {(version.kind ?? draft.template?.kind) === 'simulator' && <option value="package">فقط در بسته‌های آموزشی</option>}
+      <option value="free">رایگان</option><option value="paid">{simulator ? 'خرید دسترسی به آزمون' : 'پرداخت برای هر بار شرکت'}</option><option value="subscription">مشمول اشتراک</option>
+      {simulator && <option value="package">فقط در بسته‌های آموزشی</option>}
     </select></label>
     {mode === 'paid' && <>
-      <label>قیمت هر بار شرکت (تومان)<input required type="number" min={0.1} step={0.1} max={200000000} disabled={busy} value={price} onChange={event => setPrice(event.target.value)}/></label>
+      <label>{simulator ? 'قیمت دسترسی به آزمون (تومان)' : 'قیمت هر بار شرکت (تومان)'}<input required type="number" min={0.1} step={0.1} max={200000000} disabled={busy} value={price} onChange={event => setPrice(event.target.value)}/></label>
       <label>قیمت با تخفیف (تومان، اختیاری)<input type="number" min={0.1} step={0.1} max={(Math.round(Number(price) * 10) - 1) / 10} disabled={busy} value={discount} onChange={event => setDiscount(event.target.value)}/></label>
     </>}
     {error && <Notice tone="error" live="assertive">{error}</Notice>}

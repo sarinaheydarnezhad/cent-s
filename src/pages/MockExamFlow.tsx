@@ -154,10 +154,12 @@ function MockBefore({ id }: { id: string }) {
   const [error, setError] = useState('')
   const configuration = remote.data?.configuration
   const access = remote.data?.access
-  const attemptCredit = access?.packageAttemptId ?? (configuration?.packageOnly ? null : access?.orderId)
-  const needsCredit = configuration?.packageOnly || (configuration?.priceRial ?? 0) > 0
-  const retake = configuration?.packageOnly ? undefined : retakeOf ?? access?.latestResultAttemptId ?? undefined
-  const canStart = configuration?.availableForNewStarts && (!needsCredit || !!attemptCredit || !!retake)
+  const packageOnly = !!configuration?.packageOnly
+  const packageAccess = !!access?.packageAttemptId
+  const retake = retakeOf ?? access?.latestResultAttemptId ?? undefined
+  const orderId = !packageOnly && !packageAccess && !retake ? access?.orderId : undefined
+  const canStart = configuration?.availableForNewStarts && (packageOnly
+    ? packageAccess : (configuration.priceRial ?? 0) === 0 || packageAccess || !!orderId || !!retake)
   if (configuration?.kind === 'diagnostic') return <Navigate to="/diagnostic/test" replace/>
   if (access?.activeAttemptId) return <Navigate to={`/student/mock-exams/${access.activeAttemptId}`} replace/>
 
@@ -165,9 +167,9 @@ function MockBefore({ id }: { id: string }) {
     if (busy || !user || !configuration || !canStart || !agreed || remaining) return
     setBusy(true); setError('')
     try {
-      const identity = attemptCredit && !retake ? null : mockStartIdentity(user.id, configuration, mockStorage, retake)
+      const identity = orderId ? null : mockStartIdentity(user.id, configuration, mockStorage, retake)
       const state = await mockExams.start(identity?.input ?? {
-        requestId: attemptCredit!, examVersionId: configuration.examVersionId, configurationRevision: configuration.configurationRevision,
+        requestId: orderId!, examVersionId: configuration.examVersionId, configurationRevision: configuration.configurationRevision,
       })
       if (identity) mockStorage.removeItem(identity.key)
       navigate(`/student/mock-exams/${state.attemptId}`, { replace: true })
@@ -193,7 +195,7 @@ function MockBefore({ id }: { id: string }) {
       </ul></section>
       <p>{t.after}</p>
       <LoadState {...remote} retry={remote.reload}/>
-      {configuration && !canStart && (configuration.packageOnly && !attemptCredit
+      {configuration && !canStart && (packageOnly && !packageAccess
         ? <Notice tone="warning" action={<Link className="button button-secondary" to="/package#store-packages">{t.viewPackages}</Link>}>{t.packageRequired}</Notice>
         : <Notice tone="warning">{t.unavailable}</Notice>)}
       <div className="exam-start-footer">
